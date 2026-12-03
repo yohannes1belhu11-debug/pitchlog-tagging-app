@@ -973,6 +973,39 @@
   }
 
   // ---- Sequences (derived grouping, spec §9.2) -----------------------------
+  // V5.0 §16.10: each sequence row carries an `attribution` object — the
+  // metric spec §9.3 L(τ) family applied INTRA-sequence (both events carry
+  // this sequenceId). Counts only (never ratios); always present, a real
+  // zero is a real zero; taus declared in params. Subsets of the §13.4
+  // whole-match numerators — never summed into any Level 1/2 metric.
+
+  // Per-sequence attribution (V5.0 §16.10). A-side: OUR transitions only
+  // (Positive Transition / Turnover) — the §9.3 team predicate. B-side: the
+  // same label/team predicates as the whole-match family. Linkage reuses
+  // linkedCount verbatim (greedy backward, nearest preceding qualifying A,
+  // same period) — the returned count is the number of linked transition
+  // events, identical numerator semantics to the whole-match family.
+  function sequenceAttribution(recs) {
+    var ourPT = recs.filter(function (r) {
+      return r.label === 'Positive Transition' && r.team === 'our';
+    });
+    var ourTO = recs.filter(function (r) {
+      return r.label === 'Turnover' && r.team === 'our';
+    });
+    var ourShots = recs.filter(function (r) { return r.label === 'Shot' && r.team === 'our'; });
+    var ourChances = recs.filter(function (r) { return r.label === 'Chance' && r.team === 'our'; });
+    var ourGoals = recs.filter(function (r) { return r.isGoal && r.team === 'our'; });
+    var oppShotChance = recs.filter(function (r) {
+      return r.team === 'opponent' && (r.label === 'Shot' || r.label === 'Chance');
+    });
+    return {
+      ptToShot: linkedCount(ourPT, ourShots, TAU_SHOT),
+      ptToChance: linkedCount(ourPT, ourChances, TAU_SHOT),
+      ptToGoal: linkedCount(ourPT, ourGoals, TAU_SHOT),
+      toToOpponentShotOrChance: linkedCount(ourTO, oppShotChance, TAU_TURNOVER),
+      params: { tauShot: TAU_SHOT, tauTurnover: TAU_TURNOVER }
+    };
+  }
 
   function sequenceMetrics(records) {
     var groups = {};
@@ -1004,7 +1037,8 @@
         duration: roundHalfUp1(Math.max(0, last.time - first.time)),
         containsTransition: containsTransition,
         spansPeriods: spansPeriods,
-        team: first.team
+        team: first.team,
+        attribution: sequenceAttribution(g.recs)
       };
     });
 

@@ -901,8 +901,9 @@
   // 1-based play-order numbering (the number IS the list position, so an
   // unlocated event keeps its number hole). ZERO engine calls (§16.2); the
   // session is read, never mutated (§16.7).
-  function buildSequenceDetailsModel(session, host) {
+  function buildSequenceDetailsModel(session, host, engineRows) {
     var src = Array.isArray(session && session.events) ? session.events : [];
+    engineRows = Array.isArray(engineRows) ? engineRows : [];
     var mc = isPlainObject(session && session.matchClock) ? session.matchClock : null;
     var active = mc && typeof mc.activeSequenceId === 'string' && mc.activeSequenceId
       ? mc.activeSequenceId
@@ -979,11 +980,47 @@
         open: id === active,
         rows: rows,
         points: points,
-        noLocationCount: noLocationCount
+        noLocationCount: noLocationCount,
+        attribution: sequenceAttributionModel(engineRows, id, rows)
       };
     }
 
     return { activeSequenceId: active, ids: ids, byId: byId };
+  }
+
+  // §16.10 (V5.0): per-sequence transition attribution — MODEL side. Pure
+  // pass-through/normalization of the ENGINE row's attribution (the module
+  // NEVER computes linkage itself — §16.9). `show` implements the display
+  // rule: the block is shown iff the sequence contains at least one
+  // our-team Positive Transition or Turnover event (the family's team
+  // predicate). A zeroed block is legitimate (a PT with no qualifying
+  // follow-up inside τ); no such events → NO block (§16.10).
+  function sequenceAttributionModel(engineRows, seqId, detailRows) {
+    var engineRow = null;
+    for (var i = 0; i < engineRows.length; i++) {
+      if (engineRows[i] && engineRows[i].sequenceId === seqId) { engineRow = engineRows[i]; break; }
+    }
+    var at = engineRow && isPlainObject(engineRow.attribution) ? engineRow.attribution : null;
+    var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
+    // The show rule reads the module's OWN derived rows (§16.2): an our-team
+    // PT/TO anywhere in the sequence (presence only — never linkage).
+    var hasOurTransition = false;
+    for (var j = 0; j < detailRows.length; j++) {
+      var dr = detailRows[j];
+      if (dr.team === 'our' && (dr.label === 'Positive Transition' || dr.label === 'Turnover')) {
+        hasOurTransition = true;
+        break;
+      }
+    }
+    return {
+      ptToShot: at ? num(at.ptToShot) : 0,
+      ptToChance: at ? num(at.ptToChance) : 0,
+      ptToGoal: at ? num(at.ptToGoal) : 0,
+      toToOpponentShotOrChance: at ? num(at.toToOpponentShotOrChance) : 0,
+      tauShot: at && at.params && typeof at.params.tauShot === 'number' ? at.params.tauShot : null,
+      tauTurnover: at && at.params && typeof at.params.tauTurnover === 'number' ? at.params.tauTurnover : null,
+      show: hasOurTransition
+    };
   }
 
   // §6: buildModel(session, host, precomputed?). The precomputed engine
@@ -1031,7 +1068,8 @@
       },
       players: buildPlayersModel(A, host),
       sequences: buildSequencesModel(A),
-      sequenceDetails: buildSequenceDetailsModel(session, host),
+      sequenceDetails: buildSequenceDetailsModel(session, host,
+        A && A.sequences && Array.isArray(A.sequences.list) ? A.sequences.list : []),
       protocol: {
         notes: (A && A.protocol && Array.isArray(A.protocol.notes))
           ? A.protocol.notes.slice()
@@ -1740,6 +1778,27 @@
         + '</button>';
     }
     html += '</div>';
+    // §16.10 (V5.0): the attribution block — shown ONLY when the sequence
+    // contains an our-team PT/TO (the model's show rule). Four rows in the
+    // §13.4 label convention; counts are engine values; τ read from the
+    // engine row params (never hardcoded — M4.1). Pure display: no
+    // interactivity, no ratios, never a density/causality claim.
+    if (d.attribution && d.attribution.show) {
+      var at = d.attribution;
+      var tauS = at.tauShot !== null ? ' (≤' + at.tauShot + 's)' : '';
+      var tauT = at.tauTurnover !== null ? ' (≤' + at.tauTurnover + 's)' : '';
+      html += '<div class="ma-seq-attribution">';
+      html += '<div class="ma-seq-attribution-title">Transition attribution'
+        + (at.tauShot !== null || at.tauTurnover !== null
+          ? ' (linkage windows: PT ' + at.tauShot + 's, Turnover ' + at.tauTurnover + 's)'
+          : '')
+        + '</div>';
+      html += sequenceAttributionRow('Positive Transition → Shot' + tauS, at.ptToShot);
+      html += sequenceAttributionRow('Positive Transition → Chance' + tauS, at.ptToChance);
+      html += sequenceAttributionRow('Positive Transition → Goal' + tauS, at.ptToGoal);
+      html += sequenceAttributionRow('Turnover → opponent Shot/Chance' + tauT, at.toToOpponentShotOrChance);
+      html += '</div>';
+    }
     if (d.noLocationCount > 0) {
       html += '<div class="ma-seq-path-note">' + d.noLocationCount + ' of ' + d.rows.length
         + ' events had no pitch location.</div>';
@@ -1747,6 +1806,14 @@
     html += '<div class="ma-seq-path-wrap">' + buildSequencePathSvg(d, host) + '</div>';
     html += '</div></td></tr>';
     return html;
+  }
+
+  // §16.10 (V5.0): one attribution row — label in the §13.4 convention,
+  // count from the engine (countText: a real zero renders as '0').
+  function sequenceAttributionRow(label, count) {
+    return '<div class="ma-seq-attribution-row"><span class="ma-seq-attribution-label">'
+      + escapeHtml(label) + '</span><span class="ma-seq-attribution-count">'
+      + countText(count) + '</span></div>';
   }
 
   // §16.4 (V4.0): the path SVG — DISPLAY ONLY. One SVG per open detail on
