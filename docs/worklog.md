@@ -12,6 +12,28 @@
 
 ---
 
+## 2026-12-03 — Stage 6 opened: M1 audit accepted, M2 spec V5.0 written
+
+- Owner accepted the M1 scope ruling (intra-sequence only; exactly the §9.3
+  four-relationship family; counts not ratios; engine-computed, module
+  displays; index.html/renderer.js unchanged).
+- M1 audit verified: `containsTransition` is label presence only
+  (analytics.js:995-997); `linkedCount` (:736-752) implements metric spec
+  §9.3 L(τ) verbatim (greedy backward, nearest preceding, linkage a
+  function); τs declared TAU_SHOT=10 / TAU_TURNOVER=15 (:94-95) and exposed
+  in params (:1932); sequences group ALL events by sequenceId (:980-985);
+  module already joins engine rows into the detail (:877, :1708).
+- M2 (this commit): dashboard spec → V5.0 (§1 Stage 6 clause; §10 SA-E/M/U
+  test plan + FIXTURE LAW; §11 V5.0 addendum for new anchors; §12.13
+  superseded; §13.8 one-exception clause; §16.2 freeze-lift scoped to
+  §16.10; §16.9 rewritten for Stage 6; NEW §16.10 attribution law).
+  metric-specification.md → §9.3 per-sequence application clause. Engine
+  freeze lifted ONLY for the §16.10 surface — first sanctioned
+  analytics.js change since the freeze.
+- Next: M3 RED-first — `tests/sequence-attribution-tests.js` (SA-E/M/U),
+  battery 39 → 40, then the engine surface + module display, gated push
+  at every milestone.
+
 ## 2026-12-03 — Stage 5 owner QA: ALL SEVEN STEPS PASS — STAGE 5 CLOSED
 
 - Owner executed the 7-step hands-on protocol in Electron on a real session

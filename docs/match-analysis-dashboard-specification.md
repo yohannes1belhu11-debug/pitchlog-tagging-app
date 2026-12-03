@@ -1,6 +1,6 @@
-# PitchLog — Match Analysis Dashboard Specification (V4)
+# PitchLog — Match Analysis Dashboard Specification (V5)
 
-**Status:** AUTHORITATIVE — V4.0. This document is the single build recipe for
+**Status:** AUTHORITATIVE — V5.0. This document is the single build recipe for
 Stage 4A (Match Analysis Dashboard) of the tagging app. It consolidates the
 surviving architecture audit (worklog `STAGE4A-ARCHAUDIT-1`), the engine and
 renderer contracts verified at this HEAD, and the corrective round that defined
@@ -22,6 +22,13 @@ V4.0 amendment: Stage 5 sequence exploration specified (§16; §15.8 print
 rules); §1, §10, §12, §13.8 updated; one stale §10 cross-reference
 corrected. Covers Stages 4A/4B/4C (implemented, closed) and Stage 5
 (specified, pending implementation).
+
+V5.0 amendment: Stage 6 per-sequence transition attribution specified
+(§16.10); §1, §10, §11, §12.13, §13.8, §16.2, §16.9 updated. The Stage 6
+engine edit is the FIRST sanctioned change to `src/analytics.js` since the
+engine freeze, scoped to the §16.10 attribution surface only. Covers
+Stages 4A/4B/4C/5 (implemented, closed) and Stage 6 (specified, pending
+implementation).
 
 **Authority rule:** where any historical worklog note, review remark, or earlier
 plan conflicts with this document, **this document wins**. Two known
@@ -73,9 +80,16 @@ event-taxonomy changes, no migration, no storage changes of any kind.
   expandable per-sequence detail (event list, pitch path, open badge) per
   §16, including the static path diagram. Still OUT of scope: computed
   narrative text, AI interpretation, auto-derived (untagged) sequences,
-  sequence editing, and per-sequence transition-linkage computation
-  (§12.13 — the engine's withTransition flag remains the only transition
-  truth displayed).**
+  and sequence editing. (The V4.0 exclusion of per-sequence
+  transition-linkage computation was superseded by V5.0 — see the Stage 6
+  clause below.)**
+- **Per-sequence transition ATTRIBUTION (Stage 6) — IN SCOPE as of V5.0:
+  engine-computed per-sequence linkage counts per §16.10 (the metric
+  spec §9.3 L(τ) family applied within the sequence grouping). OUT of
+  scope: Negative-Transition linkage (a new construct — metric spec §9.2),
+  Counterattack (§9.2, not computable), whole-match recomputation, and
+  any module-side linkage computation (the module only displays engine
+  values).**
 - **Season-wide analytics** — one session at a time; no multi-match aggregation
   (this inherits spatial spec SP-H10).
 - **AI** — no models, no predictions, no generated text.
@@ -650,6 +664,39 @@ same docs commit: the stale V3-era 'no diagrams' clause reconciled with
 §16.4's in-scope static path diagram (a module-side display, never engine
 data).
 
+**Stage 6 (V5.0):** NEW dedicated suite
+`tests/sequence-attribution-tests.js` (RED-first; battery 39 → 40 —
+`scripts/run-tests.js` auto-discovers it). Sections:
+**SA-E** (engine semantics — attribution present on every row incl.
+zero-transition sequences; intra-sequence only (a qualifying follow-up in
+a DIFFERENT sequence within τ never links); τ boundary (Δt = 10s links,
+10.5s does not; the 15s turnover family analog); period-crossing within
+one sequence does not link; greedy-backward uniqueness (two follow-ups
+after one transition → count 1); team rules (an opponent PT never counts;
+our TO → opponent Shot counts, our TO → our Shot does not); no-sum law
+(the §13.4 team-envelope numerators equal direct whole-match pair
+counting — including cross-sequence pairs — and are ≥ the sum of
+per-sequence counts); determinism; single engine pass (§6)).
+**SA-M** (module — attribution passes through `buildSequenceDetailsModel`
+with the always-present shape; the no-block rule (no our-PT/our-TO event
+→ no attribution block); block content — four rows in the §13.4 label
+convention with counts; τ read from the row params, never hardcoded;
+purity; zero added engine calls).
+**SA-U** (UI — the block renders in the detail iff the rule holds; exact
+row labels; counts rendered as text; print CSS covers the block; zero
+engine calls across expansion; save payload byte-identical).
+**FIXTURE LAW:** a sequence with our PT → our Shot at Δt ≤ 10s (links);
+the same sequence with a further Shot at Δt = 10.5s (does not link); a
+qualifying Shot in ANOTHER sequence within τ of the PT (does not link —
+the intra-sequence proof); a sequence with our TO → opponent Shot ≤ 15s
+(links); a period-crossing PT → Shot pair inside one sequence (does not
+link); a two-Shots-one-PT sequence (count 1); an opponent-PT-only
+sequence (no block, model zeros); a zero-transition sequence (model
+zeros, no block); an unsequenced PT → Shot pair (whole-match numerator
+only, no attribution anywhere). Battery 39 → 40. Any 4A/4B/4C/5 assertion
+mechanically invalidated may be updated ONLY to preserve pinned intent —
+listed at completion; nothing weakened.
+
 ---
 
 ## 11. Engine anchors (verified at `2c0748d6`)
@@ -685,6 +732,14 @@ was written. Cite these in tests and implementation comments.
 Engine taxonomy cross-check (all real labels): `'Goal'`, `'Shot'`,
 `'Chance'`, `'Cross'`, `'Corner'`, `'Foul'`, `'Card'`, `'Sub'`,
 `'Positive Transition'` (analytics.js:61–63, 436–476).
+
+**V5.0 (Stage 6) addendum:** the engine's first sanctioned change since
+the freeze adds the §16.10 attribution surface inside `sequenceMetrics`
+(A.sequences rows). New anchors (the attribution block construction, the
+intra-sequence `linkedCount` reuse, the row-shape addition) are recorded
+here at M3 completion, together with the new `src/analytics.js` and
+`src/match-analysis.js` anchor shas; the table above remains verified
+except where the completion record lists drift.
 
 ---
 
@@ -737,10 +792,12 @@ state — the engine has no open/closed sequence concept.
 claim; the §3 min-sample gate governs only the spatial section's
 fills/counts.
 
-12.13 Stage 5 computes NO transition linkage inside sequences; the engine's
-withTransition flag remains the only transition truth displayed;
-per-sequence attribution (with the engine's tau declared) is a possible
-future follow-up, not in V4.0.
+12.13 (SUPERSEDED BY V5.0 §16.10) The engine now computes per-sequence
+transition-attribution counts inside `A.sequences` rows, with the τ values
+declared in the row's params. The module displays these values and never
+computes linkage itself; the whole-match §13.4 team table remains the
+whole-match transition truth, and per-sequence counts never sum into it.
+`containsTransition` / `withTransition` (label presence) are unchanged.
 
 ---
 
@@ -788,8 +845,10 @@ display limitation per §12.2.
 13.8 Sequences — source: A.sequences, rendered as the engine's sequence
 list. The table is the engine data surface; the expandable per-sequence
 detail (event list, pitch path with its static diagram, open badge) per
-§16 is Stage 5 module-side display, never engine data. No narratives, no
-sequence editing (§1, §16.9).
+§16 is Stage 5 module-side display, never engine data — with ONE V5.0
+exception: the per-sequence transition-attribution counts (§16.10) are
+engine-computed inside the A.sequences rows and merely displayed by the
+module. No narratives, no sequence editing (§1, §16.9).
 
 13.9 Protocol notes — source: A.protocol.notes, rendered read-only.
 
@@ -976,8 +1035,11 @@ changes.
 exact sequenceId equality, ordered by the canonical (time asc, id asc).
 The list includes ALL events carrying the sequenceId — every label,
 including Possession intervals — NOT restricted to the nine key-event
-labels. Zero added engine calls; the engine stays frozen; A.sequences
-remains the source of the table rows (§13.8 unchanged there).
+labels. Zero added engine calls; A.sequences remains the source of the
+table rows (§13.8). V5.0: the engine freeze is lifted ONLY for the §16.10
+attribution surface (the first sanctioned `analytics.js` change since the
+freeze); the event-list derivation itself stays module-side with zero
+added engine calls.
 
 16.3 DETAIL CONTENT. (a) Event rows in the existing key-row style: order
 number (1-based), time, display label (via DISPLAY_LABELS), per-event team,
@@ -1016,11 +1078,47 @@ determinism — an identical session produces an identical detail.
 (§15.5 break-inside laws extend to detail rows); the path SVG follows the
 new §15.8 print rules.
 
-16.9 CONSTRAINTS. No engine changes; no per-sequence transition-linkage
-computation (§12.13); no sequence editing; no narratives; no AI; no
+16.9 CONSTRAINTS (V5.0). Engine changes are sanctioned ONLY for the
+§16.10 attribution surface inside `sequenceMetrics`; no other engine
+change. No MODULE-side linkage computation — the module renders engine
+attribution values only. No sequence editing; no narratives; no AI; no
 auto-derived sequences. `src/index.html` and `src/renderer.js` are
-expected UNCHANGED in the Stage 5 build — if implementation concludes
+expected UNCHANGED in the Stage 6 build — if implementation concludes
 otherwise: STOP and report.
+
+16.10 PER-SEQUENCE TRANSITION ATTRIBUTION (V5.0 — Stage 6).
+
+- **Engine surface.** Each `A.sequences` row gains
+  `attribution: { ptToShot, ptToChance, ptToGoal, toToOpponentShotOrChance,
+  params: { tauShot: TAU_SHOT, tauTurnover: TAU_TURNOVER } }` — present on
+  EVERY row (including zero-transition sequences); counts are integers
+  ≥ 0; a real zero is a real zero (no null case).
+- **Semantics.** The metric spec §9.3 L(τ) rule applied INTRA-sequence:
+  for each linked pair BOTH events carry the sequence's `sequenceId`.
+  `ptTo*`: our `Positive Transition` linked to our `Shot` / `Chance` /
+  `Goal`, same period, Δt ∈ (0, TAU_SHOT]; `toToOpponentShotOrChance`: our
+  `Turnover` linked to an opponent `Shot`/`Chance`, same period, Δt ∈
+  (0, TAU_TURNOVER]. Linkage reuses the `linkedCount` greedy-backward rule
+  verbatim (each follow-up links to the nearest preceding qualifying
+  transition); the count is the number of LINKED TRANSITION EVENTS —
+  identical numerator semantics to the whole-match family.
+- **No-sum law.** The counts are subsets of the §13.4 whole-match
+  numerators; they never sum into any Level 1/2 metric, and the §13.4
+  table's values are unchanged by Stage 6 (pinned by test).
+- **Counts, not ratios.** Per-sequence values are counts of linked
+  transitions; the sequence's own event list is the denominator context;
+  no percentage is computed per sequence.
+- **Display.** One attribution block in the §16.3 detail, shown ONLY when
+  the sequence contains at least one `Positive Transition` or `Turnover`
+  event of team `our` (the family's team predicate); rows reuse the §13.4
+  label convention ('Positive Transition → Shot (≤10s)', …). A sequence
+  with no such events renders NO attribution block (never a zeroed
+  block).
+- **Boundary.** Exactly the four relationships — no Negative-Transition
+  linkage (metric spec §9.2), no Counterattack, no whole-match
+  recomputation, no module-side linkage.
+- **Print.** The attribution block prints as part of the detail (§15.5
+  break-inside laws extend to it).
 
 ---
 

@@ -6,6 +6,8 @@
 **Scope:** Defines what PitchLog should calculate from its structured events. Does not change the event taxonomy, does not change the data model, does not add dependencies, does not implement anything.
 **Reviewer roles:** football performance analyst (methodology), data-model architect (structure), developer (implementability).
 
+**V5.0 note (2026-12-03):** §9.3 gains the per-sequence application clause (Stage 6 of the dashboard spec — engine-computed per-sequence attribution counts inside `A.sequences`). No other section changes.
+
 ---
 
 ## 0. How to read this document
@@ -981,6 +983,7 @@ All linkage metrics use the same core rule, stated once:
 - **M-L2-D3 Transition-to-Goal** — same with label set {`Goal`} (attributed to our team).
 - **M-L2-D4 Turnovers Followed by Opponent Shot/Chance** — `|{ TO(our) : ∃ B ∈ {Shot, Chance} with Team(B)='opponent', L(15) }| / |Turnovers(our)|`, plus the absolute count.
 - **Transition Sequence profile (Level 3)** — counts and mean event-count/duration of transition sequences, partitionable by period/state.
+- **Per-sequence application (Stage 6, V5.0):** the L(τ) rule may be applied WITHIN the Transition Sequence grouping — both A and B carry the same `sequenceId` — producing per-sequence linkage COUNTS for the four relationships above (same team predicates, same τ). These counts are subsets of the whole-match numerators (the same-sequenceId constraint only narrows the candidate pairs); they never sum into any Level 1/2 metric and never replace the whole-match ratios. Counts, not ratios, per sequence — the sequence's own event list is the denominator context. The same confidence caveat applies unchanged, and so does the boundary: NO linkage family may be invented beyond the four defined here (in particular no Negative-Transition linkage — §9.2 keeps NT a phase marker, and Counterattack stays §9.2's not-computable).
 
 **Confidence/limitations (family):** linkage is a **time-window heuristic on optionally and incompletely tagged events** — it is deterministic, but its completeness is bounded by tagging discipline; every linked-pair metric reports its denominator and the no-sequence/no-follow-up buckets. It is NOT a claim of causality.
 
