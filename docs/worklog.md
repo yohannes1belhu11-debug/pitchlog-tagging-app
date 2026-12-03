@@ -12,6 +12,21 @@
 
 ---
 
+## 2026-12-03 — Credentials restored; first live PUSH-GATE exercise (F3 partial)
+
+- Owner supplied a rotated PAT (previous sandbox credentials died in recycle
+  #8). Saved only in the remote URL of the local clone — never in a committed
+  file, never echoed in output.
+- Write access verified against the GitHub API before pushing (`push: true`;
+  token in fact carries admin/maintain — broader than needed; a Contents
+  read/write fine-grained token would suffice — owner may wish to rescope).
+- Visibility re-probe: anonymous `ls-remote` on the repo still succeeds → the
+  repository remains **publicly readable**. Visibility decision still open
+  with the owner (recommendation on record: go Private).
+- The recovery commits are then pushed through the freshly reconstructed
+  `.git/hooks/pre-push` — the first live exercise of the gate (a completed
+  push is itself the record that the battery ran green; the hook blocks red).
+
 ## 2026-12-03 — Stage 5 M3 independent gate review — VERDICT: APPROVE
 
 - The coding agent's M3 report was treated as evidence and independently
