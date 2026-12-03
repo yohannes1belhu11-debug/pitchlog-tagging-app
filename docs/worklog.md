@@ -1,0 +1,133 @@
+# PitchLog — Worklog (durable copy)
+
+> **Why this file exists:** the project worklog previously lived only in the
+> sandbox workspace and was destroyed by every sandbox recycle (8+ so far).
+> From 2026-12-03 it is committed to the repository — only what is on GitHub
+> is durable. **Reconstruction notice:** entries below are rebuilt from the
+> durable record (spec §10/§13 completion records, commit history, and the
+> 2026-12-03 M3 gate verdict); the original prose was lost.
+>
+> **Rule going forward:** every milestone appends its entry IN THE SAME
+> COMMIT as the milestone.
+
+---
+
+## 2026-12-03 — Stage 5 M3 independent gate review — VERDICT: APPROVE
+
+- The coding agent's M3 report was treated as evidence and independently
+  re-verified on a fresh clone at the pushed state:
+  - State: HEAD = origin/main = `995f37b`, tree clean; module anchor sha256
+    `8b9db18215ac3fbe88d200a25ad40b1ba3f5b90f9a092b9aff3142e92f23063c`,
+    2084 lines.
+  - Boundaries: `9525d63..995f37b` touches exactly 5 files; `index.html`,
+    `renderer.js`, `analytics.js`, the protected files and `package.json`
+    untouched (§16.9 held).
+  - Suites (own runs): model **151/151**, UI **108/108**; battery **39/39
+    GREEN** (272s).
+  - RED-first re-verified by swapping the pre-A module back in: **141/151**
+    with exactly the 10 MA-M16 failures (M16.1–9, M16.12; M16.10/11 vacuously
+    green pre-implementation); pre-B styles swap: **107/108** with exactly
+    MA-U18h (identical six-sub-pin signature). Byte-exact restores verified
+    by sha both times.
+  - Sensitivity re-verified: group-key prefix perturbation (ids/byId keys
+    kept full) → **145/151**, exactly M16.1/2/3/5/6/7; open-badge law
+    unaffected; restore sha pair verified.
+  - Law-by-law §16.1–16.9 + §15.8: PASS. The path model's isGoal literal
+    mirrors the engine's own rule (`analytics.js:229`) — a faithful copy
+    where the engine cannot be called, not a second source of truth.
+- Deviations adjudicated: **title-preserving toggle ACCEPTED** (basis
+  confirmed: `reRenderSection` at `match-analysis.js:1920` replaces the whole
+  section and the 4B call sites `:1939`/`:1946` pass title-less inner
+  builders — pre-existing defect, logged as F1); badge timing ACCEPTED (the
+  only reading coherent with §16.7); U18 RED scope moot after re-verification;
+  play-order numbering ACCEPTED (pinned in M16.5/U18d).
+- **M3 moves to analyst hands-on QA; Stage 5 closes on QA pass.**
+- Findings: **F1** pre-existing 4B section-title drop (backlog candidate; do
+  NOT fix inside Stage 5) · **F2** worklog was never committed → this file ·
+  **F3** repository publicly readable + PAT rotation pending · **F4** PUSH-GATE
+  hook lost in recycle → reconstructed as `scripts/push-gate.sh` (install
+  documented in its header).
+
+## 2026-12-03 — Sandbox recycle #8
+
+- Workspace wiped again (repo clone, credentials, local worklog).
+- Recovered by fresh public clone of
+  `github.com/yohannes1belhu11-debug/pitchlog-tagging-app` at `995f37b`;
+  all M3 claims re-verified on the clone.
+- New finding: the repository is **publicly readable** (credential-less
+  clone succeeded). Visibility decision + PAT rotation flagged to the owner.
+
+## 2026-10-19 — Stage 5 M3 build (sequence exploration) — code complete
+
+- Agent commits (each pushed through PUSH-GATE; agent-reported double battery
+  run per push; the 2026-12-03 gate re-ran the battery independently):
+  - `689948c` module + model suite (+317/−14 module, +252 tests; module
+    1795 → 2084 lines)
+  - `8fd931b` styles + UI suite (+194 pure append; +254 tests)
+  - `995f37b` spec §10 completion record + §13.8 harmonization (+46/−4)
+- RED-first: MA-M16 written red-first (141/151); MA-U18h red against the
+  pre-B styles (107/108). Sensitivity demo: prefix matching breaks exactly
+  the six derivation-exactness pins.
+- New module anchor `8b9db182…f23063c` recorded in spec §10.
+- Pending: analyst hands-on QA (expand/seek/path/badge/print on real
+  sessions); print fidelity remains §12.8 manual territory.
+
+## 2026-10-19 — Stage 5 M2 spec amendment V4.0 (`9525d63`)
+
+- §16 laws (16.1–16.9), §15.8 path print rules, §12.11–12.13, MA-M16/MA-U18
+  test plan + FIXTURE LAW; stale §14.8→§14.7 cross-reference corrected.
+- Agent's M2 content review passed the gate with no discrepancies (8 hunks →
+  directives A–H, one-to-one).
+
+## 2026-10-19 (date reconstructed; precedes the M2 spec commit) — Stage 5 M1 tactical-sequences audit — accepted
+
+- Ground truth (all OBSERVED-verified): sequences are analyst-tagged via
+  `matchClock.activeSequenceId`; events are stamped with the sequence id at
+  creation; `A.sequences` rows are pure aggregates with no event lists;
+  per-sequence spatial works via the existing §14 filter; the active id
+  survives save/load and is ignored by the engine.
+- Scope ruling: Stage 5 is sequence **exploration** (expandable per-sequence
+  detail) — NOT transition computation, AI, auto-derivation, or editing.
+
+## 2026-10-15 — Stage 4C print-ready coach report — closed
+
+- `532a27b` spec V3.0 → `d952566` build (print/PDF button, beforeprint/
+  afterprint listeners, @media print laws, zero engine calls on the print
+  path). Rejected during design: file bundle (would require protected files)
+  and an HTML report (duplicate presentation layer).
+- Owner QA passed.
+
+## 2026-10-15 — Floating tactical board — closed
+
+- `c563939` (header drag, free resize, position persistence) +
+  `49c52f3` (full-window boundary fix, z-index 40 above panels/below modals,
+  localStorage v:2 migration).
+- Owner QA passed.
+
+## 2026-10-08 — Stage 4B interactive filtering — closed
+
+- `e8c1fe3` spec V2.0 → `9484d89` module → `bdc0219` wiring/styles/UI →
+  `32530bd` totals. View-only filtering: metrics never recompute; honest
+  banner; "Showing N of M"; X1 suppression made visible.
+- Owner QA passed.
+
+## 2026-10-08 — Workspace declutter (`f8c5d74`)
+
+- Helper texts removed, Add New Tag moved to the top bar, dock half-frame
+  height rule. The undo pill was confirmed functional by the owner and kept.
+
+## 2026-10-07 — Stage 4A analysis dashboard — closed
+
+- 10 cards, team/period tables, spatial heatmap, players, sequences. After
+  recycle #6 wiped the first build entirely, it was recovered byte-exact from
+  chat history using SHA-256 fingerprints; tests were rewritten as 108
+  assertions; `f82c85e` recorded the final totals.
+- The save-first policy (commit + push at every milestone, PUSH-GATE battery
+  before every push) was adopted after that total loss.
+
+## Earlier history (R1/R2 rounds, engine freeze, protected files)
+
+- See the durable sources: spec completion records
+  (`docs/match-analysis-dashboard-specification.md` §10) and the commit
+  history. Engine `src/analytics.js` frozen (deterministic; `null ≠ 0`);
+  `src/main.js`, `src/preload.js`, `src/roster.js` protected.
