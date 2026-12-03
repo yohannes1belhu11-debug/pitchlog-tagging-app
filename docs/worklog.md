@@ -12,6 +12,27 @@
 
 ---
 
+## 2026-12-03 — Stage 5 owner QA: ALL SEVEN STEPS PASS — STAGE 5 CLOSED
+
+- Owner executed the 7-step hands-on protocol in Electron on a real session
+  (1 expand/close/switch · 2 seek walk · 3 path map · 4 open badge ·
+  5 mixed-team rows · 6 print/PDF fidelity · 7 4B regression spot-checks):
+  reported **all pass**.
+- Known F1 pre-existing quirk (4B section-title drop after a filter change)
+  was excluded from the regression bar by design — backlog candidate, not a
+  Stage 5 defect.
+- **Stage 5 (sequence exploration) is CLOSED** — owner QA was the final gate
+  after the M3 code gate verdict (2026-12-03, APPROVE) and the first live
+  PUSH-GATE exercise (272s, 39/39 suites GREEN).
+- Carried into the backlog: F1 title fix, repo visibility decision (still
+  publicly readable), optional PAT rescope (Contents read/write only).
+- Environment note for future recoveries: a sandbox snapshot restore flipped
+  every tracked file's mode bit to 755 (content untouched — `git diff`
+  reported 0 insertions/0 deletions across 63 files). Neutralized with
+  `git config core.filemode false` (clone-local); content verified against
+  the module anchor sha. If status ever shows everything modified again
+  after a recycle, check mode bits first.
+
 ## 2026-12-03 — Credentials restored; first live PUSH-GATE exercise (F3 partial)
 
 - Owner supplied a rotated PAT (previous sandbox credentials died in recycle
