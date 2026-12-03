@@ -697,6 +697,36 @@ only, no attribution anywhere). Battery 39 → 40. Any 4A/4B/4C/5 assertion
 mechanically invalidated may be updated ONLY to preserve pinned intent —
 listed at completion; nothing weakened.
 
+**Stage 6 COMPLETION RECORD (M3 build — engine + module + styles + suite,
+one commit).** Implemented per §16.10 in a single build commit `cc847fb`
+(the one-suite-file shape makes a split push carry a red suite, which the
+gate blocks; RED evidence captured pre-build: 22 pass / 35 fail, every
+failure the §16.10 surface, every pass an unchanged law). RED round
+oracle corrections (mine, not the engine's): whole-match den 3 → 4 → 5 as
+the fixture grew PT@200 (the isolated τ-boundary probe); E2.1's boundary
+claim made load-bearing by the isolated pair (PT@200 → Shot@210.5, its
+ONLY follow-up — invisible under A-set counting otherwise).
+`src/analytics.js` 1946 → 1980 lines — NEW ANCHOR sha
+1358cf507e60bbd18ef9f02ee933ec67690be96eec13d09ccf0d47456cc9c778
+(attribution block construction `sequenceAttribution` :988, row-shape
+addition `attribution:` :1041; `sequenceMetrics`/`linkedCount` semantics
+otherwise untouched). `src/match-analysis.js` 2084 → 2151 lines — NEW
+ANCHOR sha
+2cdaffc7b223b1103207f1933494049344d4d097b0a083d86774d667db1df701
+(`sequenceAttributionModel` :998, engine-rows third parameter :984,
+attribution block markup :1790, `sequenceAttributionRow` :1813).
+`src/styles.css` 3966 → 4017 lines (attribution screen rules + print
+break-inside/ink laws). `src/index.html` and `src/renderer.js` UNCHANGED
+— the §16.9 module-only finding held. Suite
+`tests/sequence-attribution-tests.js` = **65 assertions, 65/65 green**
+(SA-E 27 / SA-M 17 / SA-U 21 — incl. the whole-match and degenerate
+laws), battery **40/40 at the build commit** (39 → 40 as planned). Sensitivity
+demo (live): `TAU_SHOT` 10 → 15 → exactly the 9 τ-dependent pins FAIL
+(E1.2, E2.1, E9.1, M2.2, M2.5, U2.2/3/4/6); byte-exact restore,
+sha-verified, 65/65 green. 4A/4B/4C/5 assertions updated: NONE (the
+sequences table renders byte-identical with no detail open; the
+attribution block lives only inside the open detail).
+
 ---
 
 ## 11. Engine anchors (verified at `2c0748d6`)
@@ -740,6 +770,22 @@ intra-sequence `linkedCount` reuse, the row-shape addition) are recorded
 here at M3 completion, together with the new `src/analytics.js` and
 `src/match-analysis.js` anchor shas; the table above remains verified
 except where the completion record lists drift.
+
+**V5.0 anchor additions (verified at build commit `cc847fb`):**
+`sequenceAttribution` at analytics.js **:988**; `attribution:
+sequenceAttribution(g.recs)` row addition at **:1041**; module
+`sequenceAttributionModel` at match-analysis.js **:998**; the
+engine-rows third parameter on `buildSequenceDetailsModel` at **:984**;
+the `ma-seq-attribution` block markup at **:1790**;
+`sequenceAttributionRow` at **:1813**. New anchor shas: analytics.js
+`1358cf507e60bbd18ef9f02ee933ec67690be96eec13d09ccf0d47456cc9c778`
+(1946 → 1980 lines), match-analysis.js
+`2cdaffc7b223b1103207f1933494049344d4d097b0a083d86774d667db1df701`
+(2084 → 2151 lines). Table drift: `sequenceMetrics` and `linkedCount`
+function-head line numbers shift by the inserted block (+34 engine
+lines); no listed anchor's CODE changed — all §11 table anchors remain
+exact in semantics, and `tests/sequence-attribution-tests.js` pins them
+behaviorally.
 
 ---
 

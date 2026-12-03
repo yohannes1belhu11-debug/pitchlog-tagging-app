@@ -12,6 +12,29 @@
 
 ---
 
+## 2026-12-03 — Stage 6 built: per-sequence transition attribution (M3)
+
+- Build commit `cc847fb` (single commit — engine + module + styles + suite;
+  the one-suite-file shape makes a split push carry a red suite, which the
+  gate blocks). RED evidence pre-build: 22 pass / 35 fail — every failure
+  the §16.10 surface, every pass an unchanged law.
+- Engine (first sanctioned change since the freeze, scoped to §16.10 only):
+  `sequenceAttribution` helper reusing `linkedCount` intra-sequence;
+  `attribution` object on every A.sequences row with taus in params;
+  1946 → 1980 lines; new anchor sha 1358cf50….
+- Module: `sequenceAttributionModel` pass-through (never computes linkage);
+  attribution block in the sequence detail (show rule: our PT/TO; §13.4
+  labels; τ from engine params); 2084 → 2151 lines; new anchor sha
+  2cdaffc7…. Styles +51 lines (screen + print laws). index.html and
+  renderer.js UNCHANGED (§16.9 held).
+- Suite: 65/65 (SA-E 27 / SA-M 17 / SA-U 21); oracle corrections during
+  RED: whole-match den 3→4→5 (fixture grew PT@200 — the isolated
+  τ-boundary probe that makes E2.1 load-bearing). Sensitivity demo (live):
+  TAU_SHOT 10→15 fails exactly the 9 τ pins; byte-exact restore verified.
+- Battery 40/40 at the build commit; pushed through PUSH-GATE. §10/§11
+  completion records + this entry in the same docs commit.
+- Remaining for Stage 6 close: owner hands-on QA (protocol to follow).
+
 ## 2026-12-03 — Stage 6 opened: M1 audit accepted, M2 spec V5.0 written
 
 - Owner accepted the M1 scope ruling (intra-sequence only; exactly the §9.3
