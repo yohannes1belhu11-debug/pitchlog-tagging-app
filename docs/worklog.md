@@ -12,6 +12,34 @@
 
 ---
 
+## 2026-12-03 — Stage 6 owner QA: ALL SIX STEPS PASS — STAGE 6 CLOSED
+
+- Owner hands-on QA: steps 1–6 PASS (block presence/absence rule; four
+  §13.4-convention rows with engine counts incl. honest zeros; whole-match
+  §13.4 team table unchanged; expand/collapse/switch one-block-at-a-time;
+  Stage 5 detail behaviors intact; attribution block prints white, no
+  page split).
+- Print-dialog note (screenshot verified): the Windows system print dialog
+  reports "This app doesn't support print preview". Diagnosis: expected
+  Electron-on-Windows artifact — the renderer's guarded `window.print()`
+  (renderer.js:5801, the Stage 4C §15.6 path) opened the native Windows
+  GDI print dialog, whose preview pane is ALWAYS empty for calling apps;
+  Chromium's thumbnail preview is simply not part of that dialog. It is
+  NOT a defect in the app's print pathway or the print CSS — printing via
+  the selected "Microsoft Print to PDF" proceeds normally and the
+  ma-printing CSS applies to the output. Recorded as a known limitation,
+  not a Stage 6 defect. Candidate follow-up (needs its own spec + owner
+  approval; touches main.js/preload.js/renderer.js — all currently frozen
+  surfaces): a Stage 7 `printToPDF`-based "Export PDF" action with a real
+  preview.
+- PROCESS (owner directive, effective from the next build item): division
+  of labor — this agent owns the ARCHITECTURE + SPECIFICATIONS and the
+  GATE REVIEW; implementation builds are executed by the owner's builder
+  agent, then reviewed here before owner QA. Stages 4A–6 were built
+  in-sandbox (on the record above); the split applies to all future
+  build items, starting with any Stage 7.
+- STAGE 6 CLOSED. Battery 40/40 at HEAD.
+
 ## 2026-12-03 — Stage 6 built: per-sequence transition attribution (M3)
 
 - Build commit `cc847fb` (single commit — engine + module + styles + suite;
