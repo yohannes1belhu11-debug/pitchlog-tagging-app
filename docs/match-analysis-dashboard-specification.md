@@ -1,6 +1,6 @@
-# PitchLog — Match Analysis Dashboard Specification (V5)
+# PitchLog — Match Analysis Dashboard Specification (V6)
 
-**Status:** AUTHORITATIVE — V5.0. This document is the single build recipe for
+**Status:** AUTHORITATIVE — V6.0. This document is the single build recipe for
 Stage 4A (Match Analysis Dashboard) of the tagging app. It consolidates the
 surviving architecture audit (worklog `STAGE4A-ARCHAUDIT-1`), the engine and
 renderer contracts verified at this HEAD, and the corrective round that defined
@@ -29,6 +29,16 @@ engine edit is the FIRST sanctioned change to `src/analytics.js` since the
 engine freeze, scoped to the §16.10 attribution surface only. Covers
 Stages 4A/4B/4C/5 (implemented, closed) and Stage 6 (specified, pending
 implementation).
+
+V6.0 amendment (M4, defect-fix): the §15.1 print-dialog pathway is
+escalated to DEFECT by owner decision and replaced by the §17 Export-PDF
+pathway (main-process printToPDF via the existing IPC conventions; save
+dialog → PDF → system viewer = the preview). §15.1/§15.6 are superseded
+for the button path only (§17.3); §15.2–§15.5, §15.7, §15.8 and the print
+CSS are unchanged; the protected-file law is lifted ONLY by the scoped
+§17.6 waiver, which expires at M4 close. Stage 5 REMAINS OPEN until M4
+closes. Covers Stages 4A/4B/4C/5/6 (implemented, closed) and M4
+(specified, pending builder implementation).
 
 **Authority rule:** where any historical worklog note, review remark, or earlier
 plan conflicts with this document, **this document wins**. Two known
@@ -1165,6 +1175,152 @@ otherwise: STOP and report.
   recomputation, no module-side linkage.
 - **Print.** The attribution block prints as part of the detail (§15.5
   break-inside laws extend to it).
+
+---
+
+## 17. M4 — Export-PDF pathway (V6.0)
+
+The 2026-12-04 owner QA escalated the §15.1 print-dialog pathway from
+accepted limitation to DEFECT: the Windows GDI dialog the button opens
+offers no preview ("This app doesn't support print preview" — owner
+screenshot, worklog 2026-12-03/04) and no output control. Reviewer ruling:
+M4 is a **defect-fix build order** — the coach's primary artifact is a
+saved, shareable PDF honoring the exact §15 print document law — and
+Stage 5 (§16) REMAINS OPEN until M4 closes. Per the 2026-12-03 division of
+labor, the build is executed by the owner's builder agent against THIS
+section, gate-reviewed by the architect, then owner QA'd.
+
+17.1 DECISION. The button pathway is replaced by a main-process
+`printToPDF` export: save dialog → PDF written to the chosen path → opened
+in the system viewer (the viewer IS the preview). The §15 print CSS, the
+§15.3 print header, the §15.7 beforeprint/afterprint Ctrl+P pathway, and
+the shared toggle `setMatchAnalysisPrintMode` are reused VERBATIM — the
+export path toggles the same class explicitly across the async round-trip.
+`styles.css` is NOT touched; no new dependencies; `package.json` untouched.
+
+17.2 WIRING CONTRACT (exact anchors).
+
+- `src/preload.js` — inside the existing `matchtag` bridge, add exactly:
+  `exportDashboardPdf: (payload) => ipcRenderer.invoke('file:exportDashboardPdf', payload)`
+  with payload `{ suggestedName: string }`. Nothing else in preload
+  changes.
+- `src/main.js` — (a) add `shell` to the line-1 electron destructure;
+  (b) generalize the R2-A sanitizer: `sanitizeCsvDefaultName(name, fallback)`
+  gains an optional second argument (current behavior when absent —
+  existing call sites untouched); (c) one new handler modeled on
+  `file:exportCsv` (main.js:512):
+  `ipcMain.handle('file:exportDashboardPdf', ...)` — `showSaveDialog` with
+  `{ filters: [{ name: 'PDF', extensions: ['pdf'] }], defaultPath: the
+  fallback-sanitized suggestedName }`; canceled ⇒ `{ ok: false,
+  canceled: true }`; otherwise
+  `await event.sender.printToPDF({ printBackground: true, pageSize: 'A4',
+  margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } })`
+  (displayHeaderFooter stays FALSE — the §15.3 print header is the
+  document header; no browser URL/date stamps); write via `fs.promises`;
+  `shell.openPath(filePath)`; return `{ ok: true, filePath }`. Failures
+  follow the exportCsv error convention
+  (`dialog.showErrorBox('Export failed', ...)` + `{ ok: false }`).
+- `src/renderer.js` — the print section ONLY (between the
+  `MA_PRINT_BODY_CLASS` definition and the afterprint listener block):
+  `printMatchAnalysis()` is REPLACED by `exportMatchAnalysisPdf()`:
+  open-modal guard; bridge guard (§17.4); `refreshMatchAnalysisPrintHeader()`;
+  a suggested-name composer built from the SAME mi/S source fields the
+  §15.3 header uses ('PitchLog <competition> <date> vs <opponent>', empty
+  fields skipped, ALWAYS non-empty — main-side sanitization is the second
+  line of defense per R2-A); `setMatchAnalysisPrintMode(true)` →
+  `await window.matchtag.exportDashboardPdf(...)` → `finally` removes the
+  class; the button is disabled (re-enabled in the finally) across the
+  round-trip — no double-invoke. Cancel and error results render no
+  renderer-side error UI (main owns the error box). While the round-trip
+  is in flight the open dashboard visibly shows the print layout —
+  intentional feedback.
+- `src/index.html` — line 582 ONLY: label 'Print / PDF' → 'Export PDF';
+  tooltip rewritten to the export contract ("Writes a PDF of the open
+  dashboard — exactly what is shown, filters included, aggregates
+  whole-match — via a save dialog, then opens it. Layout identical to
+  print."). Element id unchanged.
+
+17.3 SUPERSESSIONS & INVARIANTS. §15.1 (button → window.print, no IPC) and
+§15.6 (no IPC; protected main/preload) are SUPERSEDED for the button
+pathway by this section — the renderer keeps ZERO `window.print` call
+sites (Ctrl+P needs none), and the protected-file law is lifted ONLY by
+the §17.6 waiver. §15.2–§15.5, §15.7, §15.8 are UNCHANGED and remain in
+force: printToPDF renders print-media CSS, so the @media print laws apply
+as-is; §15.4 honesty carries over — the export uses the already-rendered
+DOM and the retained model, zero engine calls.
+
+17.4 GUARD LAW (successor to §15.6's jsdom guard). The export handler
+invokes the bridge through a guard: if `window.matchtag` is absent or
+`exportDashboardPdf` is not a function, the click is a no-op — jsdom
+harnesses never crash; the UI suite spy-stubs the bridge.
+
+17.5 TEST EXPECTATIONS (suite `tests/match-analysis-ui-check.js`).
+
+- Rewritten IN PLACE (same pin ids, sanctioned by this section):
+  - **MA-U17a** → the modal header button (btn btn-ghost) is wired to
+    `exportMatchAnalysisPdf`; with a spy bridge resolving `{ ok: true }` a
+    click makes EXACTLY one bridge call; with no bridge a click does not
+    crash.
+  - **MA-U17f** → the source pin retargets: `exportMatchAnalysisPdf` and
+    the beforeprint listener both call `setMatchAnalysisPrintMode` (the
+    §15.7 sharing law is unchanged).
+- New pins (appended; RED-FIRST — they must fail against the pre-build
+  tree, evidence in the commit body):
+  - **MA-U19a** — the button reads exactly 'Export PDF' with the §17.2
+    tooltip contract, and the renderer print section contains NO
+    `window.print` call site.
+  - **MA-U19b** — happy path (spy bridge resolves `{ ok: true }`):
+    `ma-printing` is ON at invoke time (the spy observes the body class
+    synchronously), the payload carries a non-empty `suggestedName`
+    string, the class is OFF after resolution, and the button is disabled
+    at invoke time and re-enabled after.
+  - **MA-U19c** — cancel path (`{ ok: false, canceled: true }`): class
+    removed, button re-enabled, no thrown error.
+  - **MA-U19d** — rejection path: the bridge rejects; the class is still
+    removed (finally), the button re-enabled, and the rejection does not
+    escape the handler.
+  - **MA-U19e** — with the modal CLOSED, a click performs zero bridge
+    calls (open-modal guard + §17.4).
+  - **MA-U19f** — the suggested name is composed from the §15.3 source
+    fields (competition/date/opponent present ⇒ contained in the string;
+    all empty ⇒ still non-empty).
+- **MA-U17b/c/d/e/g must pass UNMODIFIED** (beforeprint path, closed-modal
+  law, static CSS pins, header law, zero-engine-calls law). If any of them
+  fails against the built tree, the build is WRONG — do not edit these
+  pins to make them pass.
+
+17.6 WAIVER (scoped; expires when M4 closes). The builder agent MAY touch,
+and may touch ONLY:
+- `src/preload.js` — the one bridge method;
+- `src/main.js` — the line-1 destructure, the sanitizer fallback argument,
+  and the one new handler;
+- `src/renderer.js` — the print section between the `MA_PRINT_BODY_CLASS`
+  definition and the afterprint listener block;
+- `src/index.html` — line 582 (the print button);
+- `tests/match-analysis-ui-check.js` — the MA-U17a/U17f rewrites and the
+  MA-U19a–f additions.
+Everything else — `analytics.js`, `match-analysis.js`, `styles.css`,
+`package.json`, every other suite, all docs — is FROZEN for M4. A gate
+review that finds drift outside this allowlist FAILS the build.
+
+17.7 BUILD ORDER & PROTOCOL. ONE commit (wiring + pins together — the
+one-suite-file shape and the PUSH-GATE make a split push impossible); the
+commit body carries the pre-build RED evidence; the architect runs the
+independent gate review (spec conformance, waiver scope, battery); then
+owner QA (17.8); then the worklog close record — Stage 5 closes WITH M4.
+
+17.8 OWNER QA (M4 acceptance). (1) The button reads 'Export PDF'; clicking
+opens a save dialog with the sanitized suggested name. (2) Saving writes
+the PDF and opens it in the system viewer. (3) The PDF is white with the
+§15.3 header line, all nine §13 sections, and no browser URL/date stamps;
+with filters active the honesty laws hold (§15.4). (4) An expanded
+sequence detail with transitions prints its §16.10 attribution block —
+white, not split across pages (§15.5/§16.8). (5) Cancel: dashboard
+unchanged, no error box, no stranded print-mode class, no file written.
+(6) Ctrl+P with the dashboard open still yields the print-layout document
+(§15.7; the no-preview dialog there is known and accepted — the button
+path no longer uses it). (7) Pagination sanity: the sequences section
+starts on a fresh page; no table row splits.
 
 ---
 

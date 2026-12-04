@@ -12,6 +12,22 @@
 
 ---
 
+## 2026-12-04 — Print pathway escalated to defect: Stage 5 REOPENED, M4 opened (spec V6.0 §17)
+
+- Owner corrected QA: 7/7 hands-on steps pass; the §15.1 dialog pathway is
+  nonetheless escalated from accepted limitation to DEFECT by owner
+  decision (no preview, no output control — not acceptable as the primary
+  coach artifact path).
+- Stage 5 (§16) REMAINS OPEN until M4 closes.
+- M4 build order authored: spec V6.0 §17 — Export-PDF via main-process
+  printToPDF (save dialog → system viewer = the preview); print CSS and
+  the §15.7 Ctrl+P pathway unchanged; scoped waiver §17.6 lifts the
+  protected-file law for exactly five files, expiring at M4 close.
+- Division of labor (2026-12-03 directive) in effect: the owner's builder
+  agent implements §17 in ONE commit with RED evidence; the architect
+  gate-reviews; the owner QA's per §17.8.
+- Docs-only commit; battery green at push.
+
 ## 2026-12-03 — Stage 6 owner QA: ALL SIX STEPS PASS — STAGE 6 CLOSED
 
 - Owner hands-on QA: steps 1–6 PASS (block presence/absence rule; four
