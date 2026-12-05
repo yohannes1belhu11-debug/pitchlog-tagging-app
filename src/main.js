@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, powerMonitor, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -483,8 +483,9 @@ ipcMain.handle('file:saveSession', async (_event, sessionData) => {
 // Defense in depth only — the renderer already sanitizes. Keeps just the
 // base name (any smuggled path is dropped), strips Windows-invalid
 // characters, and falls back to the legacy default.
-function sanitizeCsvDefaultName(name) {
-  if (typeof name !== 'string') return 'match-events.csv';
+function sanitizeCsvDefaultName(name, fallback) {
+  const fb = (typeof fallback === 'string' && fallback) ? fallback : 'match-events.csv';
+  if (typeof name !== 'string') return fb;
   const base = name.split(/[\\/]/).pop() || '';
   const cleaned = base
     .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_')
@@ -492,7 +493,7 @@ function sanitizeCsvDefaultName(name) {
     .replace(/^[\s._]+/, '')
     .replace(/[\s._]+$/, '')
     .slice(0, 80);
-  return cleaned || 'match-events.csv';
+  return cleaned || fb;
 }
 
 // Export the event log as CSV for use elsewhere (spreadsheets, other tools).
@@ -526,6 +527,41 @@ ipcMain.handle('file:exportCsv', async (_event, csvString, defaultName) => {
   } catch (err) {
     dialog.showErrorBox('Export failed', err && err.message ? err.message : 'Could not write the CSV file.');
     return { canceled: true, error: err && err.message ? err.message : 'Could not write the CSV file.' };
+  }
+});
+
+// M4 (spec §17.2): Export the OPEN dashboard as a PDF — save dialog →
+// printToPDF of the sender (the §15 print CSS applies as-is: printToPDF
+// renders print-media styles, and the renderer holds the print-mode class
+// across the round-trip) → fs.promises write → open in the system viewer
+// (the viewer IS the preview — the §15.1 print-dialog defect fix).
+// displayHeaderFooter stays FALSE: the §15.3 print header is the document
+// header, and no browser URL/date stamps may appear. Canceled ⇒
+// { ok: false, canceled: true }; failures follow the exportCsv convention
+// (error box + { ok: false }). The suggested name is sanitized again here
+// with its own fallback (R2-A defense in depth — never trust the renderer
+// with a path; only the base name survives).
+ipcMain.handle('file:exportDashboardPdf', async (event, payload) => {
+  const suggested = (payload && typeof payload.suggestedName === 'string') ? payload.suggestedName : '';
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Export dashboard as PDF',
+    defaultPath: sanitizeCsvDefaultName(suggested, 'pitchlog-dashboard.pdf'),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  });
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+
+  try {
+    const data = await event.sender.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 }
+    });
+    await fs.promises.writeFile(result.filePath, data);
+    await shell.openPath(result.filePath);
+    return { ok: true, filePath: result.filePath };
+  } catch (err) {
+    dialog.showErrorBox('Export failed', err && err.message ? err.message : 'Could not write the PDF file.');
+    return { ok: false };
   }
 });
 

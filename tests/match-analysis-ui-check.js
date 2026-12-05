@@ -1046,28 +1046,32 @@ function sequenceSession() {
   const P_LINE_HEAD = 'PitchLog coach report — Bahir Dar Premier League · 2026-10-03 · vs Dashen Beer FC · 1–1 · ';
 
   // =======================================================================
-  section('MA-U17 — Stage 4C print-ready coach report (§15)');
+  section('MA-U17 — Stage 4C print-ready coach report (§15; button pathway REWRITTEN by M4 §17)');
   {
-    // (1) the button exists, is wired, and calls a GUARDED window.print.
-    let printCalls = 0;
+    // (1) MA-U17a (REWRITTEN IN PLACE per §17.5 — the M4 Export-PDF pathway):
+    // the button is wired to exportMatchAnalysisPdf and invokes the bridge
+    // through the §17.4 guard — exactly one bridge call on click with a spy
+    // bridge; with NO bridge the click is a no-op (jsdom never crashes).
+    let bridgeCalls17 = 0;
     const errsBefore17a = jsdomErrors.length;
-    P.win.print = function () { printCalls++; };
+    P.stub.exportDashboardPdf = function () { bridgeCalls17++; return Promise.resolve({ ok: true }); };
     const pCls = ((pbtnPrint && pbtnPrint.getAttribute('class')) || '').split(/\s+/);
     const pInHeader = !!pbtnPrint && !!pmodal.querySelector('.pitchmap-header #btnPrintMatchAnalysis');
-    const pTitle = pbtnPrint ? (pbtnPrint.getAttribute('title') || '') : '';
-    const guardSrcPin = rendererSrc.indexOf('typeof window.print') !== -1;
+    const wiredSrcPin = rendererSrc.indexOf('function exportMatchAnalysisPdf(') !== -1 &&
+      rendererSrc.indexOf("addEventListener('click', exportMatchAnalysisPdf)") !== -1;
     let posClick = false;
-    if (pbtnPrint) { clickIn(P, pbtnPrint); posClick = printCalls === 1; }
-    // Negative: a non-function print must NOT crash the handler (§15.6
-    // guard) — a thrown TypeError inside a listener lands in jsdomErrors.
-    P.win.print = 'not-a-function';
+    if (pbtnPrint) { clickIn(P, pbtnPrint); posClick = bridgeCalls17 === 1; }
+    await sleep(80); // let the async round-trip settle
+    // Negative: NO bridge (or a non-function one) must NOT crash the handler
+    // (§17.4 guard) — a thrown TypeError inside a listener lands in jsdomErrors.
+    delete P.stub.exportDashboardPdf;
     if (pbtnPrint) clickIn(P, pbtnPrint);
-    P.win.print = function () { printCalls++; };
-    ok('MA-U17a: the Print / PDF button exists in the modal header (btn btn-ghost + contract tooltip) and is wired — its handler calls a GUARDED window.print (spy-stubbed: exactly one call on click, no crash and no extra call when print is not a function)',
+    await sleep(80);
+    ok('MA-U17a: the Export PDF button exists in the modal header (btn btn-ghost) and is wired to exportMatchAnalysisPdf — with a spy bridge resolving { ok: true } a click makes EXACTLY one bridge call, and with no bridge a click does not crash (§17.4 guard)',
       !!pbtnPrint && pCls.indexOf('btn') !== -1 && pCls.indexOf('btn-ghost') !== -1 &&
-      pInHeader && pTitle.length > 20 && guardSrcPin && posClick &&
-      printCalls === 1 && jsdomErrors.length === errsBefore17a,
-      'btn=' + !!pbtnPrint + ' title.len=' + pTitle.length + ' guardSrc=' + guardSrcPin + ' calls=' + printCalls + ' jsdomErrΔ=' + (jsdomErrors.length - errsBefore17a));
+      pInHeader && wiredSrcPin && posClick &&
+      bridgeCalls17 === 1 && jsdomErrors.length === errsBefore17a,
+      'btn=' + !!pbtnPrint + ' wiredSrc=' + wiredSrcPin + ' calls=' + bridgeCalls17 + ' jsdomErrΔ=' + (jsdomErrors.length - errsBefore17a));
 
     // (2) beforeprint with the modal open adds the class; afterprint removes.
     P.win.dispatchEvent(new P.win.Event('beforeprint'));
@@ -1127,13 +1131,13 @@ function sequenceSession() {
 
     // (6) source pin — ONE shared class-toggle implementation for both paths.
     const fnDef = rendererSrc.indexOf('function setMatchAnalysisPrintMode(');
-    const btnPath = rendererSrc.indexOf('function printMatchAnalysis(');
+    const expIdx = rendererSrc.indexOf('function exportMatchAnalysisPdf(');
     const bpIdx = rendererSrc.indexOf("addEventListener('beforeprint'");
-    ok('MA-U17f: the button path and the beforeprint path share the SAME class toggle — printMatchAnalysis and the beforeprint listener both call setMatchAnalysisPrintMode (§15.7 source pin)',
-      fnDef !== -1 && btnPath !== -1 && bpIdx !== -1 &&
-      rendererSrc.slice(btnPath, btnPath + 700).indexOf('setMatchAnalysisPrintMode(') !== -1 &&
+    ok('MA-U17f: the button path and the beforeprint path share the SAME class toggle — exportMatchAnalysisPdf and the beforeprint listener both call setMatchAnalysisPrintMode (§15.7/§17.1 source pin)',
+      fnDef !== -1 && expIdx !== -1 && bpIdx !== -1 &&
+      rendererSrc.slice(expIdx, expIdx + 1200).indexOf('setMatchAnalysisPrintMode(') !== -1 &&
       rendererSrc.slice(bpIdx, bpIdx + 400).indexOf('setMatchAnalysisPrintMode(') !== -1,
-      'def=' + (fnDef !== -1) + ' btnPath=' + (btnPath !== -1) + ' before=' + (bpIdx !== -1));
+      'def=' + (fnDef !== -1) + ' exportFn=' + (expIdx !== -1) + ' before=' + (bpIdx !== -1));
 
     // (7) zero engine calls across a full print invocation (§15.4).
     const eng = P.win.AnalyticsEngine;
@@ -1149,6 +1153,106 @@ function sequenceSession() {
     ok('MA-U17g: ZERO engine calls across a full print invocation (beforeprint → button click → afterprint): computeMatchAnalytics 0, computeSpatialView 0 — the print path uses the already-rendered DOM and the retained model (§15.4); the print-mode class is cleaned up afterwards',
       cmaCalls === 0 && csvCalls === 0 && !pbody.classList.contains('ma-printing'),
       'cma=' + cmaCalls + ' csv=' + csvCalls);
+
+    // =====================================================================
+    // MA-U19 — M4 Export-PDF pathway (§17, V6.0), appended per §17.5.
+    // RED-FIRST pins: they must fail against the pre-build tree (the
+    // evidence lives in the M4 commit body).
+    // =====================================================================
+    section('MA-U19 — M4 Export-PDF pathway (§17)');
+
+    // (8) MA-U19a — the button reads exactly 'Export PDF' with the §17.2
+    // tooltip contract, and the renderer carries NO window.print call site
+    // (§17.3: the renderer keeps ZERO call sites — Ctrl+P needs none).
+    const u19Label = pbtnPrint ? pbtnPrint.textContent.trim() : '';
+    const u19Title = pbtnPrint ? (pbtnPrint.getAttribute('title') || '') : '';
+    const u19NoPrintCallsite = rendererSrc.indexOf('window.print(') === -1;
+    ok('MA-U19a: the button reads exactly \'Export PDF\' with the §17.2 tooltip contract, and the renderer print section contains NO window.print call site',
+      u19Label === 'Export PDF' &&
+        u19Title === 'Writes a PDF of the open dashboard — exactly what is shown, filters included, aggregates whole-match — via a save dialog, then opens it. Layout identical to print.' &&
+        u19NoPrintCallsite,
+      'label=' + JSON.stringify(u19Label) + ' title=' + JSON.stringify(u19Title) + ' noPrintCallsite=' + u19NoPrintCallsite);
+
+    // (9) MA-U19b — happy path: the spy observes the print-mode class and
+    // the disabled button SYNCHRONOUSLY at invoke time; the payload carries
+    // a non-empty suggestedName; class OFF and button re-enabled after.
+    let u19bClassAtInvoke = null; let u19bDisabledAtInvoke = null; let u19bPayload = null;
+    P.stub.exportDashboardPdf = function (payload) {
+      u19bPayload = payload;
+      u19bClassAtInvoke = pbody.classList.contains('ma-printing');
+      u19bDisabledAtInvoke = pbtnPrint.disabled;
+      return Promise.resolve({ ok: true });
+    };
+    clickIn(P, pbtnPrint);
+    await sleep(80);
+    ok('MA-U19b: happy path (spy bridge resolves { ok: true }) — ma-printing is ON at invoke time, the payload carries a non-empty suggestedName, the class is OFF after resolution, and the button is disabled at invoke time and re-enabled after',
+      u19bClassAtInvoke === true && u19bDisabledAtInvoke === true &&
+        !!u19bPayload && typeof u19bPayload.suggestedName === 'string' && u19bPayload.suggestedName.length > 0 &&
+        !pbody.classList.contains('ma-printing') && pbtnPrint.disabled === false,
+      'classAtInvoke=' + u19bClassAtInvoke + ' disabledAtInvoke=' + u19bDisabledAtInvoke +
+        ' name=' + JSON.stringify(u19bPayload ? u19bPayload.suggestedName : null) +
+        ' classAfter=' + pbody.classList.contains('ma-printing') + ' disabledAfter=' + pbtnPrint.disabled);
+
+    // (10) MA-U19c — cancel path: class removed, button re-enabled, no throw.
+    P.stub.exportDashboardPdf = function () { return Promise.resolve({ ok: false, canceled: true }); };
+    const errsBefore19c = jsdomErrors.length;
+    clickIn(P, pbtnPrint);
+    await sleep(80);
+    ok('MA-U19c: cancel path ({ ok: false, canceled: true }) — the class is removed, the button re-enabled, and no error is thrown',
+      !pbody.classList.contains('ma-printing') && pbtnPrint.disabled === false &&
+        jsdomErrors.length === errsBefore19c,
+      'class=' + pbody.classList.contains('ma-printing') + ' disabled=' + pbtnPrint.disabled +
+        ' jsdomErrΔ=' + (jsdomErrors.length - errsBefore19c));
+
+    // (11) MA-U19d — rejection path: the class is still removed (finally),
+    // the button re-enabled, and the rejection does not escape the handler.
+    P.stub.exportDashboardPdf = function () { return Promise.reject(new Error('boom')); };
+    const errsBefore19d = jsdomErrors.length;
+    clickIn(P, pbtnPrint);
+    await sleep(80);
+    ok('MA-U19d: rejection path — the bridge rejects; the class is still removed (finally), the button re-enabled, and the rejection does not escape the handler',
+      !pbody.classList.contains('ma-printing') && pbtnPrint.disabled === false &&
+        jsdomErrors.length === errsBefore19d,
+      'class=' + pbody.classList.contains('ma-printing') + ' disabled=' + pbtnPrint.disabled +
+        ' jsdomErrΔ=' + (jsdomErrors.length - errsBefore19d));
+
+    // (12) MA-U19e — with the modal CLOSED, a click performs ZERO bridge
+    // calls (open-modal guard + §17.4).
+    clickIn(P, pdoc.getElementById('btnCloseMatchAnalysis'));
+    let u19eCalls = 0;
+    P.stub.exportDashboardPdf = function () { u19eCalls++; return Promise.resolve({ ok: true }); };
+    clickIn(P, pbtnPrint);
+    await sleep(80);
+    const u19eClosedCalls = u19eCalls;
+    // Control: reopened, the SAME spy receives exactly ONE call — proving
+    // the zero above came from the open-modal guard, not a dead button.
+    clickIn(P, pdoc.getElementById('btnMatchAnalysis'));
+    clickIn(P, pbtnPrint);
+    await sleep(80);
+    ok('MA-U19e: with the modal CLOSED, a click performs ZERO bridge calls (open-modal guard + §17.4) — control: reopened, the same spy receives exactly ONE',
+      u19eClosedCalls === 0 && u19eCalls === 1,
+      'closedCalls=' + u19eClosedCalls + ' reopenedCalls=' + u19eCalls);
+
+    // (13) MA-U19f — the suggested name is composed from the §15.3 source
+    // fields: competition/date/opponent present ⇒ contained in the string;
+    // all empty (a session-less boot) ⇒ still non-empty.
+    const u19fName = u19bPayload ? u19bPayload.suggestedName : '';
+    const u19fHasFields = typeof u19fName === 'string' &&
+      u19fName.indexOf('Bahir Dar Premier League') !== -1 &&
+      u19fName.indexOf('2026-10-03') !== -1 &&
+      u19fName.indexOf('Dashen Beer FC') !== -1;
+    const R0 = boot({});
+    await sleep(400);
+    clickIn(R0, R0.doc.getElementById('btnMatchAnalysis'));
+    let u19fEmptyPayload = null;
+    R0.stub.exportDashboardPdf = function (payload) { u19fEmptyPayload = payload; return Promise.resolve({ ok: true }); };
+    clickIn(R0, R0.doc.getElementById('btnPrintMatchAnalysis'));
+    await sleep(80);
+    R0.dom.window.close();
+    ok('MA-U19f: the suggested name is composed from the §15.3 source fields — competition/date/opponent present ⇒ contained in the string; all empty (session-less boot) ⇒ still non-empty',
+      u19fHasFields &&
+        !!u19fEmptyPayload && typeof u19fEmptyPayload.suggestedName === 'string' && u19fEmptyPayload.suggestedName.length > 0,
+      'name=' + JSON.stringify(u19fName) + ' emptyCase=' + JSON.stringify(u19fEmptyPayload ? u19fEmptyPayload.suggestedName : null));
     P.dom.window.close();
   }
 

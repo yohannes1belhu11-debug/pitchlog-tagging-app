@@ -5695,16 +5695,21 @@
   // it; the renderer discards it on every close path.
   let matchAnalysisModel = null;
 
-  // ---------- Stage 4C print wiring (spec §15, V3.0) ----------
+  // ---------- Stage 4C print wiring (spec §15, V3.0; button pathway
+  // replaced by M4 spec §17, V6.0) ----------
   //
-  // Print/PDF of the OPEN dashboard only. The whole path is renderer-side
-  // DOM work: window.print() behind a guard (§15.6), a body-level
-  // print-mode class that activates the @media print laws (§15.2/§15.5 —
-  // styles.css), and a print-only header line (§15.3). ZERO engine calls
-  // anywhere in the print path (§15.4) — the printout is the already-
-  // rendered DOM plus reads of the retained per-open model. No IPC, no new
-  // dialogs, no file writes; with the modal closed the app's printing is
-  // not intercepted or restyled (§15.1).
+  // Print/PDF of the OPEN dashboard only. The Ctrl+P pathway is
+  // renderer-side DOM work (a body-level print-mode class that activates
+  // the @media print laws — §15.2/§15.5, styles.css — plus a print-only
+  // header line, §15.3). The BUTTON pathway is the M4 Export-PDF bridge:
+  // save dialog → main-process printToPDF → PDF written → opened in the
+  // system viewer (§17.1 — the viewer IS the preview; the old print-dialog
+  // button path was escalated to DEFECT by owner decision). The export
+  // toggles the SAME print-mode class explicitly across the async
+  // round-trip (§17.1). ZERO engine calls anywhere in either path (§15.4)
+  // — the output is the already-rendered DOM plus reads of the retained
+  // per-open model. With the modal closed the app's printing is not
+  // intercepted or restyled (§15.1).
   let matchAnalysisPrintSnapshot = null;
   const MA_PRINT_BODY_CLASS = 'ma-printing';
 
@@ -5789,18 +5794,50 @@
     return matchAnalysisModal.style.display === 'flex';
   }
 
-  // §15.1/§15.6/§15.7: the button path — guarded window.print() with the
-  // print-mode class applied synchronously around it (removed in finally
-  // so an unexpected throw can never strand the class on <body>).
-  function printMatchAnalysis() {
+  // §17.2 (M4): the suggested file NAME — built from the SAME mi/S source
+  // fields the §15.3 header uses ('PitchLog <competition> <date> vs
+  // <opponent>', empty fields skipped, ALWAYS non-empty — main-side
+  // sanitization is the second line of defense per R2-A). Pure reads of
+  // the retained snapshot/model — zero engine calls (§15.4).
+  function matchAnalysisPdfSuggestedName(snapshot, model) {
+    const mi = (snapshot && typeof snapshot.matchInfo === 'object'
+      && snapshot.matchInfo) || {};
+    const S = (model && model.analytics && model.analytics.matchSummary) || {};
+    const competition = maPrintText(mi.competition) || maPrintText(S.competition);
+    const date = maPrintText(mi.date) || maPrintText(S.date);
+    const opponent = maPrintText(mi.opponent) || maPrintText(S.opponent);
+    const parts = ['PitchLog'];
+    if (competition) parts.push(competition);
+    if (date) parts.push(date);
+    if (opponent) parts.push('vs ' + opponent);
+    return parts.join(' ');
+  }
+
+  // §17.1/§17.2/§17.4 (M4): the button path — the Export-PDF round-trip.
+  // Open-modal guard; bridge guard (a missing matchtag or a non-function
+  // exportDashboardPdf is a silent no-op — jsdom harnesses never crash);
+  // the §15.3 header refreshed; the shared print-mode class held ON across
+  // the async round-trip so the printToPDF render sees the print layout
+  // (while in flight the open dashboard visibly shows the print layout —
+  // intentional feedback); the button disabled across the round-trip (no
+  // double-invoke), re-enabled in the finally. Cancel/error results render
+  // NO renderer-side error UI (main owns the error box, §17.2); a rejected
+  // bridge never escapes the handler.
+  async function exportMatchAnalysisPdf() {
     if (!matchAnalysisModalIsOpen()) return;
-    if (typeof window.print !== 'function') return; // §15.6 guard (jsdom etc.)
+    if (!window.matchtag || typeof window.matchtag.exportDashboardPdf !== 'function') return;
     refreshMatchAnalysisPrintHeader();
+    const suggestedName = matchAnalysisPdfSuggestedName(matchAnalysisPrintSnapshot, matchAnalysisModel);
+    btnPrintMatchAnalysis.disabled = true;
     setMatchAnalysisPrintMode(true);
     try {
-      window.print();
+      await window.matchtag.exportDashboardPdf({ suggestedName: suggestedName });
+    } catch (err) {
+      // Main owns the error box (the exportCsv convention) — nothing to
+      // render here; the finally below always restores the screen state.
     } finally {
       setMatchAnalysisPrintMode(false);
+      btnPrintMatchAnalysis.disabled = false;
     }
   }
 
@@ -5836,7 +5873,7 @@
 
   btnMatchAnalysis.addEventListener('click', openMatchAnalysisModal);
   btnCloseMatchAnalysis.addEventListener('click', closeMatchAnalysisModal);
-  btnPrintMatchAnalysis.addEventListener('click', printMatchAnalysis);
+  btnPrintMatchAnalysis.addEventListener('click', exportMatchAnalysisPdf);
 
   // §15.7: the browser/Electron Ctrl+P path gets the same treatment while
   // the dashboard modal is open — beforeprint adds the print-mode class
