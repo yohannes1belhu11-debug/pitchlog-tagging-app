@@ -12,6 +12,33 @@
 
 ---
 
+## 2026-12-04 — Stage 7 specified: YouTube live source, round 1 (standalone spec V1.0)
+
+- Owner product decisions locked (5): any public YouTube link; remote
+  (tags align to the video shown — the 10–45 s stream delay is accepted);
+  the same link reviews as VOD after the stream ends; local files remain
+  a full second source; round 1 = watch + tag live only (DVR scrub UI,
+  jump-to-event on live, detached-window YouTube, quality/latency tuning
+  explicitly OUT — round-2 candidates).
+- Spec authored: docs/youtube-live-source-specification.md (V1.0,
+  standalone per the save-flow/spatial-heatmap pattern): official IFrame
+  Player embed; a source-mode layer extending the renderer's existing
+  getCurrentTime/getDuration/seekTo trio (renderer.js:1387–1402); CSP
+  gains exactly `https://www.youtube.com` in script-src + frame-src
+  (narrow amendment law, no wildcards); URL parser law (watch/youtu.be/
+  live forms, 11-char ID, everything else rejected); embed-forbidden
+  handling via the existing videoError panel; live seek guard (no-op on
+  no-DVR streams); detach stays local-only; VOD-after-live honesty;
+  clock/tagging semantics UNCHANGED (existing videoSyncOffset machinery).
+- Zero main-process surface: no main.js/preload.js/IPC changes, no new
+  files, no new dependencies.
+- Pins YT1–YT10 appended to tests/workspace-ui-check.js; every existing
+  suite must pass UNMODIFIED (video-seek-domain, video-volume,
+  renderer-wiring, WS scenarios). RED-first; one-commit protocol;
+  architect gate review → owner QA (spec §8).
+- SEQUENCING LAW: implemented ONLY after M4 closes (waivers do not
+  overlap). M4 remains the only open build order.
+
 ## 2026-12-04 — Print pathway escalated to defect: Stage 5 REOPENED, M4 opened (spec V6.0 §17)
 
 - Owner corrected QA: 7/7 hands-on steps pass; the §15.1 dialog pathway is
