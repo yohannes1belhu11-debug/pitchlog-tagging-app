@@ -12,6 +12,41 @@
 
 ---
 
+## 2026-12-04 — Parallel-build discovery: builder rebuilt Stage 6 + M4 on a stale clone; resolution issued
+
+- The builder agent's environment was frozen at `995f37b` (cloned before the
+  Stage 6 era; with credentials wiped it never re-fetched). Given the V6.0
+  spec upload and "go", it treated the completion records as a build order
+  and independently rebuilt: docs sync `096cd58`, Stage 6 `5bf5bbb`
+  (analytics 1946→1983, module 2084→2183, its own 65-assertion suite
+  27/17/21, RED 15/65→65/65, τ sensitivity = exactly the record's 9-pin
+  set), M4 `721aa56` (waiver-exact 5 files, RED 106/114→114/114). Unpushed
+  — its PAT was wiped; the push was blocked at the credential level.
+- Gate verdict: the work is sound RED-first building and a genuine
+  independent VALIDATION of the spec's reproducibility (same 65-assertion
+  split and same 9-pin sensitivity set as the canonical `cc847fb` record)
+  — but two of the three commits are REDUNDANT on the canonical line:
+  Stage 6 is already built AND owner-QA'd 6/6 + closed (`cc847fb`,
+  `43cf67e`), and the docs are already V6.0+ (the Stage 7 spec landed at
+  `1c86cd6`). Pushing its 3 commits is impossible (non-fast-forward on a
+  7-commit-stale base); force-pushing would erase the durable record and
+  is forbidden.
+- Verified applicability fact: the 5 §17 waiver files (preload, main,
+  renderer, index.html, match-analysis-ui-check) are BYTE-IDENTICAL
+  between `995f37b` and `1c86cd6` (empty diff checked), and the UI-suite
+  baseline (108 checks) matches — so the builder's M4 commit `721aa56`
+  applies cleanly onto current main.
+- Resolution issued to the owner: land ONLY the M4 commit on current main.
+  Path 1 (preferred): builder `git fetch origin` (public repo — no PAT
+  needed), archive its work on a branch, `git reset --hard origin/main`,
+  `git cherry-pick 721aa56` (RED evidence already carried in the commit
+  body; base regions byte-identical so it transfers), verify 114/114 +
+  battery 40/40, push through the gate with a fresh PAT. Path 2 (no PAT at
+  hand): send `git show 721aa56` output to the architect for integration +
+  gate + push. The Stage 6 reproduction and docs sync are kept as evidence
+  ONLY and must never be merged (the builder's suite file collides by name
+  with the canonical `tests/sequence-attribution-tests.js`).
+
 ## 2026-12-04 — Stage 7 specified: YouTube live source, round 1 (standalone spec V1.0)
 
 - Owner product decisions locked (5): any public YouTube link; remote
