@@ -12,6 +12,46 @@
 
 ---
 
+## 2026-12-06 — M4 gate review (`006b4bf`, re-landed on canonical main) — VERDICT: APPROVE
+
+- The builder executed the `0507e5d` resolution exactly: reproduction work
+  kept on a local-only branch (ls-remote confirms GitHub has only `main`),
+  M4 cherry-picked as ONE commit `006b4bf` directly onto `0507e5d`; the
+  docs sync and Stage 6 reproduction were discarded as builds (kept as
+  evidence only).
+- Waiver scope §17.6: EXACT — five files (preload +4, main +44, renderer
+  +69, index.html one line, UI suite +144); styles.css, analytics.js,
+  match-analysis.js, package.json and all docs untouched — engine anchor
+  `1358cf50…` (1980L) and module anchor `2cdaffc7…` (2151L) verified
+  unchanged.
+- Conformance §17.1–17.5 reviewed line-by-line against the spec text:
+  handler contract exact (PDF filter; fallback-sanitized defaultPath;
+  canceled ⇒ `{ok:false, canceled:true}`; printToPDF A4, 0.4" margins,
+  printBackground, displayHeaderFooter absent; fs.promises write;
+  shell.openPath; exportCsv error convention); sanitizer fallback
+  preserves legacy behavior for existing call sites; renderer diff
+  confined to the print section (open-modal guard, §17.4 bridge guard,
+  §15.3 header refresh, suggested-name composer from the §15.3 source
+  fields — always non-empty, print-mode class held across the round-trip,
+  button disabled/re-enabled in the finally, no renderer-side error UI);
+  ZERO `window.print` call sites at HEAD; suite-hunk integrity: only
+  MA-U17a/U17f rewritten in place, MA-U19a–f appended, MA-U17b/c/d/e/g
+  untouched.
+- Independent runs on the canonical tree: UI suite **114/114**; battery
+  **40/40** (277s own run; plus the PUSH-GATE re-runs at push — three
+  green runs on this tree).
+- RED evidence: captured against the builder's own pre-build tree
+  (106/114, base `5bf5bbb`) — transfers to the canonical base because the
+  patched regions were verified byte-identical before the cherry-pick
+  (recorded at `0507e5d`).
+- Findings: **F5** (minor, backlog — not gate-blocking) index.html:573
+  still describes the OLD §15 button pathway ("no IPC, no new dialog");
+  the §17.6 waiver deliberately allowed only line 582, so the stale
+  comment remains. Fix in a future index.html-touching milestone.
+- Next: §17.8 owner QA (7 steps) → worklog close record → Stage 5 closes
+  WITH M4 → Stage 7 (YouTube live, spec at `1c86cd6`) begins; its §9
+  waiver activates at M4 close per the sequencing law.
+
 ## 2026-12-04 — Parallel-build discovery: builder rebuilt Stage 6 + M4 on a stale clone; resolution issued
 
 - The builder agent's environment was frozen at `995f37b` (cloned before the
