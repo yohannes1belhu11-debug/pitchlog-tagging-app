@@ -51,6 +51,15 @@
 - Next: §17.8 owner QA (7 steps) → worklog close record → Stage 5 closes
   WITH M4 → Stage 7 (YouTube live, spec at `1c86cd6`) begins; its §9
   waiver activates at M4 close per the sequencing law.
+- Postscript: the verdict-record push was initially blocked — the sandbox
+  recycle wiped `~/.git-credentials` (the documented M2 failure class;
+  confirmed store-absent; `gh` is not installed in the architect sandbox,
+  so there is no PAT-free recovery path here). Fetch still works (public
+  repo). The earlier 'token revoked by the rotation' hypothesis was too
+  hasty — the store wipe alone explains the failure. `4dbbc35` (verdict
+  record) and this postscript ride ONE gate push once a valid PAT is
+  stored via the established method (`umask 077` → `~/.git-credentials`
+  → `chmod 600`).
 
 ## 2026-12-04 — Parallel-build discovery: builder rebuilt Stage 6 + M4 on a stale clone; resolution issued
 
