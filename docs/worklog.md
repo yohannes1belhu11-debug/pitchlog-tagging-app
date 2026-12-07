@@ -12,6 +12,54 @@
 
 ---
 
+## 2026-12-07 — Stage 7 round 1 gate review (`364487e`) — VERDICT: APPROVE (one ruling recorded)
+
+- Base verified: ONE commit `364487e` directly on the M4 close record
+  `6c89ca5`; tree clean; GitHub still only `main` (the builder's
+  `reproduction-archive` is local-only reference, re-created after its
+  recycle).
+- Waiver §9: EXACT — four files, +770/−6 (numstat): index.html 17+/1−
+  (the §5.7 CSP line — EXACTLY `https://www.youtube.com` in `script-src` +
+  `frame-src`, no other directive widened, no wildcard; the §5.1 URL
+  affordance; `#youtubePlayerBox` hidden), renderer.js 331+/5− (video
+  section + the two §5.4 tagging gates — see the ruling), styles.css
+  88+/0− (pure append), workspace suite 334+/0− (pure append;
+  pre-existing 112 pins untouched). preload, main.js, detached-video.*,
+  engine, module, package.json untouched — zero new IPC by construction.
+- RULING on the declared deviation: ACCEPTED. §5.4 textually mandates the
+  mode-aware "a video source is loaded" gate (`getMatchSecondsFromVideo`),
+  and the SAME "is the video actually usable" test lives inline at the two
+  tagging gates — `buildEventTimestamps` and `finishInterval` — which the
+  §9 anchor list (illustrative "≈") under-specified. The touch is exactly
+  those sites; the local branch stays byte-identical (the TP-S9 literal
+  `video.readyState >= 2` preserved INSIDE `finishInterval`), so every
+  pre-existing suite passes UNMODIFIED. The alternative shapes both
+  violate the spec: a shared helper would break TP-S9's source-level pin;
+  leaving the gates local-only would break §5.4's "participates exactly
+  like a local file". Note: `getMatchSecondsFromVideo` uses the small
+  `videoSourceIsLoaded()` helper while the tagging gates inline the
+  ternary — two shapes, one law; the difference is forced by TP-S9.
+- Conformance §5.1–§5.9 reviewed line-by-line against the diff: parser
+  pure (http(s) gate BEFORE URL construction — `javascript:`/`data:`
+  never evaluated; host allowlist; exact 11-char ID; no network, no DOM);
+  trio mode-dispatching with detached priority; guarded wrapper calls at
+  EVERY site (the §15.6/§17.4 pattern); seekable-only seeks —
+  live-without-DVR seek is a silent no-op and the scrub bar is disabled
+  at duration 0 (§5.3/§5.5); §5.2 errors through the existing videoError
+  panel (101/150 exact message, NO relink button, transport reset, mode →
+  'none', URL input reachable via the yt-error-layout stacking) plus an
+  honest offline failure for the API script; §5.6 detach disabled with
+  the tooltip restored on teardown; §5.9 teardown-first local loading and
+  the volume choice riding every source; §5.8 nothing blocks the
+  VOD-after-live transition. Speed control is disabled in YouTube mode
+  (no rate wiring in round 1) — honest state, within §4's out-of-scope.
+- Independent runs on the build tree: workspace suite **122/122**;
+  battery **40/40** (own run, 282s; plus the PUSH-GATE re-run at push).
+- RED evidence: captured at the base `6c89ca5` pre-build — 112 passed /
+  10 FAILED, exactly YT1–YT10, zero jsdom errors (commit body).
+- Next: §8 owner QA (8 steps) → worklog close record → Stage 7 closes and
+  the §9 waiver expires.
+
 ## 2026-12-07 — M4 owner QA 7/7 PASS — M4 CLOSED; Stage 5 closes WITH M4; Stage 7 build order issued
 
 - Owner QA (§17.8, real Electron): ALL SEVEN CHECKS PASS — the button reads
