@@ -8,6 +8,20 @@
   let currentVideoPath = null;
   let nextEventId = 1;
 
+  // Stage 7 (round 1, spec §3/§9 of docs/youtube-live-source-specification.md):
+  // the video SOURCE MODE. 'local' behaves byte-compatibly with the
+  // pre-Stage-7 app (same element, same transport, same detach/volume/error
+  // behavior); 'youtube' routes the time/seek/transport trio through the
+  // guarded IFrame-API wrapper. Declared here, beside currentVideoPath, so
+  // every reader is call-order-safe (the functions live in the video
+  // section and hoist).
+  let videoSourceMode = 'none';   // 'none' | 'local' | 'youtube'
+  let ytPlayer = null;            // the IFrame Player API object (guarded)
+  let ytPlayerReady = false;      // the player fired onReady
+  let ytPlaying = false;          // last reported player state (glyph truth)
+  let ytApiLoading = false;       // the API <script> is in flight
+  let ytApiPending = [];          // callbacks queued while it loads
+
   // Each tag can optionally define:
   //  - subtypes: a single-select list shown as chips after logging (e.g. Progressive/Lateral/Backward)
   //  - qualifierGroups: any number of independent single-select chip groups (e.g. Outcome, Pressure)
@@ -179,7 +193,10 @@
   }
 
   function getMatchSecondsFromVideo() {
-    if (!currentVideoPath) return null;
+    // §5.4 (Stage 7): the mode-aware "a video source is loaded" check — a
+    // YouTube source participates exactly like a local file. For local
+    // (attached or detached) the check and VALUES are identical to before.
+    if (!videoSourceIsLoaded()) return null;
     return getCurrentTime() + matchClock.videoSyncOffset;
   }
 
@@ -1362,8 +1379,14 @@
   }
 
   function loadVideoFromPath(filePath, fileUrl) {
+    // §5.9 (Stage 7): local files remain a FULL second source — loading one
+    // while a YouTube source is active tears the player down (no stranded
+    // iframe, no stranded mode) and restores the exact local layout.
+    exitYouTubeForLocalSource();
+    if (videoFrameEl) videoFrameEl.classList.remove('yt-error-layout');
     currentVideoPath = filePath;
     currentVideoUrl = fileUrl;
+    videoSourceMode = 'local';
     videoErrorMsg.style.display = 'none';
     videoDetachedMsg.style.display = 'none';
     video.src = fileUrl;
@@ -1384,22 +1407,308 @@
   // the video", regardless of whether the video is playing locally or in the
   // detached window. Tagging, seeking, and the transport bar all go through
   // these instead of touching video.currentTime/video.duration directly.
+  // Stage 7 (§5.3) adds the THIRD branch: the YouTube embed — the trio
+  // dispatches on videoSourceMode, and every YouTube read goes through the
+  // guarded wrapper (the §15.6/§17.4 pattern).
   function getCurrentTime() {
-    return isDetached ? remoteState.currentTime : video.currentTime;
+    if (isDetached) return remoteState.currentTime;
+    if (isYouTubeMode()) return ytGetCurrentTime();
+    return video.currentTime;
   }
 
   function getDuration() {
-    return isDetached ? remoteState.duration : video.duration;
+    if (isDetached) return remoteState.duration;
+    if (isYouTubeMode()) return ytGetDuration();
+    return video.duration;
   }
 
   function seekTo(time) {
     if (isDetached) {
       remoteState.currentTime = time; // optimistic, so the UI feels instant
       window.matchtag.sendVideoCommand({ type: 'seek', value: time });
+    } else if (isYouTubeMode()) {
+      // §5.3/§5.5: the wrapper seeks ONLY when the source reports seekable
+      // (VOD or DVR — duration > 0). A live-without-DVR seek — scrub,
+      // arrows, or an event row — is a SILENT no-op: never a crash, never a
+      // wrapper call.
+      ytWrapperSeek(time);
     } else {
       video.currentTime = time;
     }
   }
+
+  // ---------- Stage 7 (round 1): YouTube live source (spec V1.0 §5) ---------
+
+  function isYouTubeMode() { return videoSourceMode === 'youtube'; }
+
+  // §15.6/§17.4 guard pattern: every wrapper call site checks the player
+  // and the method BEFORE calling — jsdom harnesses (and offline boots)
+  // never crash; in jsdom the player object is always a spy-stub.
+  function ytWrapperCall(method, fallback) {
+    if (!ytPlayer || typeof ytPlayer[method] !== 'function') return fallback;
+    return ytPlayer[method]();
+  }
+  function ytGetCurrentTime() {
+    const t = ytWrapperCall('getCurrentTime', 0);
+    return (typeof t === 'number' && isFinite(t)) ? t : 0;
+  }
+  function ytGetDuration() {
+    const d = ytWrapperCall('getDuration', 0);
+    return (typeof d === 'number' && isFinite(d)) ? d : 0;
+  }
+  // §5.3: seekable := the source reports a duration (VOD or DVR-enabled);
+  // a live stream without DVR reports 0.
+  function ytIsSeekable() { return ytGetDuration() > 0; }
+  function ytWrapperPlay() { if (ytPlayer && typeof ytPlayer.playVideo === 'function') ytPlayer.playVideo(); }
+  function ytWrapperPause() { if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo(); }
+  function ytWrapperSeek(time) {
+    if (ytIsSeekable() && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+      ytPlayer.seekTo(time, true);
+    }
+    // otherwise: the silent no-op (§5.5)
+  }
+  function ytApplyVolume() {
+    if (!ytPlayer) return;
+    if (typeof ytPlayer.setVolume === 'function') {
+      ytPlayer.setVolume(Math.round(volumeState.volume * 100));
+    }
+    if (volumeState.muted) {
+      if (typeof ytPlayer.mute === 'function') ytPlayer.mute();
+    } else if (typeof ytPlayer.unMute === 'function') {
+      ytPlayer.unMute();
+    }
+  }
+
+  // §5.4: the mode-aware "a video source is loaded" check — VALUES
+  // identical to the local pathway (the gate the spec names).
+  function videoSourceIsLoaded() {
+    if (isYouTubeMode()) return ytPlayer !== null;
+    return !!currentVideoPath;
+  }
+  // §5.1: a PURE renderer-side parser — no network calls, no DOM writes.
+  // Accepts EXACTLY the three YouTube forms over plain http(s):
+  // youtube.com/watch?v=ID (with or without extra params), youtu.be/ID,
+  // youtube.com/live/ID. The ID must be exactly 11 chars of [A-Za-z0-9_-].
+  // Everything else — other hosts, wrong length/charset, empty/whitespace,
+  // any scheme-string that is not a plain http(s) YouTube URL (a
+  // javascript:/data: string is just "invalid URL" — never evaluated) —
+  // is rejected with null.
+  function parseYouTubeUrl(input) {
+    if (typeof input !== 'string') return null;
+    const s = input.trim();
+    if (!s) return null;
+    if (!/^https?:\/\//i.test(s)) return null;
+    let u;
+    try { u = new URL(s); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase();
+    const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+    let id = null;
+    if (host === 'youtube.com' || host === 'www.youtube.com') {
+      if (u.pathname === '/watch') {
+        id = u.searchParams.get('v');
+      } else {
+        const m = u.pathname.match(/^\/live\/([^/?#]+)/);
+        if (m) id = m[1];
+      }
+    } else if (host === 'youtu.be') {
+      id = u.pathname.split('/')[1] || null;
+    }
+    return (id && YT_ID.test(id)) ? id : null;
+  }
+
+  // Stage 7 element refs (ids pinned by spec §7/§8 through the suite).
+  const ytUrlInput = document.getElementById('ytUrlInput');
+  const btnYtLoad = document.getElementById('btnYtLoad');
+  const ytUrlError = document.getElementById('ytUrlError');
+  const youtubePlayerBox = document.getElementById('youtubePlayerBox');
+
+  function ytShowUrlError(message) {
+    if (!ytUrlError) return;
+    ytUrlError.textContent = message;
+    ytUrlError.style.display = 'block';
+  }
+
+  // Tear the YouTube player down and clear its surface. The detach tooltip
+  // is restored (§5.6) and the mode returns to 'none' (no stranded state —
+  // §5.2/§5.9); the caller decides what the pane shows next.
+  function teardownYouTubePlayer() {
+    if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+      try { ytPlayer.destroy(); } catch (e) { /* guarded — never fatal */ }
+    }
+    ytPlayer = null;
+    ytPlayerReady = false;
+    ytPlaying = false;
+    if (youtubePlayerBox) {
+      youtubePlayerBox.style.display = 'none';
+      youtubePlayerBox.textContent = '';   // drop the dead mount/iframe
+    }
+    btnDetachVideo.title = 'Open video in its own window';
+    if (videoSourceMode === 'youtube') videoSourceMode = 'none';
+  }
+
+  function exitYouTubeForLocalSource() {
+    if (videoSourceMode !== 'youtube') return;
+    teardownYouTubePlayer();
+  }
+
+  function resetTransportForNoSource() {
+    btnPlayPause.disabled = true;
+    scrub.disabled = true;
+    speed.disabled = true;
+    btnDetachVideo.disabled = true;
+    setVolumeControlsEnabled(false);
+  }
+
+  // §5.2: YouTube errors surface through the EXISTING videoError panel
+  // pattern — a plain message, NO local-file relink button (a YouTube
+  // source sets no currentVideoPath, so the existing showRelink rule stays
+  // honest), transport reset to disabled, the URL input reachable (the
+  // empty state returns), no stranded mode.
+  function showYouTubeErrorPanel(message) {
+    videoErrorMsg.innerHTML =
+      '<p>' + escapeHtml(message) + '</p>' +
+      '<p class="video-error-hint">Open a local video or paste another YouTube link below.</p>';
+    videoErrorMsg.style.display = 'flex';
+  }
+
+  function handleYouTubeError(code) {
+    const messages = {
+      2: 'YouTube could not play this stream (invalid video parameter).',
+      5: 'YouTube could not play this stream (playback error).',
+      100: 'This YouTube video was removed or is private — pick another stream.',
+      101: 'The owner of this video does not allow it to be embedded — pick another stream',
+      150: 'The owner of this video does not allow it to be embedded — pick another stream'
+    };
+    const message = messages[code] || 'The YouTube player reported an error — pick another stream.';
+    teardownYouTubePlayer();          // mode -> 'none' (no stale state)
+    video.style.display = 'none';
+    resetTransportForNoSource();
+    showYouTubeErrorPanel(message);
+    // §5.2: the URL input remains reachable — the empty state returns; the
+    // yt-error-layout class stacks the message above it (styles.css).
+    videoEmpty.style.display = 'flex';
+    if (videoFrameEl) videoFrameEl.classList.add('yt-error-layout');
+  }
+
+  // Load the IFrame API script on first use (CSP-amended script-src). When
+  // window.YT is already present (real second load, or a test stub), the
+  // callback runs immediately — no script tag.
+  function ensureYouTubeApi(onReady) {
+    if (window.YT && typeof window.YT.Player === 'function') { onReady(); return; }
+    ytApiPending.push(onReady);
+    if (ytApiLoading) return;
+    ytApiLoading = true;
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prev === 'function') { try { prev(); } catch (e) { /* guarded */ } }
+      ytApiLoading = false;
+      const q = ytApiPending.splice(0);
+      q.forEach(function (cb) { cb(); });
+    };
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.onerror = function () {
+      // Honest failure (spec §6): no network, no YouTube. The empty state
+      // returns so local files remain fully usable.
+      ytApiLoading = false;
+      ytApiPending = [];
+      teardownYouTubePlayer();
+      resetTransportForNoSource();
+      showYouTubeErrorPanel('Could not load the YouTube player (no internet connection?). Local video files remain fully usable.');
+      videoEmpty.style.display = 'flex';
+      if (videoFrameEl) videoFrameEl.classList.add('yt-error-layout');
+    };
+    document.head.appendChild(script);
+  }
+
+  function buildYouTubePlayer(videoId) {
+    if (!youtubePlayerBox) return;
+    if (!window.YT || typeof window.YT.Player !== 'function') return;   // §17.4-pattern guard
+    youtubePlayerBox.textContent = '';
+    const mount = document.createElement('div');
+    mount.className = 'yt-player-frame';
+    youtubePlayerBox.appendChild(mount);
+    ytPlayer = new window.YT.Player(mount, {
+      videoId: videoId,
+      width: '100%',
+      height: '100%',
+      playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady: function () {
+          ytPlayerReady = true;
+          btnPlayPause.disabled = false;
+          speed.disabled = true;            // no YouTube rate wiring in round 1
+          setVolumeControlsEnabled(true);
+          applyVolumeToVideo();             // §5.9: the analyst's volume rides this source too
+          ytSyncTransportFromState();
+        },
+        onStateChange: function (e) {
+          const state = (e && typeof e.data === 'number') ? e.data : -1;
+          ytPlaying = (state === 1);        // YT.PlayerState.PLAYING
+          ytSyncTransportFromState();
+        },
+        onError: function (e) {
+          handleYouTubeError(e && typeof e === 'object' ? e.data : undefined);
+        }
+      }
+    });
+  }
+
+  // §5.3: player state events map onto the EXISTING behaviors — the
+  // transport glyph and the tally 'live' class follow the player state
+  // exactly as the local <video> events do; the scrub bar is disabled
+  // while the source reports duration 0 (live without DVR) and functions
+  // normally on VOD/DVR (the scrub max tracks the reported duration).
+  function ytSyncTransportFromState() {
+    btnPlayPause.textContent = ytPlaying ? '⏸' : '▶';
+    if (ytPlaying) tally.classList.add('live');
+    else tally.classList.remove('live');
+    const d = ytGetDuration();
+    const liveNow = d === 0;
+    scrub.disabled = !ytPlayerReady || liveNow;
+    durationEl.textContent = formatTimecode(d, false);
+    timecodeEl.textContent = formatTimecode(ytGetCurrentTime(), true);
+    if (!liveNow && d > 0) {
+      scrub.max = String(Math.floor(d * 10));
+    }
+  }
+
+  // §5.1: the URL intake — the Load button / Enter key. Valid URL: switch
+  // the pane to YouTube mode and build the player. Invalid: a clear inline
+  // message, nothing else (no network calls, no half-load).
+  function loadYouTubeUrl() {
+    if (!ytUrlInput) return;
+    const videoId = parseYouTubeUrl(ytUrlInput.value);
+    if (!videoId) {
+      ytShowUrlError('Not a valid YouTube link. Paste a plain http(s) YouTube URL — youtube.com/watch?v=…, youtu.be/…, or youtube.com/live/…');
+      return;
+    }
+    if (ytUrlError) { ytUrlError.style.display = 'none'; ytUrlError.textContent = ''; }
+    teardownYouTubePlayer();          // any previous source (§5.9 switching)
+    videoSourceMode = 'youtube';
+    // The pane: the YouTube box hosts the embed; the local surfaces yield (§3).
+    videoErrorMsg.style.display = 'none';
+    videoDetachedMsg.style.display = 'none';
+    if (videoFrameEl) videoFrameEl.classList.remove('yt-error-layout');
+    videoEmpty.style.display = 'none';
+    video.style.display = 'none';
+    if (youtubePlayerBox) youtubePlayerBox.style.display = 'block';
+    // Transport: disabled until the player reports ready (§5.3); the detach
+    // control is local-only with its §5.6 tooltip note.
+    btnPlayPause.disabled = true;
+    scrub.disabled = true;
+    speed.disabled = true;
+    setVolumeControlsEnabled(false);
+    btnDetachVideo.disabled = true;
+    btnDetachVideo.title = 'Video detach currently supports local files';
+    markAutosaveDirty();               // the same dirty-mark a local load makes (§5.4)
+    ensureYouTubeApi(function () { buildYouTubePlayer(videoId); });
+  }
+
+  if (btnYtLoad) btnYtLoad.addEventListener('click', loadYouTubeUrl);
+  if (ytUrlInput) ytUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadYouTubeUrl();
+  });
 
   // ---------- Stage 3 F2: timeline strip REMOVED ----------
   //
@@ -1557,6 +1866,13 @@
       window.matchtag.sendVideoCommand({ type: remoteState.paused ? 'play' : 'pause' });
       return;
     }
+    if (isYouTubeMode()) {
+      // §5.3 (Stage 7): play/pause dispatches on mode — the wrapper's own
+      // state events drive the glyph + tally, exactly as local.
+      if (ytPlaying) ytWrapperPause();
+      else ytWrapperPlay();
+      return;
+    }
     if (video.paused) {
       video.play();
       btnPlayPause.textContent = '⏸';
@@ -1608,6 +1924,9 @@
   function applyVolumeToVideo() {
     video.volume = volumeState.volume;
     video.muted = volumeState.muted;
+    // §5.9/§3 (Stage 7): the analyst's volume choice rides EVERY source
+    // cycle — the YouTube player gets stamped through the guarded wrapper.
+    if (isYouTubeMode()) ytApplyVolume();
   }
 
   function renderVolumeUI() {
@@ -2345,7 +2664,10 @@
     // (video.readyState === 0 means no data has loaded, which happens when the
     // video file is missing/corrupt). This prevents storing videoTime=0 for
     // events tagged while a broken video path is set.
-    const videoLoaded = currentVideoPath && video.readyState >= 2;
+    // §5.4 (Stage 7): the mode-aware "video actually usable" test — a
+    // YouTube source participates exactly like a local file (wrapper time);
+    // the local branch is byte-identically preserved.
+    const videoLoaded = isYouTubeMode() ? ytPlayerReady : (currentVideoPath && video.readyState >= 2);
     const videoTime = videoLoaded ? getCurrentTime() : null;
     const matchSeconds = anchor ? anchor.matchSeconds : getCurrentMatchSeconds();
     const period = anchor ? anchor.period : matchClock.period;
@@ -2401,7 +2723,11 @@
     // F2 fix: decide which clock owns the interval bounds using the SAME
     // "is the video actually usable" test as buildEventTimestamps(), so the
     // two never disagree (both run in this synchronous block).
-    const videoLoaded = currentVideoPath && video.readyState >= 2;
+    // §5.4 (Stage 7): the mode-aware "video actually usable" test — a
+    // YouTube source participates exactly like a local file (wrapper time);
+    // the local branch is byte-identically preserved (same law as
+    // buildEventTimestamps — the two never disagree).
+    const videoLoaded = isYouTubeMode() ? ytPlayerReady : (currentVideoPath && video.readyState >= 2);
     let startTime, endTime, anchor = null;
     if (videoLoaded) {
       // Video linked (existing behavior, preserved): interval bounds are

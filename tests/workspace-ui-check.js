@@ -1093,6 +1093,340 @@ const ROSTER = {
   }
 
   // =====================================================================
+  section('YT — Stage 7 round 1: YouTube live source (spec §5/§7 of docs/youtube-live-source-specification.md)');
+  // =====================================================================
+  {
+    // §7: the YouTube player object is ALWAYS a spy-stub in jsdom (the
+    // §15.6/§17.4 guard pattern — every wrapper call site in the app is
+    // guarded, so harnesses without YouTube never crash). The stub mirrors
+    // the IFrame Player API surface round 1 uses.
+    function makeYtStub() {
+      const calls = { play: 0, pause: 0, seeks: [], setVolume: 0, destroy: 0 };
+      const player = {
+        _time: 0, _duration: 0,
+        getCurrentTime: () => player._time,
+        getDuration: () => player._duration,
+        seekTo: (t, allowSeekAhead) => { calls.seeks.push({ t, allowSeekAhead }); },
+        playVideo: () => { calls.play++; },
+        pauseVideo: () => { calls.pause++; },
+        setVolume: () => { calls.setVolume++; },
+        mute: () => {}, unMute: () => {},
+        destroy: () => { calls.destroy++; }
+      };
+      let lastCfg = null;
+      const YT = {
+        Player: function (el, cfg) { lastCfg = cfg; return player; },
+        PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 }
+      };
+      return { player, calls, YT, cfg: () => lastCfg };
+    }
+    function ytUrlLoad(url) {
+      const input = id('ytUrlInput');
+      const btn = id('btnYtLoad');
+      if (!input || !btn) return false;
+      input.value = url;
+      click(btn);
+      return true;
+    }
+    function stubMedia(vid) { vid.play = () => {}; vid.pause = () => {}; }
+
+    // ---- YT1: parser matrix (§5.1) -----------------------------------
+    B = boot({ squad: SQUAD });
+    await sleep(250);
+    stubMedia(id('video'));
+    const yt1 = makeYtStub();
+    B.win.YT = yt1.YT;
+    const REJECTS = [
+      '', '   ',
+      'javascript:alert(1)', 'data:text/html,hi', 'ftp://youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://vimeo.com/12345',
+      'https://youtube.com/watch?v=short',
+      'https://youtube.com/watch?v=dQw4w9WgXcQx',
+      'https://youtube.com/watch?v=dQw4w9WgXc!',
+      'https://youtube.com/embed/dQw4w9WgXcQ',
+      'youtube.com/watch?v=dQw4w9WgXcQ'
+    ];
+    let yt1RejectsOk = true;
+    let yt1RejectDetail = [];
+    REJECTS.forEach((u) => {
+      if (!ytUrlLoad(u)) { yt1RejectsOk = false; yt1RejectDetail.push('no-affordance'); return; }
+      const errShown = !!id('ytUrlError') && id('ytUrlError').style.display !== 'none' &&
+        id('ytUrlError').textContent.length > 0;
+      const noPlayer = yt1.cfg() === null;
+      const boxHidden = id('youtubePlayerBox') && id('youtubePlayerBox').style.display === 'none';
+      if (!errShown || !noPlayer || !boxHidden) {
+        yt1RejectsOk = false;
+        yt1RejectDetail.push(JSON.stringify(u) + ':err=' + errShown + ',noPlayer=' + noPlayer);
+      }
+    });
+    const ACCEPTS = [
+      ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+      ['https://youtube.com/watch?v=dQw4w9WgXcQ&t=90s&list=PLxyz', 'dQw4w9WgXcQ'],
+      ['http://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+      ['https://youtu.be/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+      ['https://youtu.be/dQw4w9WgXcQ?si=abc', 'dQw4w9WgXcQ'],
+      ['https://www.youtube.com/live/dQw4w9WgXcQ', 'dQw4w9WgXcQ']
+    ];
+    let yt1AcceptsOk = true;
+    let yt1AcceptDetail = [];
+    ACCEPTS.forEach(([u, expectId], idx) => {
+      if (!ytUrlLoad(u)) { yt1AcceptsOk = false; yt1AcceptDetail.push('no-affordance'); return; }
+      const cfg = yt1.cfg();
+      const gotId = cfg && cfg.videoId === expectId;
+      const errCleared = !id('ytUrlError') || id('ytUrlError').style.display === 'none';
+      if (!cfg || !gotId || !errCleared) {
+        yt1AcceptsOk = false;
+        yt1AcceptDetail.push(idx + ':id=' + JSON.stringify(cfg ? cfg.videoId : null));
+      }
+      // teardown between accepts: the embed-forbidden error path (§5.2)
+      const c2 = yt1.cfg();
+      if (c2 && c2.events && typeof c2.events.onError === 'function') c2.events.onError({ data: 101 });
+    });
+    ok('YT1: parser matrix — watch?v= (http/https, bare/www, extra params), youtu.be/ (± params) and /live/ forms all pass the EXACT 11-char ID to the player constructor; other hosts, wrong length/charset, empty/whitespace, non-http(s) schemes, /embed/ and scheme-less forms are rejected with a visible error, no player, no mode switch',
+      yt1RejectsOk && yt1AcceptsOk,
+      'rejects=' + yt1RejectDetail.join(';') + ' accepts=' + yt1AcceptDetail.join(';'));
+    B.dom.window.close();
+
+    // ---- YT2: static CSP pins (§5.7) ----------------------------------
+    const cspMatch = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"\s*\/>/);
+    const cspContent = cspMatch ? cspMatch[1] : '';
+    const cspDirs = {};
+    cspContent.split(';').forEach((d) => {
+      const t = d.trim();
+      const i = t.indexOf(' ');
+      if (i > -1) cspDirs[t.slice(0, i)] = t.slice(i + 1).trim();
+    });
+    const scriptSrc = cspDirs['script-src'] || '';
+    const frameSrc = cspDirs['frame-src'] || '';
+    const yt2SourcesOk = (src) => src.split(/\s+/).filter(Boolean)
+      .every((v) => v === "'self'" || v === 'https://www.youtube.com');
+    ok('YT2: CSP amended NARROWLY — https://www.youtube.com present in BOTH script-src and frame-src (frame-src none is GONE), no wildcard anywhere, and no host other than self + www.youtube.com in those two directives',
+      scriptSrc.indexOf('https://www.youtube.com') !== -1 &&
+        frameSrc.indexOf('https://www.youtube.com') !== -1 &&
+        frameSrc.indexOf("'none'") === -1 &&
+        yt2SourcesOk(scriptSrc) && yt2SourcesOk(frameSrc) &&
+        cspContent.indexOf('*') === -1,
+      'script-src=' + JSON.stringify(scriptSrc) + ' frame-src=' + JSON.stringify(frameSrc));
+
+    // ---- YT3: pane structure (§3/§5.1) --------------------------------
+    B = boot({ squad: SQUAD });
+    await sleep(250);
+    ok('YT3: pane structure — the empty state carries the URL input + Load button (ids exact: ytUrlInput/btnYtLoad) + an error line (ytUrlError); #youtubePlayerBox exists and is hidden by default; the <video> element and every local-file affordance (btnOpenVideoEmpty, videoErrorMsg, videoDetachedMsg) unchanged',
+      !!id('ytUrlInput') && !!id('btnYtLoad') && !!id('ytUrlError') &&
+        !!id('videoEmpty') && !!id('videoEmpty').querySelector('#ytUrlInput') &&
+        !!id('youtubePlayerBox') && id('youtubePlayerBox').style.display === 'none' &&
+        !!id('video') && !!id('btnOpenVideoEmpty') && !!id('videoErrorMsg') && !!id('videoDetachedMsg'),
+      'input=' + !!id('ytUrlInput') + ' box=' + !!id('youtubePlayerBox'));
+
+    // ---- YT4: mode switching (§3/§5.9) --------------------------------
+    B = boot({ squad: SQUAD });
+    await sleep(250);
+    stubMedia(id('video'));
+    const yt4 = makeYtStub();
+    B.win.YT = yt4.YT;
+    ytUrlLoad('https://www.youtube.com/watch?v=YT4abcdefgh');
+    if (yt4.cfg() && yt4.cfg().events.onReady) yt4.cfg().events.onReady();
+    const yt4BoxShown = !!id('youtubePlayerBox') && id('youtubePlayerBox').style.display === 'block';
+    const yt4VideoHidden = id('video').style.display === 'none';
+    const yt4EmptyHidden = id('videoEmpty').style.display === 'none';
+    B.stub.openVideo = async () => ({ path: '/tmp/ws-local.mp4', url: 'file:///tmp/ws-local.mp4' });
+    click(id('btnOpenVideoEmpty'));
+    await sleep(300);
+    const yt4VideoShown = id('video').style.display === 'block';
+    const yt4BoxHidden = !!id('youtubePlayerBox') && id('youtubePlayerBox').style.display === 'none';
+    const yt4EmptyHidden2 = id('videoEmpty').style.display === 'none';
+    const yt4PlayerDestroyed = yt4.calls.destroy === 1;
+    const yt4DetachEnabled = !id('btnDetachVideo').disabled;
+    ytUrlLoad('https://youtu.be/YT4abcdefgh');
+    if (yt4.cfg() && yt4.cfg().events.onReady) yt4.cfg().events.onReady();
+    const yt4BoxShownAgain = !!id('youtubePlayerBox') && id('youtubePlayerBox').style.display === 'block' &&
+      id('video').style.display === 'none';
+    ok('YT4: mode switching — loading a stubbed YouTube source hides video/empty and shows #youtubePlayerBox; loading a local file restores the exact local layout (video shown, box hidden + player destroyed, empty hidden, detach enabled); switching back to YouTube re-hides the local surfaces — no stranded state in either direction',
+      yt4BoxShown && yt4VideoHidden && yt4EmptyHidden &&
+        yt4VideoShown && yt4BoxHidden && yt4EmptyHidden2 && yt4PlayerDestroyed && yt4DetachEnabled &&
+        yt4BoxShownAgain,
+      'box=' + yt4BoxShown + ' local=' + (yt4VideoShown && yt4BoxHidden && yt4PlayerDestroyed) + ' back=' + yt4BoxShownAgain);
+
+    // ---- YT5: transport routing (§5.3) --------------------------------
+    const yt5ScrubDisabledLive = id('scrub').disabled === true;
+    click(id('btnPlayPause'));
+    const yt5Played = yt4.calls.play === 1;
+    if (yt4.cfg() && yt4.cfg().events.onStateChange) yt4.cfg().events.onStateChange({ data: 1 });
+    const yt5Glyph = id('btnPlayPause').textContent === '⏸' && id('tally').classList.contains('live');
+    click(id('btnPlayPause'));
+    const yt5Paused = yt4.calls.pause === 1;
+    const yt5SeeksBefore = yt4.calls.seeks.length;
+    id('scrub').value = '123';
+    change(id('scrub'));
+    const yt5LiveNoSeek = yt4.calls.seeks.length === yt5SeeksBefore;
+    yt4.player._duration = 5000;
+    if (yt4.cfg() && yt4.cfg().events.onStateChange) yt4.cfg().events.onStateChange({ data: 1 });
+    const yt5ScrubEnabledVod = id('scrub').disabled === false;
+    id('scrub').value = '2500';
+    change(id('scrub'));
+    const lastSeek = yt4.calls.seeks[yt4.calls.seeks.length - 1];
+    const yt5VodSeek = yt4.calls.seeks.length === yt5SeeksBefore + 1 &&
+      lastSeek && Math.abs(lastSeek.t - 250) < 0.01 && lastSeek.allowSeekAhead === true;
+    ok('YT5: transport routing — play/pause clicks reach playVideo/pauseVideo with the glyph + tally live class driven by the player state events; on a live source (getDuration()===0) the scrub bar is disabled and a change never reaches the wrapper; on VOD the scrub bar enables and a change seeks through the wrapper (t=250, allowSeekAhead=true)',
+      yt5ScrubDisabledLive && yt5Played && yt5Glyph && yt5Paused && yt5LiveNoSeek &&
+        yt5ScrubEnabledVod && yt5VodSeek,
+      'liveDisabled=' + yt5ScrubDisabledLive + ' play=' + yt5Played + ' pause=' + yt5Paused +
+        ' liveNoSeek=' + yt5LiveNoSeek + ' vodSeek=' + yt5VodSeek);
+    B.dom.window.close();
+
+    // ---- YT6: offset law (§5.4) — a session, a YouTube source, tagging ---
+    const YT_SESSION = {
+      __schemaVersion: 4,
+      videoPath: '/tmp/match.mp4', videoUrl: 'file:///tmp/match.mp4',
+      tags: [], events: [], squad: SQUAD,
+      matchInfo: { opponent: 'YT FC' },
+      matchClock: { clockStartedAt: null, clockBaseSeconds: 4040, clockRunning: false, period: '2H',
+        scoreFor: 1, scoreAgainst: 0, videoSyncOffset: 0, selectedTeam: 'our', selectedPlayerId: null,
+        activeSequenceId: null, nextSequenceNumber: 1 },
+      matchRoster: { our: [], opponent: [] }
+    };
+    B = boot({ squad: SQUAD });
+    B.stub._setLoadSession(YT_SESSION);
+    await sleep(250);
+    click(id('btnLoadSession'));
+    await sleep(350);
+    stubMedia(id('video'));
+    const yt6 = makeYtStub();
+    B.win.YT = yt6.YT;
+    yt6.player._time = 100;
+    ytUrlLoad('https://www.youtube.com/watch?v=YT6abcdefgh');
+    if (yt6.cfg() && yt6.cfg().events.onReady) yt6.cfg().events.onReady();
+    id('videoOffsetInput').value = '30';
+    click(id('btnSetOffset'));
+    click(tagBtn('Pass'));
+    detailDone();
+    click(id('btnSaveSession'));
+    await sleep(300);
+    const yt6Payload = B.stub._calls.saveSession[B.stub._calls.saveSession.length - 1];
+    const yt6Event = yt6Payload && yt6Payload.events ? yt6Payload.events[0] : null;
+    ok('YT6: offset law — in YouTube mode the offset input updates matchClock.videoSyncOffset, and with the clock PAUSED a tag stamps video-time + offset through the mode-aware gate (videoTime=100 from the wrapper, matchTime=130 — values identical to the local pathway)',
+      !!yt6Event && yt6Event.videoTime === 100 && Math.abs(yt6Event.matchTime - 130) < 0.01 &&
+        yt6Payload.matchClock.videoSyncOffset === 30,
+      'videoTime=' + (yt6Event ? yt6Event.videoTime : 'n/a') +
+        ' matchTime=' + (yt6Event ? yt6Event.matchTime : 'n/a') +
+        ' offset=' + (yt6Payload ? yt6Payload.matchClock.videoSyncOffset : 'n/a'));
+
+    // ---- YT7: embed-forbidden (§5.2) -----------------------------------
+    const errsBeforeYt7 = jsdomErrors.length;
+    if (yt6.cfg() && yt6.cfg().events.onError) yt6.cfg().events.onError({ data: 101 });
+    const yt7MsgShown = id('videoErrorMsg').style.display === 'flex' &&
+      id('videoErrorMsg').textContent.indexOf('The owner of this video does not allow it to be embedded') !== -1;
+    const yt7TransportReset = id('btnPlayPause').disabled === true && id('scrub').disabled === true;
+    const yt7InputReachable = id('videoEmpty').style.display === 'flex' && !!id('ytUrlInput');
+    const yt7BoxHidden = !!id('youtubePlayerBox') && id('youtubePlayerBox').style.display === 'none';
+    const yt7Destroyed = yt6.calls.destroy === 1;
+    B.stub.openVideo = async () => ({ path: '/tmp/after-err.mp4', url: 'file:///tmp/after-err.mp4' });
+    click(id('btnOpenVideoEmpty'));
+    await sleep(250);
+    const yt7LocalStillWorks = id('video').style.display === 'block' && !id('btnPlayPause').disabled;
+    ok('YT7: embed-forbidden — API error 101 surfaces the §5.2 message in the EXISTING videoError panel (no local relink button), resets the transport to disabled, returns the URL input (empty state), destroys the player, leaves no stranded mode (a local file still opens afterwards), and does not crash',
+      yt7MsgShown && yt7TransportReset && yt7InputReachable && yt7BoxHidden && yt7Destroyed &&
+        yt7LocalStillWorks && jsdomErrors.length === errsBeforeYt7,
+      'msg=' + yt7MsgShown + ' reset=' + yt7TransportReset + ' input=' + yt7InputReachable +
+        ' destroy=' + yt7Destroyed + ' local=' + yt7LocalStillWorks);
+
+    // ---- YT8: detach guard (§5.6) --------------------------------------
+    const yt8DetachLocalOk = !id('btnDetachVideo').disabled;
+    const yt8 = makeYtStub();
+    B.win.YT = yt8.YT;
+    ytUrlLoad('https://www.youtube.com/live/YT8abcdefgh');
+    if (yt8.cfg() && yt8.cfg().events.onReady) yt8.cfg().events.onReady();
+    const yt8DetachDisabled = id('btnDetachVideo').disabled === true &&
+      (id('btnDetachVideo').title || '').indexOf('local files') !== -1;
+    ok('YT8: detach guard — with an active YouTube source the detach control is disabled with the §5.6 tooltip note; with a local file it is enabled as today',
+      yt8DetachLocalOk && yt8DetachDisabled,
+      'local=' + yt8DetachLocalOk + ' ytDisabled=' + yt8DetachDisabled +
+        ' title=' + JSON.stringify(id('btnDetachVideo').title));
+
+    // ---- YT9: event-seek guard (§5.5) -----------------------------------
+    yt8.player._time = 200;
+    click(tagBtn('Foul'));
+    detailDone();
+    const yt9Rows = B.doc.querySelectorAll('#eventList .event-row');
+    const yt9Row = yt9Rows[yt9Rows.length - 1];
+    const yt9SeeksBefore = yt8.calls.seeks.length;
+    if (yt9Row) click(yt9Row);
+    const yt9LiveNoSeek = yt9Row && yt8.calls.seeks.length === yt9SeeksBefore &&
+      jsdomErrors.length === errsBeforeYt7;
+    yt8.player._duration = 5000;
+    if (yt8.cfg() && yt8.cfg().events.onStateChange) yt8.cfg().events.onStateChange({ data: 1 });
+    if (yt9Row) click(yt9Row);
+    const yt9LastSeek = yt8.calls.seeks[yt8.calls.seeks.length - 1];
+    const yt9VodSeek = yt9Row && yt8.calls.seeks.length === yt9SeeksBefore + 1 &&
+      yt9LastSeek && Math.abs(yt9LastSeek.t - 200) < 0.01 && yt9LastSeek.allowSeekAhead === true;
+    ok('YT9: event-seek guard — on a live-without-DVR YouTube source an event-row click performs NO wrapper seek and does not crash; on a VOD stub the same click seeks videoTime ?? time (=200) through the wrapper (§5.5)',
+      !!yt9Row && yt9LiveNoSeek && yt9VodSeek,
+      'row=' + !!yt9Row + ' liveNoSeek=' + yt9LiveNoSeek + ' vodSeek=' + yt9VodSeek);
+    B.dom.window.close();
+
+    // ---- YT10: purity & persistence (§5.4) ------------------------------
+    const YT10_SESSION = {
+      __schemaVersion: 4,
+      videoPath: '/tmp/yt10.mp4', videoUrl: 'file:///tmp/yt10.mp4',
+      tags: [], events: [], squad: SQUAD,
+      matchInfo: { opponent: 'YT10 FC' },
+      matchClock: { clockStartedAt: null, clockBaseSeconds: 0, clockRunning: false, period: 'PRE_MATCH',
+        scoreFor: 0, scoreAgainst: 0, videoSyncOffset: 0, selectedTeam: 'our', selectedPlayerId: null,
+        activeSequenceId: null, nextSequenceNumber: 1 },
+      matchRoster: { our: [], opponent: [] }
+    };
+    // Control boot: LOCAL loading (the session restore loads the local video).
+    B = boot({ squad: SQUAD });
+    B.stub._setLoadSession(YT10_SESSION);
+    await sleep(250);
+    stubMedia(id('video'));
+    click(id('btnLoadSession'));
+    await sleep(350);
+    click(id('btnSaveSession'));
+    await sleep(300);
+    const yt10LocalPayload = B.stub._calls.saveSession[B.stub._calls.saveSession.length - 1];
+    const yt10LocalAutosaves = B.stub._calls.autosaveWrite.length;
+    B.dom.window.close();
+    // YouTube boot: same session, then a YouTube source loaded on top.
+    B = boot({ squad: SQUAD });
+    B.stub._setLoadSession(YT10_SESSION);
+    await sleep(250);
+    stubMedia(id('video'));
+    click(id('btnLoadSession'));
+    await sleep(350);
+    const yt10 = makeYtStub();
+    B.win.YT = yt10.YT;
+    ytUrlLoad('https://www.youtube.com/watch?v=YT10abcdefg');
+    if (yt10.cfg() && yt10.cfg().events.onReady) yt10.cfg().events.onReady();
+    // The YouTube source must actually be ACTIVE at save time — the pin
+    // is only meaningful (and only honest RED) with the source loaded.
+    const yt10SourceActive = !!id('youtubePlayerBox') &&
+      id('youtubePlayerBox').style.display === 'block' && id('video').style.display === 'none';
+    click(id('btnSaveSession'));
+    await sleep(300);
+    const yt10Payload1 = B.stub._calls.saveSession[B.stub._calls.saveSession.length - 1];
+    const yt10Autosaves = B.stub._calls.autosaveWrite.length;
+    // Offset survives in YouTube mode (the same field, the same mechanics).
+    id('videoOffsetInput').value = '30';
+    click(id('btnSetOffset'));
+    click(id('btnSaveSession'));
+    await sleep(300);
+    const yt10Payload2 = B.stub._calls.saveSession[B.stub._calls.saveSession.length - 1];
+    const yt10Normalized = JSON.parse(JSON.stringify(yt10Payload1));
+    yt10Normalized.matchClock.videoSyncOffset = 30;
+    B.dom.window.close();
+    ok('YT10: purity & persistence — WITH the YouTube source active, a save is byte-identical to a save after local loading with the same matchClock (no YouTube fields, videoPath untouched); setting the offset in YouTube mode survives in the SAME matchClock field with everything else unchanged; autosave write counts identical to the local control (zero beyond the existing dirty-mark)',
+      yt10SourceActive &&
+        JSON.stringify(yt10LocalPayload) === JSON.stringify(yt10Payload1) &&
+        JSON.stringify(yt10Normalized) === JSON.stringify(yt10Payload2) &&
+        yt10Autosaves === yt10LocalAutosaves,
+      'sourceActive=' + yt10SourceActive +
+        ' byteIdentical=' + (JSON.stringify(yt10LocalPayload) === JSON.stringify(yt10Payload1)) +
+        ' offsetSurvives=' + (JSON.stringify(yt10Normalized) === JSON.stringify(yt10Payload2)) +
+        ' autosaves=' + yt10Autosaves + '/' + yt10LocalAutosaves);
+  }
+
+  // =====================================================================
   section('HYGIENE — jsdom errors');
   // =====================================================================
   {

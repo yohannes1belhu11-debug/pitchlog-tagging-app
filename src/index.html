@@ -33,7 +33,7 @@
     continuations) — HTML attributes do not support line continuation,
     and a literal '\' would corrupt the directive name.
   -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file: blob:; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; media-src 'self' file: blob:; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src https://www.youtube.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -197,6 +197,16 @@
         <div id="videoEmpty" class="video-empty">
           <p>No video loaded.</p>
           <button id="btnOpenVideoEmpty" class="btn btn-accent">Open a video file</button>
+          <!-- Stage 7 (round 1, spec §5.1): the YouTube URL affordance —
+               paste ANY public YouTube link (watch?v= / youtu.be / live)
+               to watch + tag live; local files remain a FULL second source
+               (§1.4). Invalid input gets a clear inline message. -->
+          <div class="yt-url-row">
+            <input id="ytUrlInput" type="text" placeholder="Paste a YouTube link (live or VOD)"
+                   autocomplete="off" spellcheck="false" aria-label="YouTube link" />
+            <button id="btnYtLoad" class="btn">Load</button>
+          </div>
+          <p id="ytUrlError" class="yt-url-error" style="display:none;"></p>
         </div>
         <div id="videoErrorMsg" class="video-error" style="display:none;">
           <!-- The error message text + optional "Find video" button are injected
@@ -208,6 +218,12 @@
           <p>Video is playing in a separate window.</p>
           <button id="btnReattachVideo" class="btn btn-accent">Reattach</button>
         </div>
+        <!-- Stage 7 (round 1, spec §3): the YouTube IFrame-API embed host.
+             Hidden by default; shown only while a YouTube source is active
+             (the <video> element yields). The API-created iframe mounts
+             here — the player's own controls stay visible inside it; both
+             control surfaces drive the same player. -->
+        <div id="youtubePlayerBox" class="yt-player-box" style="display:none;"></div>
 
         <!-- Stage 3 F5/F6 — persistent pitch dock in the lower-right of
              the VIDEO region: subordinate to the workflow, never covering
