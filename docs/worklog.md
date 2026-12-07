@@ -12,6 +12,41 @@
 
 ---
 
+## 2026-12-07 — M4 owner QA 7/7 PASS — M4 CLOSED; Stage 5 closes WITH M4; Stage 7 build order issued
+
+- Owner QA (§17.8, real Electron): ALL SEVEN CHECKS PASS — the button reads
+  'Export PDF' and opens the save dialog with the sanitized suggested name;
+  saving writes the PDF and opens it in the system viewer; white A4 with the
+  §15.3 header line and all nine §13 sections, no browser URL/date stamps;
+  an expanded sequence detail's §16.10 attribution block prints white and
+  unsplit; cancel leaves no file, no error box, no stranded print-mode
+  class; Ctrl+P with the dashboard open still yields the print-layout
+  document; pagination sane (sequences start on a fresh page, no row
+  splits). The §15.1 print-dialog defect that REOPENED Stage 5 is hereby
+  RESOLVED.
+- **M4 CLOSED** — build `006b4bf` (the builder's re-landed implementation,
+  per the `0507e5d` resolution), gate review APPROVE (`4dbbc35`), owner QA
+  this entry. Per the §17.7 closing law, **Stage 5 closes WITH M4**: the
+  match-analysis era (§13–§17) is complete — built, gate-reviewed, QA'd,
+  exported.
+- Totals at the close commit: battery 40/40 suites; UI 114/114 (incl.
+  MA-U19a–f); model 151/151; attribution 65/65. Engine anchor `1358cf50…`
+  (1980L), module anchor `2cdaffc7…` (2151L). Backlog: F5 (index.html:573
+  stale print-pathway comment — fix in a future index.html-touching
+  milestone).
+- **Stage 7 ACTIVATED** per the sequencing law
+  (`docs/youtube-live-source-specification.md` V1.0, at `1c86cd6`): M4's
+  §17.6 waiver has expired and the §9 waiver is now LIVE (index.html CSP
+  line 36 + video-pane markup; renderer video section ONLY per the spec
+  anchors; styles pure append; workspace-ui-check YT block). Build order
+  issued to the owner's builder agent: round 1 = watch + tag live from ANY
+  public YouTube URL (owner decisions §1 locked; tags align to the video;
+  no latency countermeasures — §4 records what is out of scope), YT1–YT10
+  appended RED-FIRST to `tests/workspace-ui-check.js` (112 → 122; battery
+  stays 40 suites; the YouTube player is always a spy-stub in jsdom and
+  every wrapper call site is guarded), ONE commit with the RED evidence in
+  its body, PUSH-GATE, then architect gate review → owner QA (spec §8).
+
 ## 2026-12-06 — M4 gate review (`006b4bf`, re-landed on canonical main) — VERDICT: APPROVE
 
 - The builder executed the `0507e5d` resolution exactly: reproduction work
