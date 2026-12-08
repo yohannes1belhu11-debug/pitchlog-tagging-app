@@ -12,6 +12,53 @@
 
 ---
 
+## 2026-12-08 — F1 re-landed (`187252d`) — gate review VERDICT: APPROVE; owner re-QA next
+
+- **Loss forensic:** the builder reported the F1 build complete as commit
+  `00361f8` (RED evidence + 40/40 battery + server smoke per its report),
+  push blocked by a credential wipe. Forensics (2026-12-08): `00361f8`
+  exists NOWHERE — not in any ref, reflog, dangling object, origin, or the
+  /tmp workspace snapshot; no fix files anywhere on disk; the boot log
+  shows a fresh sandbox (2026-12-08T13:15Z). The builder's working copy
+  lived in a non-persistent location — the SECOND lost-build incident
+  (cf. the M4-era parallel-build discovery).
+- **Deviation ruling:** rather than re-relay another loss-prone
+  round-trip, the ARCHITECT re-landed the fix directly in the persistent
+  repo, from spec §11 + the builder's reported design (mediaUrlFor
+  relative composition with the file:-document compat branch preserving
+  the frozen VV-S3/VV15 assignment literals; a transient handoffUrl
+  compose/restore at reattach so currentVideoUrl keeps its file: value
+  for the detach handoff; the 153 mapping). Recorded as a ONE-TIME,
+  loss-driven deviation from §10's builder-implements assignment; the
+  §11 waiver scope was honored exactly (3 files, nothing else).
+- **RED-first (reconstructed):** YTF1–YTF4 appended on the pristine
+  `6fc0c53` tree → 122 passed / 4 failed, exactly YTF1–YTF4 (matching
+  the builder's reported RED pattern), every pre-existing pin green.
+- **GREEN:** workspace-ui-check 126/126 (122 → 126 per §11); full
+  battery 40/40 suites (280s) — all frozen suites intact (VV-S3/VV15,
+  integrity-harness stub-window flow, autosave, every WS scenario).
+- **Functional smoke of the REAL server** (`scripts/f1-server-smoke.js`,
+  diagnostic only, not committed): 21/21 — static 200/404/403(traversal
+  refusal); /local-media 200/206×3 forms/416×2/404/400/405/HEAD with
+  byte-exact Content-Range offsets; clean process exit (unref proof);
+  the EADDRINUSE mechanism proven via once('error') and the shipped code
+  demonstrably retried 8931→8932 with loadURL on the retried port (one
+  double-require harness artifact documented in the smoke; unreachable
+  in the single-require real app).
+- **ONE commit `187252d`** on `6fc0c53`; PUSH-GATE battery GREEN at push
+  (40/40, 280s); `origin/main == 187252d` verified. (The push needed the
+  credential-helper re-set after the recycle wiped ~/.gitconfig — the
+  established PAT flow, applied by the architect.)
+- **Gate verdict: APPROVE.** §11 conformance: 127.0.0.1-only bind (no
+  0.0.0.0 anywhere), ports 8931→8940 on EADDRINUSE with honest
+  exhaustion failure, /local-media Range/206 + extension whitelist +
+  is-file check, main-window loadURL from the listen callback, the
+  detached window byte-untouched (YTF4), the whenReady block untouched
+  (PM8 green), CSP/preload/IPC untouched, zero new IPC. Owner re-QA
+  next: the full §8 list from step 1, PLUS a local video
+  opening/playing/SEEKING in the main window (the Range proof),
+  detach/reattach of a local video, and one M4 export sanity.
+
 ## 2026-12-07 — Stage 7 owner QA: F1 filed — YT embed fails on file:// (error 153); spec §11 fix issued
 
 - Owner QA step 1 FAILED in real Electron: a valid pasted YouTube URL →
