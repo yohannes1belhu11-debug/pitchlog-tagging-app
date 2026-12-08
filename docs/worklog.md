@@ -12,6 +12,36 @@
 
 ---
 
+## 2026-12-07 — Stage 7 owner QA: F1 filed — YT embed fails on file:// (error 153); spec §11 fix issued
+
+- Owner QA step 1 FAILED in real Electron: a valid pasted YouTube URL →
+  `handleYouTubeError` fallback (an unmapped code). The §5.2 machinery
+  worked exactly as designed (honest panel, transport reset, URL input
+  reachable, no stranded mode) — QA paused at step 1; steps 2–8 pending
+  the fix.
+- Root cause (architect repro, `scripts/yt-repro/`, BOTH origins tested):
+  the renderer loads from file:// → `location.origin` is "file://" → the
+  IFrame API omits the `origin` param from the embed URL → YouTube refuses
+  the session with **153** (undocumented sibling of 150). `playerVars`
+  synthetics proven useless — `origin=null` → 153 after onReady;
+  `origin=file://` → silent hang; `origin=https://www.youtube.com` →
+  messages unreachable. A file:// page can never satisfy the embed's
+  origin check AND receive the events: renderer-only fix IMPOSSIBLE
+  (catch-22). The same repro over `http://127.0.0.1` passes onReady,
+  duration, playback semantics with ZERO CSP violations.
+- RULING: §3's "no main-process involvement" is FALSIFIED by reality;
+  amended by spec §11 (QA FIX F1, V1.1): loopback http server in main.js
+  (127.0.0.1 bind only, Range-capable `/local-media` with extension
+  whitelist, `loadURL` for the MAIN window) + renderer video section
+  composing the RELATIVE media URL + mapping 153; detached window stays
+  file:// (§5.6); CSP unchanged; zero new IPC still holds. Fix waiver:
+  main.js (server + load ONLY), renderer.js (media-URL + 153 ONLY), pins
+  YTF1–YTF4 (122 → 126; YTF4 pins the detached window's loadFile as a
+  regression guard).
+- Build order issued to the builder: RED-first, ONE commit, PUSH-GATE →
+  architect gate review → owner re-QA (the full §8 list + local-video
+  seek/Range proof + detach/reattach + one M4 export sanity).
+
 ## 2026-12-07 — Stage 7 round 1 gate review (`364487e`) — VERDICT: APPROVE (one ruling recorded)
 
 - Base verified: ONE commit `364487e` directly on the M4 close record
