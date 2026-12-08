@@ -1426,6 +1426,56 @@ const ROSTER = {
         ' autosaves=' + yt10Autosaves + '/' + yt10LocalAutosaves);
   }
 
+  // ---- YTF1–YTF4: QA FIX F1 (§11, V1.1) — the loopback origin --------------
+  // The builder's original F1 commit (00361f8) was lost to a sandbox recycle
+  // before it could be pushed; the architect re-landed the fix per the §11
+  // deviation ruling (worklog 2026-12-08). Source-level pins: main.js serves
+  // the app from the loopback origin with a Range-capable media route, the
+  // renderer composes the RELATIVE media URL at BOTH pinned video.src sites
+  // while currentVideoUrl keeps its file: handoff semantics, 153 gets its own
+  // honest §5.2 message, and the detached window stays loadFile (§5.6).
+  {
+    const mainSrcF1 = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf-8');
+    const ytf1 = {
+      bind: /127\.0\.0\.1/.test(mainSrcF1) && !/0\.0\.0\.0/.test(mainSrcF1),
+      ports: /8931/.test(mainSrcF1) && /8940/.test(mainSrcF1),
+      route: /\/local-media/.test(mainSrcF1),
+      range: /206/.test(mainSrcF1) && /Content-Range/.test(mainSrcF1) && /Accept-Ranges/.test(mainSrcF1),
+      whitelist: ['mp4', 'webm', 'mkv', 'mov', 'm4v', 'avi', 'ogv'].every((ext) => mainSrcF1.indexOf(ext) !== -1),
+      loadURL: /loadURL\('http:\/\/127\.0\.0\.1:'/.test(mainSrcF1),
+      loadFileSites: (mainSrcF1.match(/loadFile\(/g) || []).length === 1
+    };
+    ok('YTF1: main.js serves the app from the LOOPBACK origin (§11) — 127.0.0.1-only bind, ports 8931→8940 on EADDRINUSE, /local-media route with Range/206 + Accept-Ranges + extension whitelist, main window loadURL http://127.0.0.1:<port>/index.html, and loadFile remains ONLY for the detached window',
+      ytf1.bind && ytf1.ports && ytf1.route && ytf1.range && ytf1.whitelist && ytf1.loadURL && ytf1.loadFileSites,
+      JSON.stringify(ytf1));
+
+    const ytf2 = {
+      fn: /function mediaUrlFor\(/.test(rendererSrc),
+      relative: /\/local-media\?f=' \+ encodeURIComponent\(filePath\)/.test(rendererSrc),
+      initial: /fileUrl = mediaUrlFor\(filePath, fileUrl\);\s*\n\s*video\.src = fileUrl;/.test(rendererSrc),
+      reattach: /currentVideoUrl = mediaUrlFor\(currentVideoPath, handoffUrl\);\s*\n\s*video\.src = currentVideoUrl;/.test(rendererSrc),
+      compat: /location\.protocol[\s\S]{0,40}'http:'[\s\S]{0,40}'https:'/.test(rendererSrc),
+      handoffKept: /currentVideoUrl = handoffUrl;/.test(rendererSrc)
+    };
+    ok('YTF2: renderer.js composes the RELATIVE /local-media?f= URL (the bound port never reaches the renderer) feeding BOTH pinned video.src literals, with the file:-document compatibility branch (jsdom/file: boots keep the historic URL) and currentVideoUrl restored to the file: handoff value after reattach',
+      ytf2.fn && ytf2.relative && ytf2.initial && ytf2.reattach && ytf2.compat && ytf2.handoffKept,
+      JSON.stringify(ytf2));
+
+    const ytf3 = {
+      msg: /153: 'YouTube refused playback of this stream — try another link\.'/.test(rendererSrc),
+      fallback: /The YouTube player reported an error — pick another stream\./.test(rendererSrc)
+    };
+    ok('YTF3: handleYouTubeError maps 153 (the embed-origin refusal the file:// build produced) to its own honest §5.2 message, keeping the fallback for anything else unmapped',
+      ytf3.msg && ytf3.fallback, JSON.stringify(ytf3));
+
+    const ytf4 = {
+      detached: /detachedVideoWindow\.loadFile\(/.test(mainSrcF1),
+      mainHttp: !/mainWindow\.loadFile\(/.test(mainSrcF1)
+    };
+    ok('YTF4: REGRESSION — the detached window still loads via loadFile (§5.6, local-only) and the MAIN window never loadFiles again',
+      ytf4.detached && ytf4.mainHttp, JSON.stringify(ytf4));
+  }
+
   // =====================================================================
   section('HYGIENE — jsdom errors');
   // =====================================================================

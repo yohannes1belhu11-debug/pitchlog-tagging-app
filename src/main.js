@@ -1,10 +1,184 @@
 const { app, BrowserWindow, ipcMain, dialog, powerMonitor, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
 const { pathToFileURL } = require('url');
 
 let mainWindow;
 let detachedVideoWindow = null;
+
+// ===========================================================================
+// QA FIX F1 (spec §11, V1.1): the renderer must be served from a REAL origin.
+// YouTube's embed refuses the JS-API session from a file:// page — error 153,
+// the catch-22 proven in the architect repro (renderer-only playerVars fixes
+// all fail; see spec §11). The app therefore serves ITSELF from a LOOPBACK
+// http origin (127.0.0.1 only — never a routable interface) and streams local
+// video through the same origin with HTTP Range support (seeking depends on
+// it). The DETACHED window keeps loadFile (§5.6 — local-only, file://).
+// CSP: unchanged — under the new origin 'self' IS this server.
+// ===========================================================================
+let appServerPort = null; // bound once; reused when createWindow runs again
+
+function startAppServerAndLoad(win) {
+  if (appServerPort !== null) {
+    // Already serving (activate re-created the window): just load.
+    if (win && typeof win.loadURL === 'function') {
+      win.loadURL('http://127.0.0.1:' + appServerPort + '/index.html');
+    }
+    return;
+  }
+  const MEDIA_EXT = /\.(mp4|webm|mkv|mov|m4v|avi|ogv)$/i;
+  const MEDIA_MIME = {
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
+    '.mov': 'video/quicktime', '.m4v': 'video/x-m4v', '.avi': 'video/x-msvideo',
+    '.ogv': 'video/ogg'
+  };
+  const STATIC_MIME = {
+    '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+    '.ico': 'image/x-icon', '.json': 'application/json'
+  };
+
+  const server = http.createServer((req, res) => {
+    try {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { Allow: 'GET, HEAD' });
+        res.end();
+        return;
+      }
+      const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname === '/local-media') {
+        // §11: streams a local video the renderer already obtained through
+        // the OS dialog. The extension whitelist + the is-file check bound
+        // the route (accepted residual per §11: single-user local tool on a
+        // loopback-only bind).
+        const f = url.searchParams.get('f') || '';
+        const ext = path.extname(f).toLowerCase();
+        if (!f || !MEDIA_EXT.test(ext)) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('local-media: missing or unsupported media extension');
+          return;
+        }
+        fs.stat(f, (statErr, st) => {
+          if (statErr || !st.isFile()) {
+            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.end('local-media: file not found');
+            return;
+          }
+          const size = st.size;
+          const baseHeaders = {
+            'Content-Type': MEDIA_MIME[ext] || 'application/octet-stream',
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'no-store'
+          };
+          const m = req.headers.range ? /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range).trim()) : null;
+          if (req.headers.range && !m) {
+            res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+            res.end();
+            return;
+          }
+          let start = 0;
+          let end = size - 1;
+          let partial = false;
+          if (m) {
+            if (m[1] === '' && m[2] === '') {
+              res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+              res.end();
+              return;
+            }
+            if (m[1] === '') {
+              // suffix form: bytes=-S (final S bytes)
+              const suffix = parseInt(m[2], 10);
+              if (suffix <= 0) {
+                res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+                res.end();
+                return;
+              }
+              start = Math.max(0, size - suffix);
+            } else {
+              start = parseInt(m[1], 10);
+              end = m[2] === '' ? size - 1 : Math.min(parseInt(m[2], 10), size - 1);
+              if (start > end || start >= size) {
+                res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+                res.end();
+                return;
+              }
+            }
+            partial = true;
+          }
+          const headers = Object.assign({}, baseHeaders);
+          if (partial) {
+            headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
+            headers['Content-Length'] = String(end - start + 1);
+            res.writeHead(206, headers);
+          } else {
+            headers['Content-Length'] = String(size);
+            res.writeHead(200, headers);
+          }
+          if (req.method === 'HEAD') {
+            res.end();
+            return;
+          }
+          const stream = fs.createReadStream(f, partial ? { start: start, end: end } : undefined);
+          stream.on('error', () => { try { res.end(); } catch (e2) {} });
+          stream.pipe(res);
+        });
+        return;
+      }
+      // Static service of the app directory — traversal refused.
+      let rel = decodeURIComponent(url.pathname);
+      if (rel === '/' || rel === '') rel = '/index.html';
+      const abs = path.normalize(path.join(__dirname, rel));
+      if (abs !== __dirname && !abs.startsWith(__dirname + path.sep)) {
+        res.writeHead(403, { 'Content-Type': 'text/plain' });
+        res.end('forbidden');
+        return;
+      }
+      fs.readFile(abs, (readErr, data) => {
+        if (readErr) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('not found');
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': STATIC_MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream' });
+        res.end(req.method === 'HEAD' ? undefined : data);
+      });
+    } catch (e) {
+      try {
+        res.writeHead(500, { 'Content-Type': 'text/plain' });
+        res.end('internal error');
+      } catch (e2) {}
+    }
+  });
+
+  // Ports 8931→8940 on EADDRINUSE. Exhaustion fails HONESTLY (dialog +
+  // quit) — never a silent file:// fallback (that would reintroduce the
+  // error-153 refusal this server exists to fix).
+  let attempt = 0;
+  const tryListen = () => {
+    const port = 8931 + attempt;
+    server.once('error', (err) => {
+      if (err && err.code === 'EADDRINUSE' && attempt < 9) {
+        attempt += 1;
+        tryListen();
+      } else {
+        dialog.showErrorBox('MatchTag', 'The app could not start its internal server (ports 8931-8940 busy). ' + (err && err.message ? err.message : ''));
+        app.quit();
+      }
+    });
+    server.listen(port, '127.0.0.1', () => {
+      server.removeAllListeners('error');
+      appServerPort = port;
+      // unref: plain-Node harnesses that drive createWindow() must exit
+      // cleanly; the real app stays alive through its windows.
+      server.unref();
+      if (win && typeof win.loadURL === 'function') {
+        win.loadURL('http://127.0.0.1:' + port + '/index.html');
+      }
+    });
+  };
+  tryListen();
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -22,7 +196,9 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  // QA FIX F1 (§11): the main window is served from the loopback origin
+  // (startAppServerAndLoad above). The detached window keeps loadFile (§5.6).
+  startAppServerAndLoad(mainWindow);
 
   // --- Safe-close protection ---
   // Intercept the OS close (X button, Alt+F4, taskbar close). Instead of

@@ -1378,6 +1378,19 @@
     loadVideoFromPath(result.path, result.url);
   }
 
+  // §11 (QA FIX F1): the main window is served from the loopback origin
+  // (http://127.0.0.1:<port>), so local media load through the internal
+  // /local-media route (Range-capable seeking). The URL is RELATIVE — the
+  // bound port never needs to reach the renderer. file:-document contexts
+  // (the detached-window pattern, jsdom boots) keep the historic URL.
+  function mediaUrlFor(filePath, fileUrl) {
+    const proto = window.location.protocol;
+    if ((proto === 'http:' || proto === 'https:') && filePath) {
+      return '/local-media?f=' + encodeURIComponent(filePath);
+    }
+    return fileUrl;
+  }
+
   function loadVideoFromPath(filePath, fileUrl) {
     // §5.9 (Stage 7): local files remain a FULL second source — loading one
     // while a YouTube source is active tears the player down (no stranded
@@ -1389,6 +1402,9 @@
     videoSourceMode = 'local';
     videoErrorMsg.style.display = 'none';
     videoDetachedMsg.style.display = 'none';
+    // §11: compose the ELEMENT source through the loopback media route;
+    // currentVideoUrl keeps the file: URL for the detach handoff.
+    fileUrl = mediaUrlFor(filePath, fileUrl);
     video.src = fileUrl;
     videoEmpty.style.display = 'none';
     video.style.display = 'block';
@@ -1577,7 +1593,12 @@
       5: 'YouTube could not play this stream (playback error).',
       100: 'This YouTube video was removed or is private — pick another stream.',
       101: 'The owner of this video does not allow it to be embedded — pick another stream',
-      150: 'The owner of this video does not allow it to be embedded — pick another stream'
+      150: 'The owner of this video does not allow it to be embedded — pick another stream',
+      // §11 (QA FIX F1): 153 = the embed refusing the JS-API session (an
+      // undocumented sibling of 150). The file:// build produced it; the
+      // loopback origin removes the cause — this mapping is the honest
+      // defense if it ever returns.
+      153: 'YouTube refused playback of this stream — try another link.'
     };
     const message = messages[code] || 'The YouTube player reported an error — pick another stream.';
     teardownYouTubePlayer();          // mode -> 'none' (no stale state)
@@ -1826,10 +1847,17 @@
     const restoreState = remoteState;
     videoDetachedMsg.style.display = 'none';
     video.style.display = 'block';
+    // §11 (QA FIX F1): compose the ELEMENT source through the loopback media
+    // route in the http-served main window, while currentVideoUrl keeps its
+    // file: value for the detach handoff (the detached window is file:// per
+    // §5.6). Compose transiently; restore the handoff value right after.
+    const handoffUrl = currentVideoUrl;
+    currentVideoUrl = mediaUrlFor(currentVideoPath, handoffUrl);
     video.src = currentVideoUrl;
     // Re-stamp the volume immediately; the loadedmetadata listener fires
     // applyVolumeToVideo() again once the source is ready.
     applyVolumeToVideo();
+    currentVideoUrl = handoffUrl;
 
     const applyRestoredState = () => {
       video.currentTime = restoreState.currentTime || 0;
