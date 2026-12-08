@@ -12,6 +12,22 @@
 
 ---
 
+## 2026-12-08 — Stage 7 Round 2 CLOSED — owner re-QA PASS ("all good") on `187252d`
+
+- The owner pulled `187252d` and re-ran QA on their real Electron machine:
+  the verdict was **"all good"**. The §8 replay that had stalled at step 1
+  on 2026-12-07 (YT embed error 153 on file://) now passes from step 1
+  onward, and all three §11 extras passed: a local video opening,
+  playing and SEEKING in the main window (the Range proof), the
+  detach/reattach of a local video, and one M4 export sanity check.
+- F1 is confirmed fixed in the field, not just in the battery. The
+  loopback-origin design (spec §11 V1.1) is now the load-bearing fix for
+  any future embed work; the §5.2 honest-error machinery was never at
+  fault and required no change.
+- Stage 7 (YouTube live source: watch + tag live) is CLOSED. Open items
+  carried to the backlog: none from QA; the §11 waiver remains
+  one-time/loss-driven per the 2026-12-08 ruling.
+
 ## 2026-12-08 — F1 re-landed (`187252d`) — gate review VERDICT: APPROVE; owner re-QA next
 
 - **Loss forensic:** the builder reported the F1 build complete as commit
