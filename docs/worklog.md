@@ -12,6 +12,46 @@
 
 ---
 
+## 2026-12-08 — Stage 8 specified: pass end-location fields (NC-6/7/8) — spec V1.0, metric spec V6.0 cross-note; build order issued
+
+- Feature selection: the owner picked **pass end-location fields (NC-6/7/8)**
+  from the architect's grounded menu (1 tagging qualifiers · 2 end-location ·
+  3 relatedEventId linkage · 4 multi-angle sync). Stage 8 opened.
+- Ground truth (all verified at `868cc44`, clean tree): events already carry an
+  optional start point `location {x,y}` (letterbox-mapped SVG clicks, panel +
+  dock + touchline) with the zone DERIVED at analysis time from the fixed 3×3
+  (`analytics.js` THIRDS/CHANNELS, T2 orientation, `'Unlocated'` bucket,
+  min-sample 6); sessions are at schema v4 with unknown-key-preserving additive
+  migration; tag objects carry optional metadata (color/size/mods/active) with
+  `label` as the sole identity; exports are hardcoded column literals validated
+  against `docs/export-data-dictionary.md` by the r2b suite; the detached
+  window is video-only (all tagging through the one renderer path);
+  `analytics.js` FROZEN.
+- **Spec `docs/pass-endlocation-specification.md` (V1.0, APPROVED FOR BUILD):**
+  one additive event field `endLocation` (schema v5 migration, v4→v5
+  normalize-or-null, never inferred); one optional tag flag `endPoint` (defaults:
+  Pass, Key Pass, Cross; tag-editor checkbox for custom tags; absent = old
+  behavior); new UMD engine `src/pass-endlocation.js` (label-agnostic measured
+  family over events with BOTH points: **Progressive Passes (measured)**
+  dx ≥ 0.25 side-aware under T2 · **Switches of Play (measured)** L↔R channel
+  pair · **Final-Third Entries (via pass)** third-crossing rule — P4
+  envelopes + unattributed buckets on everything, P5 nulls, P7 no means/ratios
+  in v1); UI is post-hoc on the existing event (detail-panel + dock Start/End
+  mode; click path stays synchronous — autosave/undo/sequenceId untouched;
+  touchline start-only in v1, stated honestly); CSV tail-append columns for
+  match-events/full-analysis/season-events + 4 season-player columns,
+  dictionary same-commit; Analytics-tab read-only section; README +
+  version 0.2.0 housekeeping in Phase D.
+- **Rulings:** the "two qualifier groups" recommendation (M-B5–B8 note) is
+  superseded by measurement, NOT implemented — the §1.3 subtype axis is
+  byte-untouched; line-breaks stay NOT-COMPUTABLE (no opponent structure);
+  `analytics.js` untouched (new module, frozen-engine law); NC-6/7/8 status
+  lifts at the implementation commit, not by the cross-note.
+- **Metric spec V6.0 cross-note** applied (header note + §7 NC-8 inline clause)
+  in the same commit. Battery plan: 40 → 42 (two new suites, RED-first);
+  build phases A–D authorized; commit+push at every phase, persistent repo
+  path only (loss forensics of 2026-12-08).
+
 ## 2026-12-08 — Stage 7 Round 2 CLOSED — owner re-QA PASS ("all good") on `187252d`
 
 - The owner pulled `187252d` and re-ran QA on their real Electron machine:

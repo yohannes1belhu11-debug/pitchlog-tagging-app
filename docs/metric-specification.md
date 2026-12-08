@@ -8,6 +8,8 @@
 
 **V5.0 note (2026-12-03):** §9.3 gains the per-sequence application clause (Stage 6 of the dashboard spec — engine-computed per-sequence attribution counts inside `A.sequences`). No other section changes.
 
+**V6.0 note (2026-12-08):** §7 NC-6/NC-7/NC-8 gain the Stage 8 application clause (pass end-location fields — schema v5, optional event field `endLocation` — specified in `docs/pass-endlocation-specification.md`: measured progressive distance, switches of play by channel pair, final-third entries via pass; NOT-COMPUTABLE status lifts at that specification's implementation commit, not by this note). The §1.3 subtype axis is untouched. No other section changes.
+
 ---
 
 ## 0. How to read this document
@@ -888,7 +890,7 @@ Each entry: why it fails, what data is needed, whether it could reasonably be ad
 
 **NC-7 Switches of play.** Why: needs pass start and end positions with lateral displacement. Needed: pass end-location. Later: same as NC-6.
 
-**NC-8 Progressive distance / line-breaking passes.** Why: pass end location and opponent block positions are absent; the `Progressive` subtype is an analyst judgment, not a measured displacement. Needed: pass end-locations (progressive distance); opponent line data (line-breaks). Later: progressive distance feasible with end-locations; line-breaks additionally need opponent structure data (hard).
+**NC-8 Progressive distance / line-breaking passes.** Why: pass end location and opponent block positions are absent; the `Progressive` subtype is an analyst judgment, not a measured displacement. Needed: pass end-locations (progressive distance); opponent line data (line-breaks). Later: progressive distance feasible with end-locations; line-breaks additionally need opponent structure data (hard). **Stage 8 application (V6.0):** the pass end-location fields (schema v5, optional event field `endLocation`) are specified in `docs/pass-endlocation-specification.md` — measured progressive distance (`dx ≥ 0.25` toward the target goal under T2), switches of play by channel pair (NC-7), and final-third entries via pass (NC-6), each with completeness envelopes. The NOT-COMPUTABLE status of NC-6/7/8 lifts at that specification's implementation commit, not by this note; until then §7 and Appendix A remain accurate. The §1.3 subtype axis is untouched — the M-B5–B8 limitation note stands for subtype-based metrics. Line-breaking passes remain NOT-COMPUTABLE (no opponent structure data; none is invented).
 
 **NC-9 Counter-press actions (as a distinct metric).** Why: distinguishing a counter-press from an organised press requires time-since-possession-loss, which requires exhaustive possession loss tagging (Turnover is optional and unlinked). The heuristic "Press within 10s of our Turnover" is definable but is complete only if every relevant turnover is tagged — it would silently miss counter-presses after untagged losses. Needed: either a `Context: Counter-press` qualifier on Press, or an exhaustive turnover/possession stream. Later: the qualifier is a trivial taxonomy addition (recommended in §8.5); not in this spec.
 
