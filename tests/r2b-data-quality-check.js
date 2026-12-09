@@ -394,7 +394,9 @@ const sessB = feSession(2, '2026-08-08', 'Opponent B', 'away', '0', '0',
 const LABEL_A = 'vs Opponent A · Home · 2–1 · 2026-08-01';
 const LABEL_B = 'vs Opponent B · Away · 0–0 · 2026-08-08';
 
-const STD20 = 'match,timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome';
+// Stage 8 V1.1 delta (spec §19): the season-events header gains the three
+// end-location tail columns (20 → 23); legacy 20-column prefix unchanged.
+const STD20 = 'match,timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome,end_location_zone,end_location_x,end_location_y';
 
 // ---------------------------------------------------------------------------
 console.log('\n== Boot V1 — squad scoping, clip guards, clip capture, headers ==');
@@ -438,10 +440,10 @@ let seasonCsv = '', seasonPlayerCsv = '', stdCsv = '', fullCsv = '', clipCsv = '
   const seLines = seasonCsv ? seasonCsv.split('\n') : [];
   const seRows = seLines.slice(1).map(parseCsvLine);
 
-  ok('F3: season event export happens and carries the exact 20-column header',
+  ok('F3: season event export happens and carries the exact header (20-column legacy + Stage 8 tail = 23)',
     seLines[0] === STD20, 'header=' + seLines[0]);
-  ok('F4: 5 data rows, every row exactly 20 cells (no ragged rows)',
-    seRows.length === 5 && seRows.every((r) => r.length === 20),
+  ok('F4: 5 data rows, every row exactly 23 cells (no ragged rows)',
+    seRows.length === 5 && seRows.every((r) => r.length === 23),
     'rows=' + seRows.length);
 
   const rowA = (label) => seRows.find((r) => r[0] === LABEL_A && r[6] === label);
@@ -480,10 +482,12 @@ let seasonCsv = '', seasonPlayerCsv = '', stdCsv = '', fullCsv = '', clipCsv = '
   await sleep(300);
   seasonPlayerCsv = calls.exportCsv[1] ? calls.exportCsv[1].csv : '';
   const spLines = seasonPlayerCsv ? seasonPlayerCsv.split('\n') : [];
+  // Stage 8 V1.1 delta (spec §19): season-player 63→67, full-analysis
+  // 36→41 — the end-location tail columns append; prefix/contract pins stay.
   const SC = win.SeasonCsvEngine;
-  ok('F14: season player export: exact PSD-V2 63-column header (contract intact) + well-formed rows',
+  ok('F14: season player export: exact PSD-V2 header + Stage 8 tail (67 columns, contract intact) + well-formed rows',
     spLines[0] === (SC ? SC.COLUMNS.join(',') : '') &&
-      spLines.slice(1).every((l) => parseCsvLine(l).length === 63),
+      spLines.slice(1).every((l) => parseCsvLine(l).length === 67),
     'header ok=' + (spLines[0] === (SC ? SC.COLUMNS.join(',') : '')) + ' rows=' + (spLines.length - 1));
 
   // --- Standard export keeps LIVE-squad resolution (behavior unchanged) ---
@@ -508,8 +512,8 @@ let seasonCsv = '', seasonPlayerCsv = '', stdCsv = '', fullCsv = '', clipCsv = '
   click(win, doc.getElementById('btnExportCsv'), { shiftKey: true });
   await sleep(150);
   fullCsv = calls.exportCsv[3] ? calls.exportCsv[3].csv : '';
-  ok('F16: full-analysis export: 36 columns, legacy layout unchanged',
-    fullCsv.split('\n')[0].split(',').length === 36 &&
+  ok('F16: full-analysis export: 41 columns after the Stage 8 tail (legacy 36-column prefix unchanged)',
+    fullCsv.split('\n')[0].split(',').length === 41 &&
       fullCsv.startsWith('Match ID,Date,Competition,Home Team,Away Team,Opponent,'),
     'cols=' + fullCsv.split('\n')[0].split(',').length);
 
@@ -605,7 +609,7 @@ console.log('\n== Dictionary contract — docs/export-data-dictionary.md ==');
     namesOf(byExport['match-events-full-analysis']) === headerOf(fullCsv));
   ok('D5: dictionary season-events columns == real season-events header',
     namesOf(byExport['season-events']) === headerOf(seasonCsv));
-  ok('D6: dictionary season-player columns == real 63-column export header',
+  ok('D6: dictionary season-player columns == real export header (63 + the Stage 8 tail = 67)',
     namesOf(byExport['season-player']) === headerOf(seasonPlayerCsv),
     'dictCols=' + (byExport['season-player'] ? byExport['season-player'].columns.length : 0));
   ok('D7: dictionary clip_playlist columns == real clip CSV header',

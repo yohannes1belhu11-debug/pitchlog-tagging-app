@@ -155,11 +155,14 @@ console.log('main.js loaded; handlers present: ' +
     .filter((c) => typeof handlers[c] === 'function').join(', '));
 
 // ===========================================================================
-section('R3-14d — schema version stays 4 (static)');
+section('R3-14d — schema version (static; tracks the authorized bumps)');
 {
+  // Stage 8 V1.1 delta (spec §19): the version pin tracks the authorized
+  // bump chain (R3-A rode v4; Stage 8 endLocation → v5) — the roster still
+  // rides the existing opaque payloads, unchanged.
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf-8');
-  ok('R3-14d1: CURRENT_SCHEMA_VERSION is exactly 4 (no bump for R3-A)',
-    /const CURRENT_SCHEMA_VERSION = 4;/.test(mainSrc));
+  ok('R3-14d1: CURRENT_SCHEMA_VERSION is exactly 5 (R3-A rode v4; Stage 8 endLocation bumped to v5)',
+    /const CURRENT_SCHEMA_VERSION = 5;/.test(mainSrc));
   const preloadSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload.js'), 'utf-8');
   ok('R3-14d2: NO new roster IPC channel — the roster rides the existing opaque session/autosave payloads',
     !/roster:/.test(preloadSrc));
@@ -174,7 +177,7 @@ section('R3-13a — file:saveSession → file:loadSession round-trip');
   ok('R3-13a1: save returns success + path', !!(res && res.canceled === false && res.filePath === SESSION_FILE), JSON.stringify(res));
 
   const onDisk = exists(SESSION_FILE) ? readJson(SESSION_FILE) : null;
-  ok('R3-13a2: written file stamps __schemaVersion 4 (v4 preserved)', onDisk && onDisk.__schemaVersion === 4);
+  ok('R3-13a2: written file stamps __schemaVersion 5 (current version)', onDisk && onDisk.__schemaVersion === 5);
   ok('R3-13a3: written file carries matchRoster verbatim (six-field entries both sides)',
     onDisk && JSON.stringify(onDisk.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-13a4: all classic fields still present (events/squad/matchInfo/matchClock/startingXI)',
@@ -184,8 +187,8 @@ section('R3-13a — file:saveSession → file:loadSession round-trip');
 
   dialogState.openPaths = [SESSION_FILE];
   const loaded = await handlers['file:loadSession'](fakeEvent);
-  ok('R3-13a5: loadSession returns the migrated (v4 passthrough) data with matchRoster intact',
-    loaded && loaded.__schemaVersion === 4 && JSON.stringify(loaded.matchRoster) === JSON.stringify(MATCH_ROSTER));
+  ok('R3-13a5: loadSession returns the migrated (current-version) data with matchRoster intact',
+    loaded && loaded.__schemaVersion === 5 && JSON.stringify(loaded.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-13a6: round-trip preserves every status value (starter/bench/on/substituted all survive)',
     loaded && loaded.matchRoster.our.map((p) => p.status).join(',') === 'starter,on,substituted,bench');
   ok('R3-13a7: opponent ids stay in the match_opp_* namespace after the round-trip',
@@ -198,8 +201,8 @@ section('R3-13b — autosave:write → autosave:read round-trip');
   const res = await handlers['autosave:write'](fakeEvent, Object.assign({}, BASE_SESSION, { matchRoster: MATCH_ROSTER }));
   ok('R3-13b1: autosave:write reports ok', !!(res && res.ok === true));
   const readBack = await handlers['autosave:read'](fakeEvent);
-  ok('R3-13b2: autosave:read returns the roster verbatim (v4-stamped file)',
-    readBack && readBack.__schemaVersion === 4 && JSON.stringify(readBack.matchRoster) === JSON.stringify(MATCH_ROSTER));
+  ok('R3-13b2: autosave:read returns the roster verbatim (current-version file)',
+    readBack && readBack.__schemaVersion === 5 && JSON.stringify(readBack.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-13b3: classic autosave fields intact alongside the roster',
     readBack && readBack.events.length === 2 && readBack.__savedAt);
 }
@@ -229,8 +232,8 @@ section('R3-14a — LEGACY v4 file (no matchRoster): load + re-save');
 
   dialogState.openPaths = [LEGACY_V4_FILE];
   const loaded = await handlers['file:loadSession'](fakeEvent);
-  ok('R3-14a1: legacy v4 session loads (no error, no roster field)',
-    loaded && loaded.__schemaVersion === 4 && !('matchRoster' in loaded));
+  ok('R3-14a1: legacy v4 session loads (migrated to v5, no error, no roster field)',
+    loaded && loaded.__schemaVersion === 5 && !('matchRoster' in loaded));
   ok('R3-14a2: every legacy field is intact (events/squad/matchInfo/startingXI/matchClock)',
     loaded && loaded.events.length === 2 && loaded.squad.length === 4 &&
       JSON.stringify(loaded.matchInfo.startingXI) === JSON.stringify(BASE_SESSION.matchInfo.startingXI) &&
@@ -243,8 +246,8 @@ section('R3-14a — LEGACY v4 file (no matchRoster): load + re-save');
   const res = await handlers['file:saveSession'](fakeEvent, resave);
   ok('R3-14a3: re-save succeeds', !!(res && res.canceled === false));
   const onDisk = readJson(LEGACY_V4_FILE);
-  ok('R3-14a4: re-saved file STILL schema v4 (legacy-v4 re-save keeps the version)',
-    onDisk.__schemaVersion === 4);
+  ok('R3-14a4: re-saved file stamps the current schema version (v5 — legacy content migrated on load)',
+    onDisk.__schemaVersion === 5);
   ok('R3-14a5: re-saved file preserves every legacy field byte-for-byte in value',
     onDisk.events.length === 2 && onDisk.squad.length === 4 &&
       JSON.stringify(onDisk.matchInfo.startingXI) === JSON.stringify(BASE_SESSION.matchInfo.startingXI) &&
@@ -255,8 +258,8 @@ section('R3-14a — LEGACY v4 file (no matchRoster): load + re-save');
   // And it loads right back.
   dialogState.openPaths = [LEGACY_V4_FILE];
   const reloaded = await handlers['file:loadSession'](fakeEvent);
-  ok('R3-14a7: the re-saved legacy file loads cleanly again (v4, empty roster present)',
-    reloaded && reloaded.__schemaVersion === 4 && reloaded.matchRoster.our.length === 0);
+  ok('R3-14a7: the re-saved legacy file loads cleanly again (v5, empty roster present)',
+    reloaded && reloaded.__schemaVersion === 5 && reloaded.matchRoster.our.length === 0);
 }
 
 // ===========================================================================
@@ -269,7 +272,7 @@ section('R3-14b/c — legacy v3 migration (with and without a forward-added rost
   writeJson(LEGACY_V3_FILE, v3);
   dialogState.openPaths = [LEGACY_V3_FILE];
   const migrated = await handlers['file:loadSession'](fakeEvent);
-  ok('R3-14c1: v3 file migrates to v4', migrated && migrated.__schemaVersion === 4);
+  ok('R3-14c1: v3 file migrates to v5 (through the full chain)', migrated && migrated.__schemaVersion === 5);
   ok('R3-14c2: migrated v3 has NO matchRoster (nothing manufactured)',
     migrated && !('matchRoster' in migrated));
   ok('R3-14c3: migration still adds outcome:null to events (v3→v4 step untouched)',
@@ -282,8 +285,8 @@ section('R3-14b/c — legacy v3 migration (with and without a forward-added rost
   writeJson(LEGACY_V3_ROSTER_FILE, v3r);
   dialogState.openPaths = [LEGACY_V3_ROSTER_FILE];
   const migratedR = await handlers['file:loadSession'](fakeEvent);
-  ok('R3-14b1: v3 + matchRoster migrates to v4 AND PRESERVES the roster',
-    migratedR && migratedR.__schemaVersion === 4 && JSON.stringify(migratedR.matchRoster) === JSON.stringify(MATCH_ROSTER));
+  ok('R3-14b1: v3 + matchRoster migrates to v5 AND PRESERVES the roster',
+    migratedR && migratedR.__schemaVersion === 5 && JSON.stringify(migratedR.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-14b2: the roster survived alongside the normal v3→v4 event migration',
     migratedR && migratedR.events.length === 2 && migratedR.events.every((ev) => ev.outcome === null));
 }

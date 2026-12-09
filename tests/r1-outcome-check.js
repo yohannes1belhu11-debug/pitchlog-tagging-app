@@ -99,7 +99,9 @@ Module._load = originalLoad;
 function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 
 if (main) {
-  ok('A1: schema version is now 4 (v3→v4 introduced by R1)', main.CURRENT_SCHEMA_VERSION === 4, 'version=' + main.CURRENT_SCHEMA_VERSION);
+  // Stage 8 V1.1 delta (spec §19): the version pin tracks the authorized
+  // bump chain (R1 → 4, Stage 8 endLocation → 5).
+  ok('A1: schema version is now 5 (v3→v4 introduced by R1; v4→v5 by the Stage 8 endLocation field)', main.CURRENT_SCHEMA_VERSION === 5, 'version=' + main.CURRENT_SCHEMA_VERSION);
 
   // A v3 session exactly like one the previous app would save: mixed labels,
   // a Pass with the QUALIFIER-based outcome (which must stay a qualifier),
@@ -121,7 +123,7 @@ if (main) {
   let m = null, threw = false;
   try { m = main.migrateSessionData(clone(v3Session)); } catch (e) { threw = true; console.log('  threw: ' + e.message); }
   ok('A2 (test 1): v3 → v4 migration succeeds without throwing', !threw && !!m);
-  ok('A3 (test 1): migrated file is stamped schema v4', m && m.__schemaVersion === 4, 'version=' + (m && m.__schemaVersion));
+  ok('A3 (test 1): migrated file is stamped schema v5 (outcome null + endLocation null added)', m && m.__schemaVersion === 5 && m.events.every((e) => e.outcome === null && e.endLocation === null), 'version=' + (m && m.__schemaVersion));
   ok('A4 (test 2): every existing event receives outcome=null',
     m && m.events.length === 4 && m.events.every((e) => e.outcome === null),
     m && m.events.map((e) => String(e.outcome)).join(','));
@@ -160,23 +162,24 @@ if (main) {
       JSON.stringify(m.matchInfo) === JSON.stringify(v3Session.matchInfo) &&
       m.matchClock.period === '2H' && m.matchClock.scoreFor === 1 && m.matchClock.activeSequenceId === 'SEQ-001');
 
-  // Forward-version refusal must still work.
+  // Forward-version refusal must still work (the probe is now v6 — v5 is
+  // the current version since Stage 8; spec §19 delta).
   let refused = false;
-  try { main.migrateSessionData({ __schemaVersion: 5, events: [] }); } catch (e) { refused = /newer version/.test(String(e.message)); }
-  ok('A10 (test 4): forward-version refusal still throws for schema v5', refused);
+  try { main.migrateSessionData({ __schemaVersion: 6, events: [] }); } catch (e) { refused = /newer version/.test(String(e.message)); }
+  ok('A10 (test 4): forward-version refusal still throws for schema v6', refused);
 
   // The whole chain still works from v0 (pre-versioning) files.
   let m0 = null;
   try { m0 = main.migrateSessionData({ events: [{ id: 1, time: 5, label: 'Duel', side: 'for' }], tags: [], squad: [], matchInfo: {} }); } catch (e) { m0 = null; }
-  ok('A11: v0 legacy file migrates through the full chain to v4 with outcome=null',
-    m0 && m0.__schemaVersion === 4 && m0.events.length === 1 && m0.events[0].outcome === null);
+  ok('A11: v0 legacy file migrates through the full chain to v5 with outcome=null and endLocation=null',
+    m0 && m0.__schemaVersion === 5 && m0.events.length === 1 && m0.events[0].outcome === null && m0.events[0].endLocation === null);
 
   // v4 is idempotent: current files come back unchanged (no re-migration).
   const v4Session = clone(m);
   let m4 = null;
   try { m4 = main.migrateSessionData(v4Session); } catch (e) { m4 = null; }
-  ok('A12: v4 file loads idempotently (no re-migration, values preserved)',
-    m4 && m4.__schemaVersion === 4 && m4.events.every((e) => e.outcome === null));
+  ok('A12: current-version file loads idempotently (no re-migration, values preserved)',
+    m4 && m4.__schemaVersion === 5 && m4.events.every((e) => e.outcome === null && e.endLocation === null));
 
   // v4 files with real outcome values round-trip through the loader as-is.
   const v4WithOutcomes = {
@@ -434,9 +437,11 @@ function boot(initial) {
       !/ev\.qualifiers\[['"]outcome['"]\]/.test(rendererSrc));
     ok('C-S4: analytics.js exposes level1.outcomes with the three partitions',
       /outcomes: \{\s*our: outcomeMetrics\(/.test(analyticsSrc));
+    // Stage 8 V1.1 delta (spec §19): the two event-level headers now end
+    // with the end-location tail AFTER outcome — outcome keeps its position.
     ok('C-S5: all three event-level CSV exports carry the outcome column (standard, season, full-analysis)',
-      /location_x,location_y,outcome'/.test(rendererSrc) && /'Event Outcome'/.test(rendererSrc) &&
-      (rendererSrc.match(/location_x,location_y,outcome'/g) || []).length === 2);
+      /outcome,end_location_zone,end_location_x,end_location_y'/.test(rendererSrc) && /'Event Outcome'/.test(rendererSrc) &&
+      (rendererSrc.match(/outcome,end_location_zone,end_location_x,end_location_y'/g) || []).length === 2);
   }
 
   // ---- BOOT 1: desktop detail panel — add / change / clear + applicability
@@ -543,24 +548,28 @@ function boot(initial) {
     const stdDuelRow = stdLines.find((l) => l.split(',')[5] === 'Duel');
     const stdPressRow = stdLines.find((l) => l.split(',')[5] === 'Press');
     const stdPassRow = stdLines.find((l) => l.split(',')[5] === 'Pass');
-    ok('C20 (test 27): standard CSV header ends with the appended outcome column',
-      stdHeader.endsWith(',outcome'), stdHeader.slice(-40));
+    ok('C20 (test 27): standard CSV header keeps outcome at its position, then the Stage 8 end-location tail',
+      stdHeader.endsWith(',outcome,end_location_zone,end_location_x,end_location_y'), stdHeader.slice(-80));
+    // outcome is column 19 (index 18) — the Stage 8 tail appends AFTER it.
     ok('C21 (test 27): standard CSV carries outcome values (Press SUCCESS, Pass empty) and null stays empty',
-      stdPressRow && stdPressRow.split(',').pop() === 'SUCCESS' && stdPassRow && stdPassRow.split(',').pop() === '' && stdDuelRow && stdDuelRow.split(',').pop() === '',
-      stdPressRow ? stdPressRow.split(',').pop() : 'no press row');
+      stdPressRow && stdPressRow.split(',')[18] === 'SUCCESS' && stdPassRow && stdPassRow.split(',')[18] === '' && stdDuelRow && stdDuelRow.split(',')[18] === '',
+      stdPressRow ? stdPressRow.split(',')[18] : 'no press row');
 
     click(id('btnExportCsv'), { shiftKey: true });
     await sleep(80);
     const fullCsv = B.stub._calls.exportCsv[B.stub._calls.exportCsv.length - 1];
     const fullHeader = (fullCsv || '').split('\n')[0] || '';
     const fullPressRow = (fullCsv || '').split('\n').find((l) => l.split(',')[17] === 'Press');
-    ok('C22 (test 27): full-analysis CSV appends the Event Outcome column (36 cols) without touching the existing Outcome (qualifiers) column',
-      fullHeader.split(',').length === 36 && fullHeader.endsWith('Event Outcome') && fullHeader.split(',').includes('Outcome'),
+    // Stage 8 V1.1 delta (spec §19): the five end-location tail columns
+    // append after Event Outcome (36 → 41); the outcome cell itself is
+    // unchanged at index 35 — read by index instead of .pop().
+    ok('C22 (test 27): full-analysis CSV appends the Event Outcome column (41 cols after the Stage 8 tail) without touching the existing Outcome (qualifiers) column',
+      fullHeader.split(',').length === 41 && fullHeader.endsWith('End Channel') && fullHeader.split(',').includes('Outcome'),
       fullHeader.split(',').length + ' cols');
     ok('C23 (test 27): full-analysis CSV row carries the first-class outcome (Press SUCCESS)',
-      fullPressRow && fullPressRow.split(',').pop() === 'SUCCESS');
-    ok('C23b (test 27): full-analysis CSV rows carry exactly 36 fields (header and rows agree — no ragged rows)',
-      (fullCsv || '').split('\n').every((l) => l === '' || l.split(',').length === 36),
+      fullPressRow && fullPressRow.split(',')[35] === 'SUCCESS');
+    ok('C23b (test 27): full-analysis CSV rows carry exactly 41 fields (header and rows agree — no ragged rows)',
+      (fullCsv || '').split('\n').every((l) => l === '' || l.split(',').length === 41),
       'row lengths=' + Array.from(new Set((fullCsv || '').split('\n').filter(Boolean).map((l) => l.split(',').length))).join(','));
   }
 

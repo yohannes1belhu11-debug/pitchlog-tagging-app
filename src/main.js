@@ -333,12 +333,18 @@ if (!gotTheLock) {
 //     'Outcome: Successful' stays a qualifier — untouched) and never
 //     alters any other event field: it only adds outcome: null to events
 //     that lack the field.
+//   - v4 → v5 (Stage 8): add the optional `endLocation` field to every
+//     event (null default). A stored value is accepted only if it is an
+//     object with finite numeric `x` and `y`; anything else (wrong shape,
+//     non-numeric, string-encoded, array) is migrated to `null`. Migration
+//     NEVER infers an end location from `location`, qualifiers, or any
+//     other field, and never alters any other event field.
 //
 // Migration runs in the main process (the file-reading layer) so the
 // renderer always receives data at the current schema version and never
 // has to worry about legacy formats.
 
-const CURRENT_SCHEMA_VERSION = 4;
+const CURRENT_SCHEMA_VERSION = 5;
 
 // Migrate a session object (from file:loadSession, file:loadMultipleSessions,
 // or autosave:read) to CURRENT_SCHEMA_VERSION. Returns the migrated object
@@ -527,6 +533,30 @@ function migrateSessionData(data) {
       return v4;
     });
     migrated.__schemaVersion = 4;
+  }
+
+  // --- v4 → v5 migration (Stage 8): add the optional endLocation field ---
+  //
+  // Every event gains `endLocation` with an explicit null default. The
+  // acceptance rule is strict (spec §4): a stored value is kept only if it
+  // is an object (not an array) with finite numeric `x` and `y` — it is
+  // re-stored as a plain { x, y } pair; ANYTHING else (wrong shape,
+  // non-numeric, string-encoded, array, non-finite) is migrated to null.
+  // Migration NEVER infers an end location from `location`, qualifiers, or
+  // any other field, and never alters any other event field — unknown keys
+  // are carried through verbatim (same preserve philosophy as every step).
+  if (migrated.__schemaVersion < 5) {
+    migrated.events = migrated.events.map((ev) => {
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ev;
+      const v5 = Object.assign({}, ev);
+      const end = v5.endLocation;
+      const valid = (end && typeof end === 'object' && !Array.isArray(end) &&
+        typeof end.x === 'number' && isFinite(end.x) &&
+        typeof end.y === 'number' && isFinite(end.y));
+      v5.endLocation = valid ? { x: end.x, y: end.y } : null;
+      return v5;
+    });
+    migrated.__schemaVersion = 5;
   }
 
   return migrated;

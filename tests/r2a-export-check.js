@@ -479,8 +479,11 @@ console.log('\n== Boot V1 — empty guards, match metadata names, toasts ==');
       calls.exportCsv[1].name === 'match-events-full-analysis_2025-03-14_vs_Adama Ketu.csv' &&
       calls.exportCsv[1].name !== calls.exportCsv[0].name,
     'name=' + (calls.exportCsv[1] && JSON.stringify(calls.exportCsv[1].name)));
-  ok('F4b: full-analysis CSV header/order unchanged (36 columns)',
-    calls.exportCsv[1] && calls.exportCsv[1].csv.split('\n')[0].split(',').length === 36 &&
+  // Stage 8 V1.1 delta (spec §19): widths 36→41 (full-analysis) and
+  // 63→67 (season-player) — the end-location tail columns append; the
+  // startsWith prefix pins and the COLUMNS comparison stay untouched.
+  ok('F4b: full-analysis CSV header/order unchanged (41 columns after the Stage 8 tail; legacy 36-column prefix intact)',
+    calls.exportCsv[1] && calls.exportCsv[1].csv.split('\n')[0].split(',').length === 41 &&
       calls.exportCsv[1].csv.startsWith('Match ID,Date,Competition,Home Team,Away Team,Opponent,'),
     'cols=' + (calls.exportCsv[1] ? calls.exportCsv[1].csv.split('\n')[0].split(',').length : 'n/a'));
 
@@ -553,12 +556,12 @@ console.log('\n== Boot V1 — empty guards, match metadata names, toasts ==');
   const spLines = sp ? sp.split('\n') : [];
   const spHeaderCells = spLines[0] ? parseCsvLine(spLines[0]) : [];
   const SC = win.SeasonCsvEngine;
-  ok('F9b: header is the exact PSD-V2 63-column list (contract intact)',
-    spHeaderCells.length === 63 && SC && spLines[0] === SC.COLUMNS.join(','),
+  ok('F9b: header is the exact PSD-V2 63-column list + the 4 Stage 8 tail columns (67, contract intact)',
+    spHeaderCells.length === 67 && SC && spLines[0] === SC.COLUMNS.join(','),
     'cols=' + spHeaderCells.length);
   const spData = spLines.slice(1);
-  ok('F9c: 6 data rows (4 player×match + 2 SEASON_SUMMARY), every row 63 cells',
-    spData.length === 6 && spData.every((l) => parseCsvLine(l).length === 63),
+  ok('F9c: 6 data rows (4 player×match + 2 SEASON_SUMMARY), every row 67 cells',
+    spData.length === 6 && spData.every((l) => parseCsvLine(l).length === 67),
     'rows=' + spData.length);
   const summaryRows = spData.filter((l) => parseCsvLine(l)[0] === 'SEASON_SUMMARY');
   ok('F9d: SEASON_SUMMARY rows still carry both sentinels (match_key + participation_status)',

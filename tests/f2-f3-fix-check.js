@@ -322,12 +322,21 @@ const SQUAD = [
     // (0732b35) and the current one. The byte-identical intent of F2-2 is
     // preserved by comparing with that one field stripped, plus pinning that
     // the field itself is exactly the R1 default (null).
-    const stripOutcome = (ev) => { const c = Object.assign({}, ev); delete c.outcome; return c; };
+    // Stage 8 V1.1 delta (spec §19): the authorized additive set grows by
+    // `endLocation: null` (docs/pass-endlocation-specification.md §4) —
+    // stripped the same way, and pinned to be exactly the schema-v5 default.
+    const stripOutcome = (ev) => {
+      const c = Object.assign({}, ev);
+      delete c.outcome;
+      delete c.endLocation;
+      return c;
+    };
     ok('F2-2a OLD (pre-fix) run produced the interval event', !!oldEv);
     ok('F2-2b NEW run produced the interval event', !!newEv);
     if (oldEv && newEv) {
-      ok('F2-2c event payload identical old vs new apart from the R1-added outcome:null (video workflow preserved)',
-        JSON.stringify(oldEv) === JSON.stringify(stripOutcome(newEv)) && newEv.outcome === null && !('outcome' in oldEv),
+      ok('F2-2c event payload identical old vs new apart from the authorized additive fields (R1 outcome:null + Stage 8 endLocation:null — video workflow preserved)',
+        JSON.stringify(oldEv) === JSON.stringify(stripOutcome(newEv)) && newEv.outcome === null && !('outcome' in oldEv) &&
+          newEv.endLocation === null && !('endLocation' in oldEv),
         'old=' + JSON.stringify(oldEv).slice(0, 140) + ' new=' + JSON.stringify(newEv).slice(0, 140));
       ok('F2-2d bounds are VIDEO times (startTime 100.5 / endTime 130.25)', newEv.startTime === 100.5 && newEv.endTime === 130.25,
         newEv.startTime + ' / ' + newEv.endTime);
@@ -335,10 +344,10 @@ const SQUAD = [
       ok('F2-2f videoTime recorded (finish-time video clock)', newEv.videoTime === 130.25, 'videoTime=' + newEv.videoTime);
       ok('F2-2g matchSeconds from video-derived match clock (floor 130)', newEv.matchSeconds === 130, 'matchSeconds=' + newEv.matchSeconds);
     }
-    ok('F2-2h full save payload identical old vs new apart from R1 outcome (events + matchClock)',
+    ok('F2-2h full save payload identical old vs new apart from the authorized additive fields (R1 outcome + Stage 8 endLocation) (events + matchClock)',
       JSON.stringify(oldRun.payload.events) === JSON.stringify(newRun.payload.events.map(stripOutcome)) &&
       JSON.stringify(oldRun.payload.matchClock) === JSON.stringify(newRun.payload.matchClock) &&
-      newRun.payload.events.every((e) => e.outcome === null));
+      newRun.payload.events.every((e) => e.outcome === null && e.endLocation === null));
     oldRun.dom.window.close(); newRun.dom.window.close();
   }
 

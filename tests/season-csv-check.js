@@ -68,8 +68,8 @@ const m = /Columns \(exact, ordered\): `(.*?)`/.exec(specText);
 ok('SC-T2.1 spec §8.2 column list found in PSD doc', !!m);
 const SPEC_COLUMNS = m ? m[1].split(',').map((s) => s.trim()) : [];
 
-ok('SC-T2.2 spec column count is 63', SPEC_COLUMNS.length === 63, 'got ' + SPEC_COLUMNS.length);
-ok('SC-T2.3 module COLUMNS count is 63', SC && SC.COLUMNS && SC.COLUMNS.length === 63, 'got ' + (SC && SC.COLUMNS ? SC.COLUMNS.length : 'n/a'));
+ok('SC-T2.2 spec column count is 67 (63 + the Stage 8 tail)', SPEC_COLUMNS.length === 67, 'got ' + SPEC_COLUMNS.length);
+ok('SC-T2.3 module COLUMNS count is 67 (63 + the Stage 8 tail)', SC && SC.COLUMNS && SC.COLUMNS.length === 67, 'got ' + (SC && SC.COLUMNS ? SC.COLUMNS.length : 'n/a'));
 eq('SC-T2.4 module COLUMNS equal spec list exactly', SC && SC.COLUMNS, SPEC_COLUMNS);
 
 // ---------------------------------------------------------------------------
@@ -289,7 +289,9 @@ if (CSV) {
 // ---------------------------------------------------------------------------
 
 ok('SC-T2.5 rendered header row equals COLUMNS join', HEADER === (SC ? SC.COLUMNS.join(',') : ''), 'header="' + HEADER + '"');
-ok('SC-T2.6 header field count is 63', parseRow(HEADER).length === 63, 'got ' + parseRow(HEADER).length);
+// Stage 8 V1.1 delta (spec §19): 63 → 67 — the four end-location tail
+// columns append (docs/pass-endlocation-specification.md §10).
+ok('SC-T2.6 header field count is 67', parseRow(HEADER).length === 67, 'got ' + parseRow(HEADER).length);
 
 // FE expected rows: 42 player×match rows (every squad-listed player gets a
 // record in every match: 14 players × 3 matches) + 14 SEASON_SUMMARY rows =
@@ -297,7 +299,7 @@ ok('SC-T2.6 header field count is 63', parseRow(HEADER).length === 63, 'got ' + 
 // player metrics.events and subOn/subOff but NOT in byPeriod/byState/spatial
 // partitions — the oracles below reflect that.
 ok('SC-T4.1 data row count is 56', ROWS.length === 56, 'got ' + ROWS.length);
-ok('SC-T4.2 every data row has 63 cells', PARSED.length > 0 && PARSED.every((r) => r.length === 63));
+ok('SC-T4.2 every data row has 67 cells (63 + the Stage 8 tail)', PARSED.length > 0 && PARSED.every((r) => r.length === 67));
 
 // Summary rows: one per player, 14 total.
 const summaryRows = PARSED.filter((r) => r[IDX.match_key] === 'SEASON_SUMMARY');

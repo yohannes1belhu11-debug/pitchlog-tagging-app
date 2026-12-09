@@ -118,9 +118,16 @@ That's the Electron-recommended way to keep the app secure, and it also
 means: if you want to add a new file operation later (e.g. auto-saving),
 that's the file to extend.
 
-## Known limits of this v1 (by design, not bugs)
+## Known limits of v0.2.0 (by design, not bugs)
 
 - No multi-angle video sync
-- No auto-generated stats or charts (that's a separate, Python-side tool)
-- No pitch-coordinate / tracking tagging
-- Custom tags only support single-digit keys (0–9) for now
+- End points are capturable on the detail-panel pitch and the floating
+  pitch dock only — the touchline pitch stays start-only (stated in its
+  legend); no ball-position timeline, no positional tracking
+- Progressive Passes / Switches / Final-Third Entries are the MEASURED
+  family over events carrying both a start and an end location — they
+  never replace the analyst-judgment subtype counts (metric spec §1.3),
+  and line-breaking passes stay NOT-COMPUTABLE (no opponent structure)
+- Custom tags support single-digit shortcut keys (0–9)
+- No AI anywhere: every metric is a deterministic, hand-checkable count
+  with a completeness envelope

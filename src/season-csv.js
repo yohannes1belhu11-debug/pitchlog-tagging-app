@@ -5,6 +5,18 @@
 // player×match plus one SEASON_SUMMARY row per player, with the EXACT
 // 63-column order/names fixed by the spec.
 //
+// Stage 8 (docs/pass-endlocation-specification.md §10): FOUR tail columns
+// are appended after the spec's 63 (67 total) — passes_with_end_location,
+// progressive_passes, switches_of_play, final_third_entries — computed by
+// REUSING window.PassEndEngine.computePassEndMetrics on that player's raw
+// event slice (never a second implementation). The slice is grouped by the
+// SAME identity the PS core uses (raw ev.playerId — names resolve per
+// session, never merged). Cells are pooled COUNTS with the engine's
+// envelope semantics; percentages remain forbidden (spec §3.4). When the
+// engine is unavailable the four cells are EMPTY — never 0-filled (null
+// discipline); a player with a slice and no both-located events is an
+// honest measured 0.
+//
 // Spec: docs/player-season-data-specification.md (PitchLog-PLAYER-SEASON-SPEC-v1.0-draft, §8.2/§8.4/§8.5)
 //
 // ARCHITECTURE (spec §8.2/§8.3):
@@ -58,7 +70,9 @@
 
   var SPEC = 'PitchLog-PLAYER-SEASON-SPEC-v1.0-draft-PSD-V2';
 
-  // §8.2 — EXACT 63-column order and names (verbatim from the spec).
+  // §8.2 — EXACT 63-column order and names (verbatim from the spec), plus
+  // the four Stage 8 tail columns (docs/pass-endlocation-specification.md
+  // §10) appended AFTER the spec list — never reordered, never renamed.
   var COLUMNS = [
     'match_key', 'date', 'opponent', 'competition', 'home_away', 'result',
     'x1_status',
@@ -75,7 +89,9 @@
     'events_1h', 'events_2h', 'events_et1', 'events_et2',
     'state_winning', 'state_drawing', 'state_losing', 'state_suppressed',
     'zone_dl', 'zone_dc', 'zone_dr', 'zone_ml', 'zone_mc', 'zone_mr',
-    'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated'
+    'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
+    'passes_with_end_location', 'progressive_passes', 'switches_of_play',
+    'final_third_entries'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -191,8 +207,10 @@
     });
   }
 
-  // One player×match row (cells in the exact §8.2 order; not yet escaped).
-  function matchRowCells(rec, match) {
+  // One player×match row (cells in the exact §8.2 order + the Stage 8 tail;
+  // not yet escaped). peCells is the Stage 8 four-cell closure for the row's
+  // player (engine-derived; see buildSeasonPlayerCsv).
+  function matchRowCells(rec, match, peCells) {
     var r = match && match.result ? match.result : null;
     var cells = [];
     // match context (1–7)
@@ -232,11 +250,14 @@
     stateCells(rec.gameState, rec.gameStateSuppressedReason).forEach(function (c) { cells.push(c); });
     // zones (54–63)
     zoneCells(rec.spatial).forEach(function (c) { cells.push(c); });
+    // Stage 8 tail (64–67) — measured counts via window.PassEndEngine
+    (peCells || ['', '', '', '']).forEach(function (c) { cells.push(c); });
     return cells;
   }
 
-  // One SEASON_SUMMARY row per player (cells in the exact §8.2 order).
-  function summaryRowCells(p, ps) {
+  // One SEASON_SUMMARY row per player (cells in the exact §8.2 order + the
+  // Stage 8 tail — the season POOLED counts from the player's full slice).
+  function summaryRowCells(p, ps, peCells) {
     var cells = [];
     // match context: sentinel + empty per-match context columns
     cells.push('SEASON_SUMMARY');
@@ -280,16 +301,43 @@
     stateCells(p.gameState, suppressedReason).forEach(function (c) { cells.push(c); });
     // zones (season spatial rollup, 54–63)
     zoneCells(p.spatial).forEach(function (c) { cells.push(c); });
+    // Stage 8 tail (64–67) — SEASON POOLED measured counts for the player
+    (peCells || ['', '', '', '']).forEach(function (c) { cells.push(c); });
     return cells;
   }
 
-  // buildSeasonPlayerCsv(PS) → CSV string (LF, no BOM, no trailing newline).
-  // Deterministic and side-effect-free: PS is consumed read-only.
-  function buildSeasonPlayerCsv(PS) {
+  // buildSeasonPlayerCsv(PS, options) → CSV string (LF, no BOM, no trailing
+  // newline). Deterministic and side-effect-free: PS is consumed read-only.
+  //
+  // Stage 8 (§10): options.eventsByPlayer = { playerId: [raw events] } — the
+  // CALLER's per-player slice, grouped by the same identity the PS core
+  // uses. The four tail cells come from window.PassEndEngine (loaded after
+  // player-season.js/recent-form.js and before renderer.js in the browser;
+  // requireable in Node for the tests). Without the engine or the slice the
+  // cells are EMPTY — never fabricated.
+  function buildSeasonPlayerCsv(PS, options) {
     if (!PS || !Array.isArray(PS.playerMatchRecords) || !PS.players || !Array.isArray(PS.playerOrder)) {
       return '';
     }
     var matches = Array.isArray(PS.matches) ? PS.matches : [];
+    var opts = options || {};
+    var eventsByPlayer = opts.eventsByPlayer || null;
+    var PE = (typeof window !== 'undefined' && window.PassEndEngine && typeof window.PassEndEngine.computePassEndMetrics === 'function')
+      ? window.PassEndEngine
+      : (function () { try { return require('./pass-endlocation.js'); } catch (e) { return null; } })();
+
+    // Stage 8 four-cell closure for one player (engine-derived counts; empty
+    // cells only when the engine or the slice is genuinely unavailable).
+    function peCellsFor(pid) {
+      if (!PE || !eventsByPlayer) return ['', '', '', ''];
+      var R = PE.computePassEndMetrics(eventsByPlayer[pid] || []);
+      return [
+        fmtInt(R.completeness.bothLocated),
+        fmtInt(R.metrics.progressivePasses.num),
+        fmtInt(R.metrics.switchesOfPlay.num),
+        fmtInt(R.metrics.finalThirdEntries.num)
+      ];
+    }
 
     // records grouped by matchIndex (lookup for match rows)
     var byMatch = {};
@@ -302,16 +350,17 @@
     PS.playerOrder.forEach(function (pid) {
       var p = PS.players[pid];
       if (!p) return;
+      var peCells = peCellsFor(pid);
       (p.matchRecordIndexes || []).forEach(function (mi) {
         var recs = byMatch[mi] || [];
         for (var i = 0; i < recs.length; i++) {
           if (recs[i].playerId === pid) {
-            rows.push(matchRowCells(recs[i], matches[mi]).map(csvEscape).join(','));
+            rows.push(matchRowCells(recs[i], matches[mi], peCells).map(csvEscape).join(','));
             return;
           }
         }
       });
-      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }).map(csvEscape).join(','));
+      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells).map(csvEscape).join(','));
     });
 
     return [COLUMNS.join(',')].concat(rows).join('\n');

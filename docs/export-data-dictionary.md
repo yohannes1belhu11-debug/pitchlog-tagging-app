@@ -112,7 +112,10 @@ player not in the squad leaves the cells empty.
     { "name": "location_zone", "type": "text", "empty": "unlocated events", "notes": "'Third · Channel', e.g. 'Attacking third · Central channel'" },
     { "name": "location_x", "type": "decimal", "empty": "unlocated events", "notes": "0–1 scale, 3 decimals" },
     { "name": "location_y", "type": "decimal", "empty": "unlocated events", "notes": "0–1 scale, 3 decimals" },
-    { "name": "outcome", "type": "code", "empty": "null/absent/not applicable", "notes": "SUCCESS or FAILURE — recorded for Duel, Press, Turnover, Cross (R1 schema v4)" }
+    { "name": "outcome", "type": "code", "empty": "null/absent/not applicable", "notes": "SUCCESS or FAILURE — recorded for Duel, Press, Turnover, Cross (R1 schema v4)" },
+    { "name": "end_location_zone", "type": "text", "empty": "when not set", "notes": "'Third · Channel' — same zone model as location_zone, derived from endLocation (Stage 8, schema v5)" },
+    { "name": "end_location_x", "type": "decimal", "empty": "when not set", "notes": "0–1 scale, 3 decimals" },
+    { "name": "end_location_y", "type": "decimal", "empty": "when not set", "notes": "0–1 scale, 3 decimals" }
   ]
 }
 ```
@@ -175,7 +178,12 @@ Same trigger button as the standard export, but **Shift+Click**.
     { "name": "Note", "type": "text", "empty": "always", "notes": "KNOWN QUIRK: legacy placeholder, always empty" },
     { "name": "Created At", "type": "text", "empty": "always", "notes": "KNOWN QUIRK: legacy placeholder, always empty" },
     { "name": "Updated At", "type": "text", "empty": "always", "notes": "KNOWN QUIRK: legacy placeholder, always empty" },
-    { "name": "Event Outcome", "type": "code", "empty": "null/absent/not applicable", "notes": "SUCCESS or FAILURE (R1 first-class outcome) — this is the real outcome column" }
+    { "name": "Event Outcome", "type": "code", "empty": "null/absent/not applicable", "notes": "SUCCESS or FAILURE (R1 first-class outcome) — this is the real outcome column" },
+    { "name": "End X", "type": "decimal", "empty": "when not set", "notes": "0–100 scale (mirrors X), 1 decimal — from endLocation (Stage 8)" },
+    { "name": "End Y", "type": "decimal", "empty": "when not set", "notes": "0–100 scale (mirrors Y), 1 decimal — from endLocation (Stage 8)" },
+    { "name": "End Pitch Zone", "type": "text", "empty": "when not set", "notes": "'Third · Channel' (mirrors Pitch Zone) — from endLocation (Stage 8)" },
+    { "name": "End Third", "type": "text", "empty": "when not set", "notes": "third part of End Pitch Zone (Stage 8)" },
+    { "name": "End Channel", "type": "text", "empty": "when not set", "notes": "channel part of End Pitch Zone (Stage 8)" }
   ]
 }
 ```
@@ -225,7 +233,10 @@ session's squad. Unresolved references stay empty.
     { "name": "location_zone", "type": "text", "empty": "unlocated events" },
     { "name": "location_x", "type": "decimal", "empty": "unlocated events", "notes": "0–1 scale, 3 decimals" },
     { "name": "location_y", "type": "decimal", "empty": "unlocated events", "notes": "0–1 scale, 3 decimals" },
-    { "name": "outcome", "type": "code", "empty": "null/absent/not applicable", "notes": "SUCCESS or FAILURE (R1)" }
+    { "name": "outcome", "type": "code", "empty": "null/absent/not applicable", "notes": "SUCCESS or FAILURE (R1)" },
+    { "name": "end_location_zone", "type": "text", "empty": "when not set", "notes": "'Third · Channel' — same zone model as location_zone, derived from endLocation (Stage 8, schema v5)" },
+    { "name": "end_location_x", "type": "decimal", "empty": "when not set", "notes": "0–1 scale, 3 decimals" },
+    { "name": "end_location_y", "type": "decimal", "empty": "when not set", "notes": "0–1 scale, 3 decimals" }
   ]
 }
 ```
@@ -318,12 +329,17 @@ percentages. `minutes_est` is the season estimated-minutes rollup.
     { "name": "zone_al", "type": "int", "empty": "no located data" },
     { "name": "zone_ac", "type": "int", "empty": "no located data" },
     { "name": "zone_ar", "type": "int", "empty": "no located data" },
-    { "name": "zone_unlocated", "type": "int", "empty": "no tagged data" }
+    { "name": "zone_unlocated", "type": "int", "empty": "no tagged data" },
+    { "name": "passes_with_end_location", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — the player's tagged events carrying BOTH a start and an end location (the measured universe); pooled POOLED season counts for the SEASON_SUMMARY row" },
+    { "name": "progressive_passes", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Progressive Passes (measured): dx ≥ 0.25 toward the target goal, side-aware under T2; label-agnostic over the player's located events" },
+    { "name": "switches_of_play", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Switches of Play (measured): start and end channels exactly Left and Right (either order)" },
+    { "name": "final_third_entries", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Final-Third Entries (via pass): third-crossing rule, side-aware under T2" }
   ]
 }
 ```
 
-Metric definitions, the null discipline, and the exact 63-column contract are
+Metric definitions, the null discipline, and the exact 63-column contract
+(now 67 with the four Stage 8 tail columns, spec §10 amendment) are
 pinned by `docs/player-season-data-specification.md` and
 `tests/season-csv-check.js`; this section mirrors the column list for
 completeness. `state_winning/drawing/losing` columns hold **event counts**

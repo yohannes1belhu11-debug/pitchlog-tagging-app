@@ -43,6 +43,8 @@
     },
     {
       label: 'Pass', key: '3',
+      // Stage 8 (spec §5): Pass is end-point capable by default.
+      endPoint: true,
       subtypes: ['Progressive', 'Lateral', 'Backward', 'Long'],
       qualifierGroups: [
         { name: 'Outcome', options: ['Successful', 'Unsuccessful'] },
@@ -80,8 +82,8 @@
     // keyboard parity with the core eight); the rest are keyless, like
     // user-created custom tags without a key.
     { label: 'Chance', key: '' },
-    { label: 'Cross', key: '' },
-    { label: 'Key Pass', key: '' },
+    { label: 'Cross', key: '', endPoint: true },
+    { label: 'Key Pass', key: '', endPoint: true },
     { label: 'Press', key: '9' },
     { label: 'Press Win', key: '' },
     { label: 'Turnover', key: '' },
@@ -382,6 +384,8 @@
   const newTagSubtypes = document.getElementById('newTagSubtypes');
   const newTagQualifiers = document.getElementById('newTagQualifiers');
   const newTagIsInterval = document.getElementById('newTagIsInterval');
+  // Stage 8 (spec §5): end-point capability checkbox in the tag editor.
+  const newTagEndPoint = document.getElementById('newTagEndPoint');
   const newTagUseColor = document.getElementById('newTagUseColor');
   const newTagColor = document.getElementById('newTagColor');
   const newTagSize = document.getElementById('newTagSize');
@@ -2052,6 +2056,13 @@
     if ('active' in tag) {
       tag.active = tag.active !== false ? true : false;
     }
+    // Stage 8 (spec §5): the optional end-point capability flag coerces to an
+    // explicit boolean — ONLY === true is true (truthy garbage like 'yes' or
+    // 1 is false); absence stays absence (no key invented), same
+    // presence-gated pattern as color/size/active above.
+    if ('endPoint' in tag) {
+      tag.endPoint = tag.endPoint === true;
+    }
     return tag;
   }
 
@@ -2731,7 +2742,12 @@
       // exposes controls only for OUTCOME_APPLICABLE labels.
       outcome: null,
       qualifiers: {},
+      // Stage 8 (spec §4): events gain one OPTIONAL end point, same shape as
+      // location ({ x, y } or null), set AFTER creation on the existing event
+      // (§6 — the tag click path stays synchronous); never inferred, at most
+      // one per event.
       location: null,
+      endLocation: null,
       playerId: matchClock.selectedPlayerId || null,
       playerOffId: null,
       playerOnId: null,
@@ -2978,6 +2994,9 @@
     // applied here while touchlineMode is true, and closeDetailPanel() /
     // exitTouchlineMode() remove it.
     if (touchlineMode) detailPanel.classList.add('touchline-detail');
+    // Stage 8 (§6): Start point is ALWAYS the default mode when the panel
+    // opens — the end mode is a deliberate per-session choice.
+    pitchPointMode = 'start';
     // Stage 3 F5: the dock's subject follows the detail panel — an open
     // located event becomes the dock's highlighted marker.
     renderPitchDock();
@@ -3011,20 +3030,53 @@
     `;
   }
 
-  function pitchSvgMarkup(ev) {
+  // Stage 8 (spec §6): the pitch click mode — 'start' (today's behavior, the
+  // default everywhere) or 'end'. Shared by the detail panel and the floating
+  // dock; both surfaces render the toggle and mirror the mode. Reset to
+  // 'start' whenever the detail panel opens.
+  let pitchPointMode = 'start';
+
+  function pitchSvgMarkup(ev, endCapable) {
+    // §6: the end controls appear when the tag is end-point capable AND
+    // whenever the event already carries an endLocation (existing data must
+    // never become uneditable when the flag is absent).
+    const showEndControls = !!endCapable || !!ev.endLocation;
     const marker = ev.location
       ? `<circle class="pitch-marker" cx="${ev.location.x * 700}" cy="${ev.location.y * 450}" r="8"/>`
+      : '';
+    // The connecting segment makes the measured displacement visible at a
+    // glance (§6); drawn under the dots.
+    const segment = (ev.location && ev.endLocation)
+      ? `<line class="pitch-segment" x1="${(ev.location.x * 700).toFixed(1)}" y1="${(ev.location.y * 450).toFixed(1)}" x2="${(ev.endLocation.x * 700).toFixed(1)}" y2="${(ev.endLocation.y * 450).toFixed(1)}"/>`
+      : '';
+    const endMarker = ev.endLocation
+      ? `<circle class="pitch-marker-end" cx="${(ev.endLocation.x * 700).toFixed(1)}" cy="${(ev.endLocation.y * 450).toFixed(1)}" r="7"/>`
+      : '';
+    const modeToggle = showEndControls
+      ? `<span class="pitch-mode">
+           <button type="button" class="chip pitch-mode-btn${pitchPointMode === 'start' ? ' selected' : ''}" id="pitchModeStart">Start point</button>
+           <button type="button" class="chip pitch-mode-btn${pitchPointMode === 'end' ? ' selected' : ''}" id="pitchModeEnd">End point</button>
+           ${ev.endLocation ? '<button type="button" class="chip pitch-clear-btn" id="clearEndLocation">Clear end</button>' : ''}
+         </span>`
+      : '';
+    const legend = showEndControls
+      ? `<span class="pitch-mode-legend">Click sets: ${pitchPointMode === 'end' ? 'End point' : 'Start point'}</span>`
       : '';
     return `
       <svg class="pitch-svg" id="pitchSvg" viewBox="0 0 700 450" preserveAspectRatio="xMidYMid meet">
         ${pitchMarkingsSvg()}
+        ${segment}
         ${marker}
+        ${endMarker}
       </svg>
       <div class="pitch-readout">
         ${ev.location
           ? `<span class="pitch-zone-text">${escapeHtml(locationZone(ev.location.x, ev.location.y))}</span>
              <button class="chip pitch-clear-btn" id="clearLocation">Clear</button>`
           : '<span class="pitch-zone-text placeholder">Click the pitch to set a location</span>'}
+        ${ev.endLocation ? `<span class="pitch-zone-text">${escapeHtml(locationZone(ev.endLocation.x, ev.endLocation.y))} (end)</span>` : ''}
+        ${modeToggle}
+        ${legend}
       </div>
     `;
   }
@@ -3345,7 +3397,7 @@
       html += `</div></div>`;
     });
 
-    html += `<div class="detail-group"><span class="detail-group-label">Location</span>${pitchSvgMarkup(ev)}</div>`;
+    html += `<div class="detail-group"><span class="detail-group-label">Location</span>${pitchSvgMarkup(ev, tag.endPoint === true)}</div>`;
 
     html += `</div>`;
     detailPanel.innerHTML = html;
@@ -3444,12 +3496,31 @@
         // Stage 3 F6: the shared letterbox-aware mapping (identical values
         // to the previous rect-fraction math whenever the element box has
         // the 700:450 viewBox aspect, which is how .pitch-svg is sized).
-        ev.location = pitchPointFromClick(pitchSvg, e.clientX, e.clientY);
+        // Stage 8 (§6): the mode decides which point the click sets — the
+        // click path stays synchronous either way.
+        const pt = pitchPointFromClick(pitchSvg, e.clientX, e.clientY);
+        if (pitchPointMode === 'end') ev.endLocation = pt; else ev.location = pt;
         renderDetailPanel();
         renderEventList();
         markAutosaveDirty();
       });
     }
+
+    // Stage 8 (§6): Start/End mode toggle — mode state only (like selecting
+    // a subtype chip: no data mutation, no autosave mark). Clear end IS a
+    // data mutation and marks the autosave like every other mutation.
+    const modeStartBtn = detailPanel.querySelector('#pitchModeStart');
+    if (modeStartBtn) modeStartBtn.addEventListener('click', (e) => { e.stopPropagation(); pitchPointMode = 'start'; renderDetailPanel(); });
+    const modeEndBtn = detailPanel.querySelector('#pitchModeEnd');
+    if (modeEndBtn) modeEndBtn.addEventListener('click', (e) => { e.stopPropagation(); pitchPointMode = 'end'; renderDetailPanel(); });
+    const clearEndBtn = detailPanel.querySelector('#clearEndLocation');
+    if (clearEndBtn) clearEndBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ev.endLocation = null;
+      renderDetailPanel();
+      renderEventList();
+      markAutosaveDirty();
+    });
 
     const clearBtn = detailPanel.querySelector('#clearLocation');
     if (clearBtn) {
@@ -3521,6 +3592,7 @@
         .map((g) => `${g.name}: ${(g.options || []).join(', ')}`)
         .join('\n');
       newTagIsInterval.checked = !!tag.interval;
+      newTagEndPoint.checked = tag.endPoint === true;
       const hasColor = typeof tag.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(tag.color);
       newTagUseColor.checked = hasColor;
       newTagColor.value = hasColor ? tag.color : '#2ecc71';
@@ -3537,6 +3609,7 @@
       newTagSubtypes.value = '';
       newTagQualifiers.value = '';
       newTagIsInterval.checked = false;
+      newTagEndPoint.checked = false;
       newTagUseColor.checked = false;
       newTagColor.value = '#2ecc71';
       newTagColor.disabled = true;
@@ -3675,6 +3748,7 @@
       if (subtypes.length) inactive.subtypes = subtypes; else delete inactive.subtypes;
       if (qualifierGroups.length) inactive.qualifierGroups = qualifierGroups; else delete inactive.qualifierGroups;
       if (newTagIsInterval.checked) inactive.interval = true; else delete inactive.interval;
+      if (newTagEndPoint.checked) inactive.endPoint = true; else delete inactive.endPoint;
       if (mods.length) inactive.mods = mods; else delete inactive.mods;
       if (color) inactive.color = color; else delete inactive.color;
       if (size) inactive.size = size; else delete inactive.size;
@@ -3701,6 +3775,7 @@
       if (subtypes.length) newTag.subtypes = subtypes;
       if (qualifierGroups.length) newTag.qualifierGroups = qualifierGroups;
       if (newTagIsInterval.checked) newTag.interval = true;
+      if (newTagEndPoint.checked) newTag.endPoint = true;
       if (mods.length) newTag.mods = mods;
       if (color) newTag.color = color;
       if (size) newTag.size = size;
@@ -3786,6 +3861,7 @@
     if (subtypes.length) tag.subtypes = subtypes; else delete tag.subtypes;
     if (qualifierGroups.length) tag.qualifierGroups = qualifierGroups; else delete tag.qualifierGroups;
     if (newTagIsInterval.checked) tag.interval = true; else delete tag.interval;
+    if (newTagEndPoint.checked) tag.endPoint = true; else delete tag.endPoint;
     if (mods.length) tag.mods = mods; else delete tag.mods;
     if (color) tag.color = color; else delete tag.color;
     if (size) tag.size = size; else delete tag.size;
@@ -4999,9 +5075,61 @@
       analyticsContentEl.innerHTML = `<div class="event-empty">Analytics engine error: ${escapeHtml(String(err && err.message || err))}</div>`;
       return;
     }
-    analyticsContentEl.innerHTML = buildAnalyticsHtml(A);
+    analyticsContentEl.innerHTML = buildAnalyticsHtml(A) + buildPassEndSectionHtml();
     lastAnalytics = A;   // cached for the spatial section (filter re-renders)
     renderSpatialSection();
+  }
+
+  // ---------- Pass End-Location section (Stage 8, spec §11) ----------
+  //
+  // Read-only render of window.PassEndEngine.computePassEndMetrics(events).
+  // Scope is the WHOLE MATCH and is labeled as such ("use the CSVs for
+  // filtered views" — no filter integration in v1). The renderer never
+  // computes: every count, envelope and breakdown comes from the engine.
+  // Every metric block carries its completeness envelope (P4) and renders
+  // honest n/a at an empty universe (P5); names are the §8 honest forms.
+  function buildPassEndSectionHtml() {
+    if (!window.PassEndEngine || typeof window.PassEndEngine.computePassEndMetrics !== 'function') {
+      return '<div class="stats-section-label">Pass End-Location (measured)</div>' +
+        '<div class="event-empty">Pass end-location engine not loaded (src/pass-endlocation.js).</div>';
+    }
+    const R = window.PassEndEngine.computePassEndMetrics(events);
+    const C = R.completeness;
+    const completenessLine = (fam) => fam.den > 0
+      ? `Measured on ${fam.num} of ${fam.den} tagged events (both a start and an end location)`
+      : 'n/a — no tagged event carries both a start and an end location';
+    let html = '<div class="stats-section-label">Pass End-Location (measured)</div>';
+    html += '<div class="an-gates">' +
+      '<div class="an-gate-row">Whole match — use the CSVs for filtered views</div>' +
+      `<div class="an-gate-row">Both points tagged on ${C.bothLocated} of ${C.total} tagged events` +
+      (C.share.value === null ? '' : ` (${C.share.value}% of tagged events)`) + '</div>' +
+      `<div class="an-gate-row">Constants: dx ≥ ${R.params.progressiveMinDx} toward the target goal · ${escapeHtml(R.params.orientation)}</div>` +
+      '</div>';
+    const fams = [R.metrics.progressivePasses, R.metrics.switchesOfPlay, R.metrics.finalThirdEntries];
+    fams.forEach((fam) => {
+      html += `<div class="an-head"><div class="an-title">${escapeHtml(fam.name)}</div></div>`;
+      html += '<div class="an-gates">' +
+        `<div class="an-gate-row">${completenessLine(fam)}</div>` +
+        `<div class="an-gate-row">${escapeHtml(fam.basis)}</div>` +
+        '</div>';
+      html += '<table class="an-table"><thead><tr><th>Metric</th><th>Count</th><th>Unattributed</th><th>Excluded</th></tr></thead><tbody>' +
+        `<tr><td>${escapeHtml(fam.name)}</td>` +
+        `<td>${fam.value === null ? 'n/a' : fam.num}</td>` +
+        `<td>${fam.unattributed}</td>` +
+        `<td>no start ${fam.excluded.noStart} · no end ${fam.excluded.noEnd} · out of range ${fam.excluded.outOfRange} · invalid ${fam.excluded.invalid}</td>` +
+        '</tr></tbody></table>';
+      html += '<table class="an-table an-team"><thead><tr><th></th><th class="an-our">Us</th><th class="an-opp">Opponent</th><th>Unattributed</th></tr></thead><tbody>' +
+        `<tr><td>${escapeHtml(fam.name)}</td><td>${fam.perSide.for}</td><td>${fam.perSide.against}</td><td>${fam.perSide.unattributed}</td></tr>` +
+        '</tbody></table>';
+      if (fam.perLabel.length) {
+        html += '<div class="an-table-scroll"><table class="an-table"><thead><tr><th>Label</th><th>Count</th><th>Both-points den</th></tr></thead><tbody>';
+        fam.perLabel.forEach((row) => {
+          html += `<tr><td>${escapeHtml(row.label)}</td><td>${row.num}</td><td>${row.den}</td></tr>`;
+        });
+        html += '</tbody></table></div>';
+      }
+    });
+    return html;
   }
 
   function setEventsTab(tab) {
@@ -6402,7 +6530,7 @@
       return;
     }
 
-    const header = 'match,timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome';
+    const header = 'match,timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome,end_location_zone,end_location_x,end_location_y';
     const rows = [];
 
     seasonMatches.forEach((m) => {
@@ -6427,6 +6555,11 @@
         const zone = ev.location ? locationZone(ev.location.x, ev.location.y) : '';
         const x = ev.location ? ev.location.x.toFixed(3) : '';
         const y = ev.location ? ev.location.y.toFixed(3) : '';
+        // Stage 8 (spec §9): end-location tail columns — same derivation and
+        // cell format as the start columns; empty when not set.
+        const endZone = ev.endLocation ? locationZone(ev.endLocation.x, ev.endLocation.y) : '';
+        const endX = ev.endLocation ? ev.endLocation.x.toFixed(3) : '';
+        const endY = ev.endLocation ? ev.endLocation.y.toFixed(3) : '';
         const endTime = ev.isInterval ? ev.endTime : ev.time;
         const duration = ev.isInterval ? (ev.endTime - ev.startTime) : 0;
         rows.push([
@@ -6451,7 +6584,11 @@
           y,
           // R1: first-class outcome as the final column (appended — every
           // pre-existing column keeps its position; '' for null/absent).
-          csvEscape(outcomeCsvValue(ev))
+          csvEscape(outcomeCsvValue(ev)),
+          // Stage 8: end-location tail columns (order frozen — appended only).
+          csvEscape(endZone),
+          endX,
+          endY
         ].join(','));
       });
     });
@@ -6489,7 +6626,21 @@
     }
     let csv;
     try {
-      csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS);
+      // Stage 8 (spec §10): per-player raw event slices for the measured
+      // tail columns — grouped by the SAME identity the PS core uses (raw
+      // ev.playerId; names resolve per session, never merged). The counts
+      // themselves come from window.PassEndEngine inside the export module
+      // (never a second implementation).
+      const eventsByPlayer = {};
+      seasonMatches.forEach((m) => {
+        (Array.isArray(m.events) ? m.events : []).forEach((ev) => {
+          const pid = (ev && typeof ev.playerId === 'string' && ev.playerId) ? ev.playerId : null;
+          if (!pid) return;
+          if (!eventsByPlayer[pid]) eventsByPlayer[pid] = [];
+          eventsByPlayer[pid].push(ev);
+        });
+      });
+      csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer });
     } catch (err) {
       console.error('Season player CSV export: export module error', err);
       showAutosaveToast('Season player CSV export failed: ' + (err && err.message ? err.message : 'export module error') + '.');
@@ -6750,7 +6901,7 @@
       showAutosaveToast('Nothing to export — no tagged events in this match yet.');
       return;
     }
-    const header = 'timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome';
+    const header = 'timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome,end_location_zone,end_location_x,end_location_y';
     const rows = events.map((ev) => {
       const qualifiersStr = Object.entries(ev.qualifiers || {})
         .filter(([, v]) => v)
@@ -6759,6 +6910,11 @@
       const zone = ev.location ? locationZone(ev.location.x, ev.location.y) : '';
       const x = ev.location ? ev.location.x.toFixed(3) : '';
       const y = ev.location ? ev.location.y.toFixed(3) : '';
+      // Stage 8 (spec §9): end-location tail columns — same zone model and
+      // same 3-decimal cell format as the start columns; empty when not set.
+      const endZone = ev.endLocation ? locationZone(ev.endLocation.x, ev.endLocation.y) : '';
+      const endX = ev.endLocation ? ev.endLocation.x.toFixed(3) : '';
+      const endY = ev.endLocation ? ev.endLocation.y.toFixed(3) : '';
       const endTime = ev.isInterval ? ev.endTime : ev.time;
       const duration = ev.isInterval ? (ev.endTime - ev.startTime) : 0;
       return [
@@ -6782,7 +6938,11 @@
         y,
         // R1: first-class outcome as the final column (appended — every
         // pre-existing column keeps its position; '' for null/absent).
-        csvEscape(outcomeCsvValue(ev))
+        csvEscape(outcomeCsvValue(ev)),
+        // Stage 8: end-location tail columns (order frozen — appended only).
+        csvEscape(endZone),
+        endX,
+        endY
       ].join(',');
     });
     const csv = [header, ...rows].join('\n');
@@ -7784,14 +7944,55 @@
     // panel is open on a located event, THAT event is the dock's subject;
     // otherwise the latest located event is (the touchline pitch's rule).
     const subject = (activeDetailEvent && activeDetailEvent.location) ? activeDetailEvent : latestLocatedEvent();
+    // Stage 8 (§6): the dock mirrors the panel's Start/End mode for the
+    // CLICK TARGET (lastLoggedEventId — the same receiver as the start
+    // point). Capability follows the target's tag flag, or an end point the
+    // target already carries (existing data stays editable).
+    const target = events.find((x) => x.id === lastLoggedEventId);
+    const targetTag = target ? tags.find((t) => isActiveTag(t) && t.label === target.label) : null;
+    const endCapable = !!(targetTag && targetTag.endPoint === true) || !!(target && target.endLocation);
     let inner = pitchMarkingsSvg();
     let readout = 'No location set';
     if (subject && subject.location) {
+      if (subject.endLocation) {
+        inner += `<line class="pitch-segment" x1="${(subject.location.x * 700).toFixed(1)}" y1="${(subject.location.y * 450).toFixed(1)}" x2="${(subject.endLocation.x * 700).toFixed(1)}" y2="${(subject.endLocation.y * 450).toFixed(1)}"/>`;
+      }
       inner += `<circle class="pitch-marker" cx="${(subject.location.x * 700).toFixed(1)}" cy="${(subject.location.y * 450).toFixed(1)}" r="8"/>`;
-      readout = locationZone(subject.location.x, subject.location.y);
+      if (subject.endLocation) {
+        inner += `<circle class="pitch-marker-end" cx="${(subject.endLocation.x * 700).toFixed(1)}" cy="${(subject.endLocation.y * 450).toFixed(1)}" r="7"/>`;
+      }
+      readout = locationZone(subject.location.x, subject.location.y) +
+        (subject.endLocation ? ` → ${locationZone(subject.endLocation.x, subject.endLocation.y)} (end)` : '');
     }
     pitchDockSvgEl.innerHTML = inner;
-    if (pitchDockReadoutEl) pitchDockReadoutEl.textContent = readout;
+    if (pitchDockReadoutEl) {
+      if (target && endCapable) {
+        // Stage 8 (§6): mode toggle + legend + Clear end (target-scoped).
+        pitchDockReadoutEl.innerHTML =
+          `<span class="pitch-dock-readout-text">${escapeHtml(readout)}</span>` +
+          `<span class="pitch-mode">` +
+            `<button type="button" class="chip pitch-mode-btn${pitchPointMode === 'start' ? ' selected' : ''}" id="dockPitchModeStart">Start point</button>` +
+            `<button type="button" class="chip pitch-mode-btn${pitchPointMode === 'end' ? ' selected' : ''}" id="dockPitchModeEnd">End point</button>` +
+            (target.endLocation ? '<button type="button" class="chip pitch-clear-btn" id="dockClearEndLocation">Clear end</button>' : '') +
+          `</span>` +
+          `<span class="pitch-mode-legend">Click sets: ${pitchPointMode === 'end' ? 'End point' : 'Start point'}</span>`;
+        const ds = pitchDockEl.querySelector('#dockPitchModeStart');
+        const de = pitchDockEl.querySelector('#dockPitchModeEnd');
+        const dc = pitchDockEl.querySelector('#dockClearEndLocation');
+        if (ds) ds.addEventListener('click', (e) => { e.stopPropagation(); pitchPointMode = 'start'; renderPitchDock(); if (activeDetailEvent) renderDetailPanel(); });
+        if (de) de.addEventListener('click', (e) => { e.stopPropagation(); pitchPointMode = 'end'; renderPitchDock(); if (activeDetailEvent) renderDetailPanel(); });
+        if (dc) dc.addEventListener('click', (e) => {
+          e.stopPropagation();
+          target.endLocation = null;
+          markAutosaveDirty();
+          renderPitchDock();
+          if (activeDetailEvent === target) renderDetailPanel();
+          renderEventList();
+        });
+      } else {
+        pitchDockReadoutEl.textContent = readout;
+      }
+    }
     if (pitchDockLabelEl) {
       pitchDockLabelEl.textContent = subject ? `Pitch — ${subject.label}` : 'Pitch — no location';
     }
@@ -8138,12 +8339,14 @@
     pitchDockSvgEl.addEventListener('click', (e) => {
       // Same rule as the Touchline pitch: the click locates the most
       // recently logged event (whose detail panel is typically open).
+      // Stage 8 (§6): the mode decides which point the click sets.
       const target = events.find((x) => x.id === lastLoggedEventId);
       if (!target) {
         if (pitchDockReadoutEl) pitchDockReadoutEl.textContent = 'Tag an event first';
         return;
       }
-      target.location = pitchPointFromClick(pitchDockSvgEl, e.clientX, e.clientY);
+      const pt = pitchPointFromClick(pitchDockSvgEl, e.clientX, e.clientY);
+      if (pitchPointMode === 'end') target.endLocation = pt; else target.location = pt;
       markAutosaveDirty();
       if (activeDetailEvent === target) renderDetailPanel();
       renderEventList();
@@ -8340,18 +8543,22 @@
 
   // ---------- Expanded CSV export ----------
   function buildFullAnalysisCsv() {
-    const header = ['Match ID','Date','Competition','Home Team','Away Team','Opponent','Period','Official Minute','Second','Match Seconds','Match Time','Video Time','Team','Primary Player ID','Secondary Player ID','Category','Event','Label','Subtype','Outcome','Phase','Pitch Zone','X','Y','Third','Channel','Score For Before','Score Against Before','Score For After','Score Against After','Score State','Sequence ID','Note','Created At','Updated At','Event Outcome'];
+    const header = ['Match ID','Date','Competition','Home Team','Away Team','Opponent','Period','Official Minute','Second','Match Seconds','Match Time','Video Time','Team','Primary Player ID','Secondary Player ID','Category','Event','Label','Subtype','Outcome','Phase','Pitch Zone','X','Y','Third','Channel','Score For Before','Score Against Before','Score For After','Score Against After','Score State','Sequence ID','Note','Created At','Updated At','Event Outcome','End X','End Y','End Pitch Zone','End Third','End Channel'];
     const matchId = matchInfo.date ? `${matchInfo.date}_${(matchInfo.opponent || 'unknown').replace(/\s+/g, '_')}` : '';
     const homeTeam = matchInfo.homeAway === 'home' ? 'Us' : (matchInfo.opponent || '');
     const awayTeam = matchInfo.homeAway === 'away' ? 'Us' : (matchInfo.opponent || '');
     const rows = events.map((ev) => {
       const zone = ev.location ? locationZone(ev.location.x, ev.location.y) : '';
       const tp = zone.split(' · ');
+      // Stage 8 (spec §9): end-location tail columns, mirroring the X/Y/
+      // Zone/Third/Channel pattern (0–100 scale); empty when not set.
+      const endZone = ev.endLocation ? locationZone(ev.endLocation.x, ev.endLocation.y) : '';
+      const endTp = endZone.split(' · ');
       const sfb = ev.scoreForBefore ?? 0;
       const sab = ev.scoreAgainstBefore ?? 0;
       let scoreState = 'DRAW'; if (sfb > sab) scoreState = 'WINNING'; else if (sfb < sab) scoreState = 'LOSING';
       const qualStr = Object.entries(ev.qualifiers || {}).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join('; ');
-      return [csvEscape(matchId),csvEscape(matchInfo.date||''),csvEscape(matchInfo.competition||''),csvEscape(homeTeam),csvEscape(awayTeam),csvEscape(matchInfo.opponent||''),csvEscape(ev.period||''),ev.officialMinute??'',ev.second??'',ev.matchSeconds??'',ev.matchTime!=null?ev.matchTime.toFixed(1):'',ev.videoTime!=null?ev.videoTime.toFixed(1):'',csvEscape(ev.team||''),csvEscape(ev.playerId||''),csvEscape(ev.playerOffId||''),csvEscape(ev.label||''),csvEscape(ev.label||''),csvEscape(ev.label||''),csvEscape(ev.subtype||''),csvEscape(qualStr),'',csvEscape(zone),ev.location?(ev.location.x*100).toFixed(1):'',ev.location?(ev.location.y*100).toFixed(1):'',csvEscape(tp[0]||''),csvEscape(tp[1]||''),sfb,sab,ev.scoreForAfter??'',ev.scoreAgainstAfter??'',csvEscape(scoreState),csvEscape(ev.sequenceId||''),'','','',csvEscape(outcomeCsvValue(ev))].join(',');
+      return [csvEscape(matchId),csvEscape(matchInfo.date||''),csvEscape(matchInfo.competition||''),csvEscape(homeTeam),csvEscape(awayTeam),csvEscape(matchInfo.opponent||''),csvEscape(ev.period||''),ev.officialMinute??'',ev.second??'',ev.matchSeconds??'',ev.matchTime!=null?ev.matchTime.toFixed(1):'',ev.videoTime!=null?ev.videoTime.toFixed(1):'',csvEscape(ev.team||''),csvEscape(ev.playerId||''),csvEscape(ev.playerOffId||''),csvEscape(ev.label||''),csvEscape(ev.label||''),csvEscape(ev.label||''),csvEscape(ev.subtype||''),csvEscape(qualStr),'',csvEscape(zone),ev.location?(ev.location.x*100).toFixed(1):'',ev.location?(ev.location.y*100).toFixed(1):'',csvEscape(tp[0]||''),csvEscape(tp[1]||''),sfb,sab,ev.scoreForAfter??'',ev.scoreAgainstAfter??'',csvEscape(scoreState),csvEscape(ev.sequenceId||''),'','','',csvEscape(outcomeCsvValue(ev)),ev.endLocation?(ev.endLocation.x*100).toFixed(1):'',ev.endLocation?(ev.endLocation.y*100).toFixed(1):'',csvEscape(endZone),csvEscape(endTp[0]||''),csvEscape(endTp[1]||'')].join(',');
     });
     return [header.join(','), ...rows].join('\n');
   }

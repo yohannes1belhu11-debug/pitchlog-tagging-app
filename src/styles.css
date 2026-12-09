@@ -1633,6 +1633,51 @@ body.pitch-dock-dragging {
   stroke-width: 2;
 }
 
+/* Stage 8 (spec §6): the end-point layer — a visually distinct HOLLOW end
+   dot, the thin start→end connecting segment (the measured displacement,
+   visible at a glance), and the Start/End point mode controls + legend. */
+.pitch-marker-end {
+  fill: none;
+  stroke: var(--accent-bright);
+  stroke-width: 2.5;
+}
+
+.pitch-segment {
+  stroke: var(--accent-bright);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.85;
+}
+
+.pitch-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pitch-mode-btn {
+  padding: 3px 10px;
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+.pitch-mode-btn.selected {
+  opacity: 1;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.pitch-mode-legend {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.pitch-dock-readout-text {
+  font-size: 11.5px;
+  color: var(--text);
+}
+
 .pitch-readout {
   display: flex;
   align-items: center;

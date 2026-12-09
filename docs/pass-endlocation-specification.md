@@ -431,15 +431,47 @@ commit as the columns they track):
    header-comment 63 → 67.
 3. `tests/r2b-data-quality-check.js` F14 (season-player 63 → 67), F16
    (full-analysis 36 → 41, startsWith prefix pin KEPT).
-4. `tests/season-csv-check.js` SC-T2.2/SC-T2.3 (spec + module counts
-   63 → 67; SC-T2.1/SC-T2.4 stay green via the same-commit PSD §8.2 list
-   update).
+4. `tests/season-csv-check.js` SC-T2.2/SC-T2.3/SC-T2.6/SC-T4.2 (spec +
+   module + header + row counts 63 → 67; SC-T2.1/SC-T2.4/SC-T2.5/SC-T14.7
+   stay green via the same-commit PSD §8.2 list update and the module
+   COLUMNS update).
 5. **Doc deltas required by the same law:** the season-player column list in
    `docs/player-season-data-specification.md` §8.2 gains the four Stage 8
-   columns in order; `docs/export-data-dictionary.md` gains the tail columns
-   for match-events, match-events-full-analysis, season-events, and
-   season-player (r2b's D-law validates blocks against real builders, so
-   these CANNOT drift).
+   columns in order (plus the IMPLEMENTATION STATUS delta marker);
+   `docs/export-data-dictionary.md` gains the tail columns for match-events,
+   match-events-full-analysis, season-events, and season-player (r2b's
+   D-law validates blocks against real builders, so these CANNOT drift).
+6. **Schema-version pins** (discovered at the Phase C battery run — the
+   Phase B sweep covered CSV widths but not version stamps):
+   `tests/autosave-safety-check.js` AS-S16 (CURRENT_SCHEMA_VERSION 4 → 5);
+   `tests/integrity-harness.js` — nine save/load/migration version pins
+   (new-session stamp, overwrite stamp, R2-C-2 .bak recovery, FIX 3
+   migration, autosave validity + read, loadSession migration, the
+   R2-C-3 "newer than current" probe — moved 5 → 6 because v5 is now
+   CURRENT — and the valid-autosave read) 4 → 5 with the same
+   authorized-bump rule the R1 v4 stamp established;
+   `tests/roster-persistence-main-check.js` — six version pins
+   (R3-14d1, R3-13a2, R3-13a5, R3-13b2, R3-14a1, R3-14a4) 4 → 5;
+   `tests/r1-outcome-check.js` A1/A3/A10/A11/A12 (same class: version
+   pin, migration stamp, forward-version probe 5 → 6, chain target,
+   idempotent-current-version).
+7. **Payload-shape diff pins:** `tests/f2-f3-fix-check.js` F2-2c/F2-2h —
+   the authorized-additive-field whitelist grows by `endLocation: null`
+   (stripped beside `outcome: null` before the old-vs-new comparison, and
+   pinned to be exactly the schema-v5 default).
+8. **Header-tail/width pins round 2** (found by the Phase C battery):
+   `tests/matchday-sim.js` — the three S13 audit widths (std 19 → 22,
+   full 36 → 41, season-events 20 → 23) and the CSV-STD-5 exact-header
+   pin (gains the tail); `tests/r2a-export-check.js` — the STD_HEADER
+   constant (F3b) gains the tail; `tests/r2b-data-quality-check.js` —
+   the STD20 constant + F3/F4 (season-events 20 → 23) and the F14/F16
+   widths already listed above; `tests/r1-outcome-check.js` — C20/C21
+   (outcome cell read by index 19 instead of `.pop()`, header tail pin)
+   and C-S5 (the two event-level headers now end with the tail).
+9. No other pre-existing suite pins a CSV width, header tail, schema
+   version, or event-payload shape (swept twice: widths/tails at Phase B,
+   versions/shapes at Phase C; every remaining failure at the Phase C
+   battery was traced to a listed pin).
 
 No other pre-existing suite pins a CSV width or header tail (swept:
 grep for width/tail pins across `tests/`).

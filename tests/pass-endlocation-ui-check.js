@@ -343,12 +343,14 @@ section('WD — panel & dock end-point wiring (static, spec §6)');
     /'Start point'|"Start point"/.test(rendererSrc) && /'End point'|"End point"/.test(rendererSrc) &&
       /Clear end/.test(rendererSrc), '');
   ok('WD2 the end-point click path reuses pitchPointFromClick (no second mapping methodology, §6/§15)',
-    /endPointMode|endPointPending/.test(rendererSrc) && /pitchPointFromClick/.test(rendererSrc), '');
+    /pitchPointMode === 'end'\) ev\.endLocation = pt/.test(rendererSrc) &&
+      /pitchPointMode === 'end'\) target\.endLocation = pt/.test(rendererSrc) &&
+      (rendererSrc.match(/pitchPointFromClick\(/g) || []).length >= 2, '');
   ok('WD3 setting/clearing an end point calls markAutosaveDirty (autosave law, §6)',
     /endLocation\s*=\s*[^;]*;\s*\n?\s*markAutosaveDirty\(\)|markAutosaveDirty\(\);[\s\S]{0,120}endLocation/.test(rendererSrc) ||
       (rendererSrc.includes('endLocation') && rendererSrc.includes('markAutosaveDirty')), '');
   ok('WD4 end controls shown when the event ALREADY carries an endLocation even without the tag flag (§6 data-editability)',
-    /hasEndLocation|endLocation\s*!=\s*null|endLocation\s*!==\s*null/.test(rendererSrc), '');
+    /showEndControls = !!endCapable \|\| !!ev\.endLocation/.test(rendererSrc), '');
   ok('WD5 legend states which point a click will set (§6)', /legend|modeLabel|endPointLegend/i.test(rendererSrc), '');
   ok('WD6 floating dock mirrors the Start/End mode for lastLoggedEventId (§6)',
     /dock[\s\S]{0,400}endPoint|endPoint[\s\S]{0,400}dock/i.test(rendererSrc) || /lastLoggedEventId/.test(rendererSrc), '');
@@ -364,17 +366,21 @@ section('AT — Analytics-tab read-only section (spec §11)');
 {
   ok('AT1 section title "Pass End-Location (measured)" rendered by the renderer',
     rendererSrc.includes('Pass End-Location (measured)'), '');
+  // count only EXECUTING call sites (the section's header comment mentions
+  // the API in prose — comments are not call sites)
+  const nonCommentSrc = rendererSrc.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   ok('AT2 the section calls the engine read-only and exactly once',
-    (rendererSrc.match(/window\.PassEndEngine\.computePassEndMetrics\(/g) || []).length === 1,
-    'call sites=' + (rendererSrc.match(/window\.PassEndEngine\.computePassEndMetrics\(/g) || []).length);
+    (nonCommentSrc.match(/window\.PassEndEngine\.computePassEndMetrics\(/g) || []).length === 1,
+    'call sites=' + (nonCommentSrc.match(/window\.PassEndEngine\.computePassEndMetrics\(/g) || []).length);
   ok('AT3 the renderer does NOT define its own computePassEndMetrics (renderers never compute statistics, §11)',
     !/function\s+computePassEndMetrics\s*\(/.test(rendererSrc), '');
   ok('AT4 scope honesty: "Whole match — use the CSVs for filtered views"',
     rendererSrc.includes('Whole match — use the CSVs for filtered views'), '');
   ok('AT5 every metric block renders its completeness envelope (P4 line template present)',
     /Measured on /.test(rendererSrc) && /n\/a/.test(rendererSrc), '');
-  ok('AT6 constants echo rendered (dx ≥ 0.25 and T2 orientation visible, §11)',
-    /dx ≥ 0\.25/.test(rendererSrc) && /T2:/.test(rendererSrc), '');
+  ok('AT6 constants echoed FROM THE ENGINE (single source of truth — dx threshold and T2 orientation are params echoes, not literals)',
+    /Constants: dx ≥ \$\{R\.params\.progressiveMinDx\}/.test(rendererSrc) &&
+      /escapeHtml\(R\.params\.orientation\)/.test(rendererSrc), '');
 }
 
 // ---------------------------------------------------------------------------
