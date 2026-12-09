@@ -404,6 +404,46 @@ worked around):
    "unmodified" are amended by this section to the extent of (2) exactly —
    every other prohibition stands byte-for-byte.
 
+## 19. Phase B amendment (V1.1) — sequencing ruling + column-width pin deltas
+
+**Sequencing.** §13.3's "both suites RED first" collides with the PUSH-GATE
+law (a push with any red suite is blocked) and §13.4's battery rule: the UI
+suite's subjects (§4–§11) do not exist until Phase C. Ruling, per the
+recent-form precedent (Phase B = ENGINE subset): the engine suite is
+RED-demonstrated against a stub and GREEN within Phase B (62/62); the UI
+suite is authored IN FULL at Phase B as the reviewable work plan, demonstrated
+RED against the pre-Phase-C tree (20 passed / 35 failed — every failure names
+a §4–§11 deliverable), and enters the battery (renamed to
+`tests/pass-endlocation-ui-check.js`) as Phase C's FIRST act. It is committed
+at Phase B as `tests/pass-endlocation-ui-check.js.pending-phase-c` (the
+runner's `.js` filter excludes it; the gate stays green).
+
+**Column-width pin deltas** (discovered by the Phase B sweep — the §9/§10
+tail-appends break hardcoded widths the same way §7's script tag broke
+MS-W1; ALL of the following one-line deltas are authorized, in the same
+commit as the columns they track):
+
+1. `tests/r1-outcome-check.js` (full-analysis width 36 → 41; the
+   `endsWith('Event Outcome')` tail pin → `endsWith('End Channel')`; the
+   every-row width 36 → 41).
+2. `tests/r2a-export-check.js` F4b (full-analysis 36 → 41, startsWith
+   prefix pin KEPT), F9b + the row-width check (season-player 63 → 67),
+   header-comment 63 → 67.
+3. `tests/r2b-data-quality-check.js` F14 (season-player 63 → 67), F16
+   (full-analysis 36 → 41, startsWith prefix pin KEPT).
+4. `tests/season-csv-check.js` SC-T2.2/SC-T2.3 (spec + module counts
+   63 → 67; SC-T2.1/SC-T2.4 stay green via the same-commit PSD §8.2 list
+   update).
+5. **Doc deltas required by the same law:** the season-player column list in
+   `docs/player-season-data-specification.md` §8.2 gains the four Stage 8
+   columns in order; `docs/export-data-dictionary.md` gains the tail columns
+   for match-events, match-events-full-analysis, season-events, and
+   season-player (r2b's D-law validates blocks against real builders, so
+   these CANNOT drift).
+
+No other pre-existing suite pins a CSV width or header tail (swept:
+grep for width/tail pins across `tests/`).
+
 ---
 
 *End of `PitchLog-PASS-ENDLOCATION-SPEC-v1.0`.*
