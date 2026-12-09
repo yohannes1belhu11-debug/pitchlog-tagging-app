@@ -374,6 +374,36 @@ the PDF export, the touchline pitch, or the detached window.
 with the inline clause `**Stage 8 application (V6.0):** …` appended after the
 NC-8 entry in §7.
 
+## 18. Phase A amendment (V1.1, 2026-12-08) — script-chain pin delta
+
+**Discovery.** At Phase A the §7 script tag (required by this spec) broke two
+pre-existing load-order pins: `tests/matchday-squad-ui-check.js` MS-W1 pins
+the ENTIRE `src/index.html` script chain by exact array equality, and
+`tests/recent-form-ui-check.js` RFU-2d pins indices 0–3. Phase A's §14
+assumption ("Battery still 40/40") was therefore **falsified by reality** —
+no `index.html` position satisfies MS-W1, and only positions after index 3
+satisfy RFU-2d. A full sweep of the battery found no other script-chain pins
+(the remaining suites merely boot the real page, which the side-effect-free
+module does not disturb).
+
+**Ruling** (F1 precedent: a spec clause falsified by reality is amended, not
+worked around):
+
+1. **Placement** — the §7 tag goes between `recent-form.js` and
+   `season-csv.js`: it satisfies §7 (after `analytics.js`, before
+   `renderer.js`), leaves RFU-2d green UNMODIFIED (indices 0–3 intact), and
+   puts the engine ahead of its Phase C consumer (`season-csv.js`
+   season-player columns read `window.PassEndEngine`).
+2. **MS-W1 one-line delta** — the expected chain array gains
+   `'pass-endlocation.js'` between `recent-form.js` and `season-csv.js`, with
+   the delta commented at the check. This is the ONLY pre-existing-suite
+   delta authorized in Stage 8; the check's behavior is otherwise unchanged
+   and no oracle is weakened (a structural inventory tracking an
+   owner-authorized structural change).
+3. §15's "no modification of any pre-existing test suite" and §16.2's
+   "unmodified" are amended by this section to the extent of (2) exactly —
+   every other prohibition stands byte-for-byte.
+
 ---
 
 *End of `PitchLog-PASS-ENDLOCATION-SPEC-v1.0`.*

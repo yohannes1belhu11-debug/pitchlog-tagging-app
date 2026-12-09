@@ -705,6 +705,18 @@
        BEFORE renderer.js — the season view renderer consumes
        window.RecentFormEngine.computeRecentForm(PS) read-only. -->
   <script src="recent-form.js"></script>
+  <!-- Pass End-Location Engine V1 (src/pass-endlocation.js): the deterministic
+       measured-metrics layer over tagged events that carry BOTH a start
+       location and an end location (progressive displacement dx ≥ 0.25,
+       switches of play by channel pair, final-third entries via pass; T2
+       orientation and the fixed 3×3 zone model reused verbatim). Pure and
+       label-agnostic: the taxonomy is never read, the input is never mutated.
+       Loaded AFTER the engine family (analytics.js — spec §7) and BEFORE
+       season-csv.js (whose Phase C season-player columns consume
+       window.PassEndEngine) and renderer.js. Placement per spec §18 (V1.1):
+       the one index.html position that satisfies §7, the RFU-2d load-order
+       pin (pre-existing, unmodified), and the season-csv dependency. -->
+  <script src="pass-endlocation.js"></script>
   <!-- Season Player CSV export (PSD-V2, Phase E): pure presentation module
        for the Player & Season Core output — one row per player×match plus a
        SEASON_SUMMARY row per player, exact 63-column PSD-V2 layout. Consumes
