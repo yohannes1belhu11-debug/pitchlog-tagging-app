@@ -669,9 +669,9 @@ if (CSV && PARSED.length === 56) {
     ok('SC-T14.10 legacy button still exports (one call)', exported.length === 1, 'calls=' + exported.length);
     if (exported.length === 1) {
       const legacyHeader = exported[0].split('\n')[0];
-      eq('SC-T14.11 legacy header unchanged except the appended outcome column (R1)',
+      eq('SC-T14.11 legacy header: R1 outcome + Stage 8 end-location tail (§19 delta)',
         legacyHeader,
-        'match,timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome');
+        'match,timecode,seconds,end_timecode,end_seconds,duration_seconds,label,side,player_number,player_name,player_off_number,player_off_name,player_on_number,player_on_name,subtype,qualifiers,location_zone,location_x,location_y,outcome,end_location_zone,end_location_x,end_location_y');
     } else {
       ok('SC-T14.11 legacy header check (skipped — no export)', false);
     }

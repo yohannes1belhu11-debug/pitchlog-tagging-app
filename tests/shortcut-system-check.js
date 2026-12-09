@@ -1074,8 +1074,8 @@ function defOf(saved, label) { return saved.tags ? saved.tags.find((t) => t.labe
     // Session schema still v4 (no bump) — pinned at the source of truth
     // (the renderer payload itself carries no version field; main.js owns it).
     const mainSrc = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8');
-    ok('SSC-L3: session schema remains v4 (additive identity model, no stored shape change)',
-      /CURRENT_SCHEMA_VERSION = 4/.test(mainSrc) &&
+    ok('SSC-L3: session schema at v5 (R1 outcome, Stage 8 endLocation; identity model unchanged — spec §19)',
+      /CURRENT_SCHEMA_VERSION = 5/.test(mainSrc) &&
       // and the identity model added NO stored field: tags still serialize
       // the Phase 1 field set only (label/key/subtypes/…/mods/color/size/active).
       defOf(saved, 'Phase1 Reload') &&
