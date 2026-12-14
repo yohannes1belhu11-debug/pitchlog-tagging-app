@@ -468,10 +468,18 @@ commit as the columns they track):
    widths already listed above; `tests/r1-outcome-check.js` — C20/C21
    (outcome cell read by index 19 instead of `.pop()`, header tail pin)
    and C-S5 (the two event-level headers now end with the tail).
-9. No other pre-existing suite pins a CSV width, header tail, schema
-   version, or event-payload shape (swept twice: widths/tails at Phase B,
-   versions/shapes at Phase C; every remaining failure at the Phase C
-   battery was traced to a listed pin).
+9. **Pins round 3** (found at the Phase C+D push gate — the pre-push
+   battery caught the last three): `tests/tag-set-completeness-check.js`
+   TS-S3 (the F1.5 flatness pin's exact-shape regex gains the authorized
+   optional `, endPoint: true` on Cross/Key Pass — spec §5; the other
+   nine entries stay bare and the no-rich-fields rule is untouched),
+   TS-S14; `tests/tag-library-main-check.js` TL-M5f;
+   `tests/touchline-autosave-telemetry-check.js` TS-S19 (both v4 → 5
+   version pins, same authorized-bump rule).
+10. No other pre-existing suite pins a CSV width, header tail, schema
+   version, or event-payload shape (swept at Phase B, Phase C, and at the
+   push gate; every battery failure was traced to a listed pin and fixed
+   as a named, commented delta).
 
 No other pre-existing suite pins a CSV width or header tail (swept:
 grep for width/tail pins across `tests/`).

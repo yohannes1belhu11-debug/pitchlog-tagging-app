@@ -233,7 +233,7 @@ section('TL-M5 — migrateTagLibraryData: shapes, tolerance, and rejection');
   try { m.migrateTagLibraryData('garbage'); } catch (e) { threw++; }
   try { m.migrateTagLibraryData(null); } catch (e) { threw++; }
   ok('TL-M5e: newer version / non-array tags / non-object / null all throw (→ corrupt)', threw === 4);
-  ok('TL-M5f: session schema version is STILL 4 (v4 preserved)', m.CURRENT_SCHEMA_VERSION === 4);
+  ok('TL-M5f: session schema version is at the current authorized version (v5 — Stage 8 endLocation; spec §19)', m.CURRENT_SCHEMA_VERSION === 5);
 }
 
 // ===========================================================================
