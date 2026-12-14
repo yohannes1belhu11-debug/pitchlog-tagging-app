@@ -12,6 +12,22 @@
 
 ---
 
+## 2026-12-14 — Stage 9 prep (T-A2): governance docs landed; T-A1 dedupe reviewed and verified lossless
+
+- Landed into `docs/`: SYSTEM_ARCHITECTURE, REPOSITORY_STRUCTURE, API_CONTRACTS,
+  DATABASE_SCHEMA, DEVELOPMENT_RULES, TESTING_STRATEGY, CHANGELOG,
+  MULTI_AGENT_TASK_REGISTER — the governance set from the architect audit, issued
+  under the approved wave plan.
+- T-A1 review (48ac07e): the dedupe was verified against the pre-dedupe file — every
+  removed block (bottom-block entries, old lines 660–1225) maps 1:1 to a surviving
+  newest-first entry; zero unique content lost; the misplaced Stage 8 built entry
+  correctly refiled at the top. No further repair needed.
+- T-00 note: the independent battery verification is recorded in 48ac07e (42/42 GREEN,
+  286s, incl. pass-endlocation-tests 62/62 and pass-endlocation-ui-check 55/55);
+  Stage 8 owner QA (§13/§16) remains the close gate.
+- Builder next: task D1 (CI pipeline) packet issued — independent, starts immediately.
+  D2/D3 hold until T-00 owner QA closes Stage 8.
+
 ## 2026-12-08 — Stage 8 record repair: parallel-duplicate gate block, independent 42/42 verification, checkpoint tag filed
 
 - THIRD parallel-build incident (cf. the M4-era discovery, the F1 re-land):
