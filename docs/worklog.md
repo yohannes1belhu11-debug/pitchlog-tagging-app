@@ -635,9 +635,13 @@
   harness, fixed, re-verified: season-player 67 cols × 6 rows, tail
   `passes_with_end_location,progressive_passes,switches_of_play,
   final_third_entries`).
-- Commit + push per phase (A: `b7ffff8`, B: `626e889`, C+D: this commit
-  — C and D folded into one commit under the session time cutoff, both
-  phases documented here). Battery target 42/42; owner QA next per §13.
+- Commit + push per phase (A: `b7ffff8`, B: `626e889`; C+D landed as
+  `3f9bdc7`+`99ef34f`, §19 test-delta rounds as `c00f166` — the gate
+  caught the last three pins, all fixed as named, commented deltas and
+  recorded in spec §19 items 9-10).
+- **CHECKPOINT `pitchlog-pass-endlocation-v1` = `c00f166`** — origin/main,
+  PUSH-GATE battery GREEN 42/42 at the push. Owner QA next per §13/§16;
+  Stage 8 opens the measured-metrics era (NC-6/7/8 partial closure).
 
 itchLog — Worklog (durable copy)
 
