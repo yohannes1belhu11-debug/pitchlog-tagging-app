@@ -1,0 +1,62 @@
+# =============================================================================
+# MatchTag — CI: full regression battery (task D1)
+#
+# Runs the SAME battery as the local PUSH-GATE (npm test →
+# scripts/run-tests.js) on every pull request and every push to main.
+# This closes the "hook not installed" gap (TESTING_STRATEGY.md §3): a
+# clone without the pre-push hook can no longer ship red code past this
+# check. Operating manual: docs/ci.md.
+#
+# Design law: CI is NOT a second implementation — it runs the exact
+# commands a fresh clone runs (npm run setup-tests; npm test), so the
+# committed scripts stay the single source of truth. The battery needs
+# only Node and the jsdom scratch; Electron is never installed here.
+#
+# Actions are pinned by major tag (v4) per the task packet.
+# =============================================================================
+name: CI — regression battery
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run on the same ref (new push to the same PR branch / to main)
+# supersedes the older one — cancel it instead of queueing two batteries.
+concurrency:
+  group: ci-battery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  battery:
+    name: Full regression battery (npm test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository (full history — f2-f3-fix-check reads the pre-fix renderer from git)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node 24 (jsdom 30.0.1 requires ^22.22.2 || ^24.15.0 || >=26)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Restore the jsdom scratch (keyed on the committed lockfile)
+        id: scratch
+        uses: actions/cache@v4
+        with:
+          path: tests/.jsdom-scratch/node_modules
+          key: jsdom-scratch-${{ runner.os }}-${{ hashFiles('tests/.jsdom-scratch/package-lock.json') }}
+
+      - name: Install the jsdom test environment (cache miss only — npm ci from the committed lockfile)
+        if: steps.scratch.outputs.cache-hit != 'true'
+        run: npm run setup-tests
+
+      - name: Run the full regression battery
+        run: npm test
