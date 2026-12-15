@@ -9,10 +9,16 @@
 The workflow **CI — regression battery** runs the FULL regression battery —
 the same `npm test` (`scripts/run-tests.js`) the local PUSH-GATE runs — on
 every **pull request** (any target branch), every **push to `main`**, and
-manually via `workflow_dispatch`. Steps: check out → Node 20
-(`actions/setup-node@v4`; jsdom 30.x requires Node >= 18) → restore the
-jsdom scratch cache → `npm run setup-tests` on a cache miss → `npm test`
-(must exit 0). Least-privilege `permissions: contents: read`; no secrets
+manually via `workflow_dispatch`. Steps: check out → Node 24
+(`actions/setup-node@v4`) → restore the jsdom scratch cache → `npm run
+setup-tests` on a cache miss → `npm test` (must exit 0). **Why Node 24:**
+the jsdom 30.0.1 pinned in the committed scratch lockfile requires Node
+`^22.22.2 || ^24.15.0 || >=26.0.0`; 24 is the major the battery is
+verified on locally (v24.23.0). (The task packet's initial Node 20 was
+disproved by the first CI run, 49523042913: jsdom fails to load on Node
+20 and 32 suites exit 2 — npm had only warned EBADENGINE at install.)
+
+Least-privilege `permissions: contents: read`; no secrets
 (the repository is public and the battery needs none); job timeout 15 min
 (local wall time ~5 min); superseded runs on the same ref are cancelled via
 a `concurrency` group.
@@ -57,7 +63,8 @@ new suite requires NO change to this workflow. A red suite prints its last
 30 lines in the job log and fails the check — triage by the failing suite
 name first, exactly as locally. If CI is red where local was green,
 suspect runner-vs-local differences first (Node version, working
-directory) and fix within the workflow file's boundaries.
+directory) and fix within the workflow file's boundaries — that is
+exactly how run 49523042913 (Node 20) was diagnosed and fixed.
 
 ## 5. Deliberate non-goals (TESTING_STRATEGY.md §5)
 

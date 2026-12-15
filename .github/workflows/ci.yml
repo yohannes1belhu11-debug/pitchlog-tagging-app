@@ -40,10 +40,10 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v4
 
-      - name: Set up Node 20 (jsdom 30.x requires >= 18)
+      - name: Set up Node 24 (jsdom 30.0.1 requires ^22.22.2 || ^24.15.0 || >=26)
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Restore the jsdom scratch (keyed on the committed lockfile)
         id: scratch
