@@ -37,8 +37,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check out the repository
+      - name: Check out the repository (full history — f2-f3-fix-check reads the pre-fix renderer from git)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node 24 (jsdom 30.0.1 requires ^22.22.2 || ^24.15.0 || >=26)
         uses: actions/setup-node@v4

@@ -11,7 +11,12 @@ the same `npm test` (`scripts/run-tests.js`) the local PUSH-GATE runs — on
 every **pull request** (any target branch), every **push to `main`**, and
 manually via `workflow_dispatch`. Steps: check out → Node 24
 (`actions/setup-node@v4`) → restore the jsdom scratch cache → `npm run
-setup-tests` on a cache miss → `npm test` (must exit 0). **Why Node 24:**
+setup-tests` on a cache miss → `npm test` (must exit 0). Checkout is **full-history**
+(`fetch-depth: 0`): the battery is not purely working-tree —
+`tests/f2-f3-fix-check.js` reads the pre-F2/F3 renderer via
+`git show 0732b35:src/renderer.js`, which a shallow clone cannot serve
+(run 49527050053 went 41/42 on a depth-1 clone for exactly this reason;
+this repository's history is small, so the full clone costs ~1 s). **Why Node 24:**
 the jsdom 30.0.1 pinned in the committed scratch lockfile requires Node
 `^22.22.2 || ^24.15.0 || >=26.0.0`; 24 is the major the battery is
 verified on locally (v24.23.0). (The task packet's initial Node 20 was
