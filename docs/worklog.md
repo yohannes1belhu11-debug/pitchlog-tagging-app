@@ -12,6 +12,27 @@
 
 ---
 
+## 2026-12-15 — Stage 9 / D1 integrated: CI battery now runs on every PR and every push to main (PR #1, squash `88097bf`)
+
+- First branch/PR integration under the single-builder model: builder delivered
+  `feature/D1-ci-pipeline` (`920e1f1` → `bf18043` → `a655570`, gate-gated at each
+  push); architect reviewed each state in clean worktrees — scope exactly the two
+  owned files, packet C.1–C.8 verified, battery 42/42 GREEN (285–286s) per state —
+  and issued APPROVED; owner squash-merged PR #1. Merged tree byte-identical to
+  the reviewed head.
+- CI runs the SAME `npm test` battery as the local PUSH-GATE on every pull
+  request and every push to `main` (`docs/ci.md` = operating manual). Law:
+  CI is advisory to the architect's review verdict; the owner merges.
+- Two §19-style in-boundary deltas accepted with run-ID evidence: Node 20 → 24
+  (jsdom 30.0.1 engines `^22.22.2 || ^24.15.0 || >=26`; CI run 49523042913) and
+  `fetch-depth: 0` (`f2-f3-fix-check` reads git object `0732b35`; run
+  49527050053). Final CI run 49529785673: 42/42 GREEN, 4m56s,
+  cache-miss-first-run proven, scratch cache saved. The optional packet-C.7
+  cache round-trip re-run remains open (non-blocking; exercised on every CI run).
+- Post-merge verification: battery on merged main re-proven by this records
+  commit's PUSH-GATE. Next builder task: D2 (touchline end-point) — holds for
+  T-00 owner QA (§13/§16).
+
 ## 2026-12-14 — Stage 9 prep (T-A2): governance docs landed; T-A1 dedupe reviewed and verified lossless
 
 - Landed into `docs/`: SYSTEM_ARCHITECTURE, REPOSITORY_STRUCTURE, API_CONTRACTS,
