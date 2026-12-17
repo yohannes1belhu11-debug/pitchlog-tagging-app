@@ -744,6 +744,19 @@
        renderer through the host API at open time. Loaded AFTER the engine
        family (analytics.js) and BEFORE renderer.js. -->
   <script src="match-analysis.js"></script>
+  <!-- B1 browser-boot shim (2026-12-17, architect delta — GitHub Pages
+       deployment): installs browser-safe stand-ins for the Electron
+       preload surface (window.matchtag) ONLY when the preload is absent
+       — in Electron the preload defined it first and this file is a
+       no-op; in a plain browser (Pages origin) it provides real
+       localStorage-backed autosave/squad/tag-library persistence, real
+       downloads for session save / CSV export, and no-ops for the
+       Electron-only video domain. Without it the renderer's first
+       preload call crashes at boot (reproduced live on the Pages
+       origin: renderer.js:1875). Loaded AFTER every engine module and
+       BEFORE renderer.js — same slot law as the other host-API
+       dependencies. -->
+  <script src="browser-shim.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

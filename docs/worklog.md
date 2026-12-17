@@ -765,3 +765,21 @@
   stale-copy class (ZIP downloads of a moving repo); the stored token
   lacks the Pages scope (403) — the owner enables it with one click
   (Settings → Pages → Deploy from a branch → main /root).
+
+---
+
+## 2026-12-17 — B1: the Pages deployment needed a browser-boot shim (the app was Electron-only)
+
+- The owner enabled GitHub Pages; the live site serves main byte-identical,
+  but a plain browser has no Electron preload — the boot crashed on the
+  first `window.matchtag` call (reproduced live in a headless browser
+  against the Pages origin). B1 delta: gated `src/browser-shim.js` + one
+  script tag before renderer.js; in Electron it is a no-op, in a browser
+  it stands in with real localStorage persistence (autosave, roster, tag
+  library), real downloads for session save / CSV export, and no-ops for
+  the video domain. New BB suite pins the surface and the zero-error boot
+  (battery 45/45). Live re-verification of the owner's full QA flow on the
+  Pages origin follows the push (Pages rebuild).
+- Correction carried to the owner: the earlier copy-check command searched
+  renderer.js for a marker string that only exists in test/docs files
+  ("pre-tap chips") — the correct in-renderer marker is "ruling 5".
