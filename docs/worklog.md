@@ -783,3 +783,12 @@
 - Correction carried to the owner: the earlier copy-check command searched
   renderer.js for a marker string that only exists in test/docs files
   ("pre-tap chips") — the correct in-renderer marker is "ruling 5".
+
+
+---
+
+## 2026-12-17 — D3 (duel outcome metrics): builder + architect stages complete, awaiting owner merge
+
+- The tagged Duel outcome data (schema v4 `outcome` field, detail panel) finally computes: `src/duel-metrics.js` (pure UMD, exact-string counting, exclusions with reasons, `successPct` null-denominator law) + season-player CSV **67 → 70** columns (`duels_won, duels_lost, duel_success_pct`) + player-season pooled aggregation (numerator/denominator pooled across matches first — never an average of per-match percentages).
+- Builder RED-first evidence (`938ee33`), module green (`c658684`), architect hooks in one commit (`575df05`); battery 46/46 GREEN on the fully-hooked branch. The §19 trip set was found empirically (mock sweep), not predicted: player-season/telemetry suites did NOT trip; matchday MS-W1 and pass-endlocation CX11 did.
+- PR open + merge = owner action (the stored PAT cannot create PRs: 403). After merge: tag duels and set Won/Lost in the event editor's OUTCOME section; the three columns appear in the next player×match CSV export.
