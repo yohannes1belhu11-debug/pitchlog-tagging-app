@@ -287,7 +287,7 @@ section('NP — player attribution discipline');
     duel('FAILURE', 'for', { id: 'p1' }),   // object playerId
     duel('SUCCESS', 'for', '')              // empty string = no attribution
   ]);
-  eq('NP1 wrong-shape/no playerId: aggregate still measured (tagged 3, won 2, lost 1, pct 2*100/3)',
+  ok('NP1 wrong-shape/no playerId: aggregate still measured (tagged 3, won 2, lost 1, pct 2*100/3)',
     NP.aggregate.won === 2 && NP.aggregate.lost === 1 && NP.aggregate.withOutcome === 3 &&
       NP.aggregate.successPct === (2 * 100) / 3,
     JSON.stringify(NP.aggregate));
@@ -384,23 +384,26 @@ section('CS — season-player CSV header contract (67→70 tail order)');
   try { SC = require(path.join(__dirname, '..', 'src', 'season-csv.js')); } catch (e) { SC = null; }
   ok('CS0 season-csv module loads (read-only dependency)', !!SC);
   if (SC && Array.isArray(SC.COLUMNS)) {
-    const PRE_TAIL = ['passes_with_end_location', 'progressive_passes', 'switches_of_play', 'final_third_entries'];
+    const SPEC63 = [
+      'match_key', 'date', 'opponent', 'competition', 'home_away', 'result', 'x1_status',
+      'player_id', 'player_name', 'player_number', 'participation_status', 'started', 'subbed_on',
+      'subbed_on_min', 'subbed_off', 'subbed_off_min', 'sent_off', 'minutes_est', 'minutes_quality',
+      'minutes_reasons', 'goals', 'shots', 'shots_on_target', 'chances', 'key_passes', 'crosses',
+      'passes', 'pass_success_pct', 'presses', 'press_wins', 'interceptions', 'recoveries',
+      'turnovers', 'duels', 'fouls', 'yellow_cards', 'red_cards', 'transitions_positive',
+      'transitions_negative', 'positive_events', 'negative_events', 'events_total', 'located_events',
+      'unlocated_events', 'located_share_pct', 'events_1h', 'events_2h', 'events_et1', 'events_et2',
+      'state_winning', 'state_drawing', 'state_losing', 'state_suppressed', 'zone_dl', 'zone_dc',
+      'zone_dr', 'zone_ml', 'zone_mc', 'zone_mr', 'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated'
+    ];
+    const STAGE8_TAIL = ['passes_with_end_location', 'progressive_passes', 'switches_of_play', 'final_third_entries'];
     const D3_TAIL = ['duels_won', 'duels_lost', 'duel_success_pct'];
     const cols = SC.COLUMNS;
-    const isPreHook = cols.length === 67 && JSON.stringify(cols.slice(63)) === JSON.stringify(PRE_TAIL);
-    const isPostHook = cols.length === 70 &&
-      JSON.stringify(cols.slice(0, 63)) === JSON.stringify(
-        ['match_key', 'date', 'opponent', 'competition', 'home_away', 'result', 'x1_status',
-         'player_id', 'player_name', 'player_number', 'participation_status', 'started', 'subbed_on',
-         'subbed_on_min', 'subbed_off', 'subbed_off_min', 'sent_off', 'minutes_est', 'minutes_quality',
-         'minutes_reasons', 'goals', 'shots', 'shots_on_target', 'chances', 'key_passes', 'crosses',
-         'passes', 'pass_success_pct', 'presses', 'press_wins', 'interceptions', 'recoveries',
-         'turnovers', 'duels', 'fouls', 'yellow_cards', 'red_cards', 'transitions_positive',
-         'transitions_negative', 'positive_events', 'negative_events', 'events_total', 'located_events',
-         'unlocated_events', 'located_share_pct', 'events_1h', 'events_2h', 'events_et1', 'events_et2',
-         'state_winning', 'state_drawing', 'state_losing', 'state_suppressed', 'zone_dl', 'zone_dc',
-         'zone_dr', 'zone_ml', 'zone_mc', 'zone_mr', 'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
-         'passes_with_end_location', 'progressive_passes', 'switches_of_play', 'final_third_entries']) &&
+    const headOk = JSON.stringify(cols.slice(0, 63)) === JSON.stringify(SPEC63);
+    const isPreHook = cols.length === 67 && headOk &&
+      JSON.stringify(cols.slice(63)) === JSON.stringify(STAGE8_TAIL);
+    const isPostHook = cols.length === 70 && headOk &&
+      JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL) &&
       JSON.stringify(cols.slice(67)) === JSON.stringify(D3_TAIL);
     ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state',
       isPreHook || isPostHook,
@@ -413,8 +416,8 @@ section('CS — season-player CSV header contract (67→70 tail order)');
       ok('CS2 post-hook: the three new columns sit at the tail IN ORDER, immediately after final_third_entries',
         cols[66] === 'final_third_entries' &&
           cols[67] === 'duels_won' && cols[68] === 'duels_lost' && cols[69] === 'duel_success_pct');
-      ok('CS3 post-hook: no pre-existing column was renamed/reordered (first 67 match the legal pre-hook list)',
-        isPostHook);
+      ok('CS3 post-hook: no pre-existing column was renamed/reordered (first 63 + Stage 8 tail byte-exact)',
+        headOk && JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL));
     }
   } else {
     ok('CS1 header state check (skipped — COLUMNS unavailable)', false);
