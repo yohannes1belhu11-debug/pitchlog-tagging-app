@@ -721,3 +721,25 @@
   (`docs/match-analysis-dashboard-specification.md` §10) and the commit
   history. Engine `src/analytics.js` frozen (deterministic; `null ≠ 0`);
   `src/main.js`, `src/preload.js`, `src/roster.js` protected.
+
+---
+
+## 2026-12-17 — D2 integrated (PR #2); owner-QA chip-visibility finding fixed by the architect
+
+- D2 (touchline end-point) merged: PR #2 squash `e565d88`; merged tree verified
+  byte-identical to the reviewed branch tip `3132380` (builder stage 4 commits
+  RED-first + architect stage 1 commit with the applied hooks, 2 measured §19
+  deltas, WD7 refresh, spec V1.1 §15 rulings). CI green on every push.
+- Owner QA (first touchline session) reported "no start and end point option".
+  Root causes, in order of likelihood: stale local app copy (GitHub Pages is
+  off — the app does not auto-update from the repo); the last-tagged event
+  being a non-end-point tag (Goal — chips hidden by design); and one real
+  defect: the patch nested the chips inside the located-subject branch, so
+  pre-tap chips never showed on a fresh match (the dock shows them as soon as
+  an end-capable event is last logged).
+- Architect fix on main (this commit): `renderTouchlineAll` restructured to
+  the dock law — click target resolved before the located-subject branch,
+  readout text falls back to 'No location set', chips render whenever the
+  target is end-capable (flag OR existing end). IP4's post-state pin
+  strengthened to lock the structure (spec §15 ruling 5). Battery re-run
+  before the gated push.

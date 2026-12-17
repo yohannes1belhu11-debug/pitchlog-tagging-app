@@ -291,10 +291,16 @@ function ipCheck(label, preState, postState) {
     /TouchlineEndLocation\.segmentGeometry\(/.test(rendererSrc) && /TouchlineEndLocation\.endDotGeometry\(/.test(rendererSrc));
 
   // IP4 the touchline readout hosts the Start/End chips + legend + Clear end.
+  // Post-state also pins the §15 ruling 5 structure (owner QA 2026-12-17):
+  // the click TARGET is resolved BEFORE the located-subject branch and the
+  // readout text falls back to 'No location set' — i.e. the chips render
+  // whenever the target is end-capable, even before any pitch tap (the
+  // dock's law, subject-independent).
   ipCheck('IP4 touchline readout: mode chips (tlPitchModeStart/End) + module legend + Clear end (tlClearEndLocation)',
     !/tlPitchModeStart|tlPitchModeEnd|tlClearEndLocation/.test(rendererSrc),
     /id="tlPitchModeStart"/.test(rendererSrc) && /id="tlPitchModeEnd"/.test(rendererSrc) &&
-      /id="tlClearEndLocation"/.test(rendererSrc) && /TouchlineEndLocation\.legendText\(/.test(rendererSrc));
+      /id="tlClearEndLocation"/.test(rendererSrc) && /TouchlineEndLocation\.legendText\(/.test(rendererSrc) &&
+      /const tgt=events\.find\(x=>x\.id===lastLoggedEventId\);[\s\S]{0,400}let zone='No location set';/.test(rendererSrc));
 
   // IP5 entering Touchline Mode resets the shared mode to 'start' (the panel-open law).
   const enterFn = (function () {

@@ -8913,39 +8913,40 @@
     // dock use; the segment draws under the dots), and the readout hosts
     // the shared Start/End chips + legend + Clear end whenever the CLICK
     // TARGET (lastLoggedEventId) is end-capable (flag OR existing end —
-    // the dock's law). The subject rule (latest located event) and the
-    // plain-text readout otherwise are unchanged.
+    // the dock's law, subject-independent: the chips show as soon as an
+    // end-capable event is the last logged one, before any pitch tap —
+    // §15 ruling 5, owner QA 2026-12-17). The subject rule (latest located
+    // event) and the plain-text readout otherwise are unchanged.
     if(tlPitch){
+      const tgt=events.find(x=>x.id===lastLoggedEventId);
+      const tgtTag=tgt?tags.find(t=>isActiveTag(t)&&t.label===tgt.label):null;
       tlPitch.innerHTML=pitchMarkingsSvg();
       const last=[...events].reverse().find(e=>e.location);
+      let zone='No location set';
       if(last&&last.location){
-        const tgt=events.find(x=>x.id===lastLoggedEventId);
-        const tgtTag=tgt?tags.find(t=>isActiveTag(t)&&t.label===tgt.label):null;
         const seg=last.endLocation?TouchlineEndLocation.segmentGeometry(last.location,last.endLocation):null;
         if(seg)tlPitch.innerHTML+=`<line class="${seg.className}" x1="${seg.x1}" y1="${seg.y1}" x2="${seg.x2}" y2="${seg.y2}"/>`;
         tlPitch.innerHTML+=`<circle class="pitch-marker" cx="${(last.location.x*700).toFixed(1)}" cy="${(last.location.y*450).toFixed(1)}" r="8"/>`;
         const ed=last.endLocation?TouchlineEndLocation.endDotGeometry(last.endLocation):null;
         if(ed)tlPitch.innerHTML+=`<circle class="${ed.className}" cx="${ed.cx}" cy="${ed.cy}" r="${ed.r}"/>`;
-        if(tlReadout){
-          const zone=locationZone(last.location.x,last.location.y)+(last.endLocation?` → ${locationZone(last.endLocation.x,last.endLocation.y)} (end)`:'');
-          if(tgt&&TouchlineEndLocation.endCapable(tgtTag&&tgtTag.endPoint,tgt.endLocation)){
-            tlReadout.innerHTML=`<span class="pitch-dock-readout-text">${escapeHtml(zone)}</span>`+
-              `<span class="pitch-mode">`+
-              `<button type="button" class="chip pitch-mode-btn${pitchPointMode==='start'?' selected':''}" id="tlPitchModeStart">Start point</button>`+
-              `<button type="button" class="chip pitch-mode-btn${pitchPointMode==='end'?' selected':''}" id="tlPitchModeEnd">End point</button>`+
-              (tgt.endLocation?`<button type="button" class="chip pitch-clear-btn" id="tlClearEndLocation">Clear end</button>`:'')+
-              `</span>`+
-              `<span class="pitch-mode-legend">${TouchlineEndLocation.legendText(pitchPointMode)}</span>`;
-            const tms=tlReadout.querySelector('#tlPitchModeStart'),tme=tlReadout.querySelector('#tlPitchModeEnd'),tmc=tlReadout.querySelector('#tlClearEndLocation');
-            if(tms)tms.addEventListener('click',(cl)=>{cl.stopPropagation();pitchPointMode='start';renderTouchlineAll();if(activeDetailEvent)renderDetailPanel();renderPitchDock();});
-            if(tme)tme.addEventListener('click',(cl)=>{cl.stopPropagation();pitchPointMode='end';renderTouchlineAll();if(activeDetailEvent)renderDetailPanel();renderPitchDock();});
-            if(tmc)tmc.addEventListener('click',(cl)=>{cl.stopPropagation();if(!tgt)return;tgt.endLocation=null;markAutosaveDirty();renderTouchlineAll();if(activeDetailEvent===tgt)renderDetailPanel();renderPitchDock();renderEventList();});
-          } else {
-            tlReadout.textContent=zone;
-          }
+        zone=locationZone(last.location.x,last.location.y)+(last.endLocation?` → ${locationZone(last.endLocation.x,last.endLocation.y)} (end)`:'');
+      }
+      if(tlReadout){
+        if(tgt&&TouchlineEndLocation.endCapable(tgtTag&&tgtTag.endPoint,tgt.endLocation)){
+          tlReadout.innerHTML=`<span class="pitch-dock-readout-text">${escapeHtml(zone)}</span>`+
+            `<span class="pitch-mode">`+
+            `<button type="button" class="chip pitch-mode-btn${pitchPointMode==='start'?' selected':''}" id="tlPitchModeStart">Start point</button>`+
+            `<button type="button" class="chip pitch-mode-btn${pitchPointMode==='end'?' selected':''}" id="tlPitchModeEnd">End point</button>`+
+            (tgt.endLocation?`<button type="button" class="chip pitch-clear-btn" id="tlClearEndLocation">Clear end</button>`:'')+
+            `</span>`+
+            `<span class="pitch-mode-legend">${TouchlineEndLocation.legendText(pitchPointMode)}</span>`;
+          const tms=tlReadout.querySelector('#tlPitchModeStart'),tme=tlReadout.querySelector('#tlPitchModeEnd'),tmc=tlReadout.querySelector('#tlClearEndLocation');
+          if(tms)tms.addEventListener('click',(cl)=>{cl.stopPropagation();pitchPointMode='start';renderTouchlineAll();if(activeDetailEvent)renderDetailPanel();renderPitchDock();});
+          if(tme)tme.addEventListener('click',(cl)=>{cl.stopPropagation();pitchPointMode='end';renderTouchlineAll();if(activeDetailEvent)renderDetailPanel();renderPitchDock();});
+          if(tmc)tmc.addEventListener('click',(cl)=>{cl.stopPropagation();if(!tgt)return;tgt.endLocation=null;markAutosaveDirty();renderTouchlineAll();if(activeDetailEvent===tgt)renderDetailPanel();renderPitchDock();renderEventList();});
+        } else {
+          tlReadout.textContent=zone;
         }
-      } else {
-        if(tlReadout)tlReadout.textContent='No location set';
       }
     }
   }

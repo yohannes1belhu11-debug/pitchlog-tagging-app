@@ -351,3 +351,19 @@ Rulings recorded:
    green with no delta (their boots never dereference the module).
 4. **WD7 title refresh: ACCEPTED** (cosmetic, one title string; the pinned
    assertion and its slice are untouched).
+5. **Owner QA finding 2026-12-17 — chip visibility: FIXED (dock-law
+   conformance).** Owner QA reported "no start and end point option" on the
+   touchline pitch. Root cause found in the applied patch (not the module):
+   the chips branch was nested inside the located-subject branch, so on a
+   fresh match the chips appeared only AFTER the first pitch tap — unlike
+   the dock, which shows them as soon as an end-capable event is the last
+   logged one. Ruled a §6 conformance defect (the spec's own "dock's law"
+   wording is subject-independent; §12.4's QA flow requires pre-tap chips).
+   Fix: `renderTouchlineAll` now resolves the click target before the
+   located-subject branch and falls the readout text back to 'No location
+   set'; chips render whenever the target is end-capable. IP4's post-state
+   pin strengthened accordingly (architect amendment). Two QA notes stand
+   (both by-design, documented): only Pass / Cross / Key Pass carry end
+   points (Goal, Card, etc. show no chips), and after a page reload the
+   pitch stays click-inert until a new event is tagged (pre-existing
+   Stage-3 behavior, `lastLoggedEventId` is session-scoped).

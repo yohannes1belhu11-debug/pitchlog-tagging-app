@@ -349,6 +349,11 @@ const integritySrc = fs.readFileSync(path.join(srcDir, 'integrity.js'), 'utf-8')
 const rosterSrc = fs.readFileSync(path.join(srcDir, 'roster.js'), 'utf-8');
 const analyticsSrc = fs.readFileSync(path.join(srcDir, 'analytics.js'), 'utf-8');
 const playerSeasonSrc = fs.readFileSync(path.join(srcDir, 'player-season.js'), 'utf-8');
+// D2 §19 delta (2026-12-17, spec §15 ruling 5): the touchline readout now
+// dereferences window.TouchlineEndLocation whenever an event is the last
+// logged one (pre-tap chips, the dock's law) — this boot's touchline
+// sequence tags events, so the module must be in the eval chain.
+const touchlineEndlocationSrc = fs.readFileSync(path.join(srcDir, 'touchline-endlocation.js'), 'utf-8');
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
 const jsdomErrors = [];
@@ -396,6 +401,7 @@ function boot(initial) {
   win.eval(rosterSrc);
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
+  win.eval(touchlineEndlocationSrc); // D2 §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }
