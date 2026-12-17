@@ -48,6 +48,18 @@ battery ran green in a workspace with NO root `node_modules` present.
 - If a cached scratch is ever suspected corrupt, change the key prefix in
   a reviewed change — the next run re-installs from scratch.
 
+Both paths are now proven in CI on the same committed-lockfile key
+(`jsdom-scratch-Linux-e57b…`): run 49534787975 (merge push) MISSED (its job
+started ~2.5 min before run 3's save completed — a race, not a defect), ran
+`npm ci` — "added 38 packages in 2s" — went 42/42 GREEN and saved the entry;
+run 49536218069 HIT ("Cache restored successfully", 2.6 MB), SKIPPED the
+install step via the `cache-hit != 'true'` guard, went 42/42 GREEN (271s)
+and saved nothing ("Cache hit occurred on the primary key, not saving
+cache"). One benign platform warning observed in the logs: GitHub flags the
+v4-pinned actions (checkout/setup-node/cache) as running on the deprecated
+Node 20 runtime (forced to Node 24 platform-side) — an actions-major bump is
+an optional future change, not urgent.
+
 ## 3. Relationship to the local PUSH-GATE
 
 The PUSH-GATE (`scripts/push-gate.sh` → `.git/hooks/pre-push`) stays

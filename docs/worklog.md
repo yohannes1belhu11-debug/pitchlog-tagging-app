@@ -12,6 +12,28 @@
 
 ---
 
+## 2026-12-15 — D1 follow-up: packet-C.7 cache round-trip CLOSED by post-merge CI runs (evidence recorded)
+
+- The optional-outstanding C.7 item (cache round-trip verification) is closed —
+  no manual re-run was needed: the two post-merge pushes to `main` exercised
+  both cache paths on the SAME committed-lockfile key
+  (`jsdom-scratch-Linux-e57b…`).
+- Run 4 (49534787975, merge push `88097bf`): `Cache not found` (its job
+  started ~2.5 min before run 3's save completed — a race, not a defect) →
+  install step ran `npm ci`: "added 38 packages in 2s" (the scratch is 38
+  packages / ~3 MB) → battery 42/42 GREEN → entry saved ("Cache saved with
+  key: jsdom-scratch-Linux-e57b…").
+- Run 5 (49536218069, records push `d637052`): `Cache hit` → 2.6 MB
+  restored in ~1s → install step SKIPPED by the `cache-hit != 'true'`
+  guard, exactly as designed → battery 42/42 GREEN (271s) → post step saved
+  nothing ("Cache hit occurred on the primary key, not saving cache").
+- Also captured from the run logs: GitHub flags the v4-pinned actions
+  (checkout / setup-node / cache) as running on the deprecated Node 20
+  runtime (forced to Node 24 platform-side). Benign today; an actions-major
+  bump stays an optional future change, consistent with the register's
+  earlier "optional bump later" note.
+- Records-only commit; the PUSH-GATE re-proves the battery on main at push.
+
 ## 2026-12-15 — Stage 9 / D1 integrated: CI battery now runs on every PR and every push to main (PR #1, squash `88097bf`)
 
 - First branch/PR integration under the single-builder model: builder delivered
