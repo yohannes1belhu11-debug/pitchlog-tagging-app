@@ -367,3 +367,16 @@ Rulings recorded:
    points (Goal, Card, etc. show no chips), and after a page reload the
    pitch stays click-inert until a new event is tagged (pre-existing
    Stage-3 behavior, `lastLoggedEventId` is session-scoped).
+   **Addendum (same QA session, second finding): the end-first order.** The
+   architect's own QA instructions to the owner ("tap End point, then tap
+   the pitch") were wrong for a fresh match: under the app-wide point law
+   (shared by the panel and the dock since Stage 8) a pitch tap in End
+   mode writes ONLY `endLocation`; with no start point the event is not a
+   located subject, so nothing draws (no end dot, no dashed segment, the
+   readout stays 'No location set'). The data is stored and the full
+   render catches up the moment the start point is tapped (QF-B2–QF-B5).
+   Ruled BY-DESIGN (data-safe; an end-first tap must never fabricate a
+   start) and now pinned behaviorally by tests/touchline-endlocation-
+   qaflow-check.js (QF series, 13 checks). The owner-facing QA flow is:
+   tag a Cross → tap the pitch (start) → tap 'End point' → tap the pitch
+   again (end).

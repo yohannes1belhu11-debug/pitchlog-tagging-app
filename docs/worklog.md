@@ -743,3 +743,25 @@
   target is end-capable (flag OR existing end). IP4's post-state pin
   strengthened to lock the structure (spec §15 ruling 5). Battery re-run
   before the gated push.
+
+---
+
+## 2026-12-17 — D2 re-QA: the missing chips were the instructions' order (plus a stale copy)
+
+- Owner re-tested from a fresh ZIP via Electron (`npm start`) and still saw
+  no Start/End option. Decode of the screenshots + a jsdom behavioral
+  replica of their exact flow found: the merged code DOES render the chips
+  pre-tap (after the ruling-5 fix), but the architect's own QA steps said
+  "tap End point, then tap the pitch" — under the Stage 8 point law an
+  end-first tap stores the end point but draws nothing until the start
+  exists. The steps were corrected to start-first and the behavior is now
+  pinned by a new behavioral suite (touchline-endlocation-qaflow-check.js,
+  QF series — battery 43 → 44 suites).
+- Also decoded: the Goal chip is always green (static styling, not state),
+  the recent-events strip is newest-first, and a restored session ignores
+  pitch taps until a new tag (session-scoped lastLoggedEventId) — all
+  documented for the owner.
+- GitHub Pages enablement was attempted via the API to kill the
+  stale-copy class (ZIP downloads of a moving repo); the stored token
+  lacks the Pages scope (403) — the owner enables it with one click
+  (Settings → Pages → Deploy from a branch → main /root).
