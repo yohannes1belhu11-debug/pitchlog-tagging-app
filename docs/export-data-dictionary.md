@@ -55,7 +55,7 @@ from raw events without reading that spec.
 | 1 | match-events | "Export CSV" click | `match-events_<date>_vs_<opponent>.csv` | event (current match) | 19 |
 | 2 | match-events-full-analysis | "Export CSV" **Shift+Click** | `match-events-full-analysis_<date>_vs_<opponent>.csv` | event (current match) | 36 |
 | 3 | season-events | Season view → "Export season CSV" (`index.html:430`) | `season-events.csv` | event (all loaded season matches) | 20 |
-| 4 | season-player | Season view → "Export player×match CSV" (`index.html:438`) | `season-player.csv` | player×match, plus one SEASON_SUMMARY row per player | 63 |
+| 4 | season-player | Season view → "Export player×match CSV" (`index.html:438`) | `season-player.csv` | player×match, plus one SEASON_SUMMARY row per player | 70 |
 | 5 | clip_playlist | "Export clip playlist" (`index.html:61`) → confirm | `clip_playlist.csv` (+ companion `cut_clips.bat`) | event (current match, as video clips) | 7 |
 
 Filenames are suggestions in the native save dialog — the user picks the real
@@ -247,7 +247,7 @@ when they contain a comma — they never do — so they appear raw.
 
 ---
 
-## 6. season-player — player×match season sheet (63 columns)
+## 6. season-player — player×match season sheet (70 columns)
 
 Full specification: `docs/player-season-data-specification.md` §8.2
 (PSD-V2). One row per player×match (match rows first, in season order) plus
@@ -333,13 +333,18 @@ percentages. `minutes_est` is the season estimated-minutes rollup.
     { "name": "passes_with_end_location", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — the player's tagged events carrying BOTH a start and an end location (the measured universe); pooled POOLED season counts for the SEASON_SUMMARY row" },
     { "name": "progressive_passes", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Progressive Passes (measured): dx ≥ 0.25 toward the target goal, side-aware under T2; label-agnostic over the player's located events" },
     { "name": "switches_of_play", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Switches of Play (measured): start and end channels exactly Left and Right (either order)" },
-    { "name": "final_third_entries", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Final-Third Entries (via pass): third-crossing rule, side-aware under T2" }
+    { "name": "final_third_entries", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Final-Third Entries (via pass): third-crossing rule, side-aware under T2" },
+    { "name": "duels_won", "type": "int", "empty": "no tagged data / engine unavailable (never fabricated)", "notes": "D3 — Duel events with outcome SUCCESS for this player's slice; exact-string-equality counting" },
+    { "name": "duels_lost", "type": "int", "empty": "no tagged data / engine unavailable (never fabricated)", "notes": "D3 — Duel events with outcome FAILURE for this player's slice" },
+    { "name": "duel_success_pct", "type": "decimal", "empty": "no duel outcome data (successPct null — never a fabricated 0%)", "notes": "D3 — pooled %, 1 decimal — not an average of per-match %" }
   ]
 }
 ```
 
-Metric definitions, the null discipline, and the exact 63-column contract
-(now 67 with the four Stage 8 tail columns, spec §10 amendment) are
+Metric definitions, the null discipline, and the exact 70-column contract
+(now 67 with the four Stage 8 tail columns, spec §10 amendment, plus the
+three D3 duel-outcome tail columns — §6 heading and the width table above
+are authoritative) are
 pinned by `docs/player-season-data-specification.md` and
 `tests/season-csv-check.js`; this section mirrors the column list for
 completeness. `state_winning/drawing/losing` columns hold **event counts**
@@ -413,7 +418,7 @@ count blanks are counting genuinely missing evidence.
   in the app — not exported.
 - `SEASON_SUMMARY` rows carry no explicit row_type column — the two sentinels
   (`match_key`, `participation_status`) are the labeling (deferred: a
-  row_type column would break the pinned 63-column contract).
+  row_type column would break the pinned 70-column contract).
 - Clip file names are ASCII-only (ffmpeg/batch safety); Unicode is preserved
   in the CSV's label/details columns.
 - The native save-dialog experience (name pre-fill, overwrite prompt, error

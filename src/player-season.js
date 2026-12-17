@@ -87,7 +87,8 @@
     'events', 'goals', 'shots', 'shotsOnTarget', 'chances', 'keyPasses',
     'crosses', 'passes', 'successfulPasses', 'unsuccessfulPasses',
     'passesUnknownOutcome', 'presses', 'pressWins', 'interceptions',
-    'recoveries', 'turnovers', 'duels', 'fouls', 'yellowCards', 'redCards',
+    'recoveries', 'turnovers', 'duels', 'duelsWon', 'duelsLost', 'fouls',
+    'yellowCards', 'redCards',
     'positiveEvents', 'negativeEvents', 'neutralEvents',
     'transitionsPositive', 'transitionsNegative', 'subOn', 'subOff'
   ];
@@ -641,6 +642,18 @@
 
   // ---- Per-match record builders --------------------------------------------
 
+  // D3 (PitchLog-DUEL-METRICS-SPEC-v1.0 §6): duel outcome aggregation
+  // REUSES window.DuelMetrics — never a second implementation (Stage 8
+  // PassEndEngine pattern). One engine call per session on the raw session
+  // events; per-player rows keyed by the SAME identity the PS core uses
+  // (raw ev.playerId). Engine absent → null (cells empty downstream).
+  function duelMetricsFor(session) {
+    var DM = (typeof window !== 'undefined' && window.DuelMetrics &&
+      typeof window.DuelMetrics.computeDuelMetrics === 'function') ? window.DuelMetrics :
+      (function () { try { return require('./duel-metrics.js'); } catch (e) { return null; } })();
+    return DM ? DM.computeDuelMetrics(session.events || []) : null;
+  }
+
   function buildPlayerMatchRecords(ctx) {
     var A = ctx.A;
     var session = ctx.session;
@@ -729,6 +742,16 @@
         participation.status = 'NOT_INVOLVED';
       }
 
+      // D3: duel outcome counters from the per-session engine call (exact
+      // string equality inside the engine; unattributed/unmeasured duels
+      // stay in the engine's exclusions — never guessed here).
+      var duelRow = null;
+      if (ctx.duelMetrics) {
+        for (var di = 0; di < ctx.duelMetrics.players.length; di++) {
+          if (ctx.duelMetrics.players[di].playerId === pid) { duelRow = ctx.duelMetrics.players[di]; break; }
+        }
+      }
+
       // metrics (engine-verbatim; envelope-derived pass outcomes; byLabel copy)
       var metrics = {
         events: enginePlayer ? enginePlayer.events : 0,
@@ -750,6 +773,9 @@
         recoveries: m ? m.recoveries : 0,
         turnovers: m ? m.turnovers : 0,
         duels: m ? m.duels : 0,
+        duelsWon: duelRow ? duelRow.won : 0,
+        duelsLost: duelRow ? duelRow.lost : 0,
+        duelSuccess: ratioEnv(duelRow ? duelRow.won : 0, duelRow ? (duelRow.won + duelRow.lost) : 0),
         fouls: m ? m.fouls : 0,
         yellowCards: m ? m.yellowCards : 0,
         redCards: m ? m.redCards : 0,
@@ -1114,6 +1140,7 @@
     // pooled percentages
     var percentages = {
       passSuccess: sumEnvelopes(passEnvelopes),
+      duelSuccess: ratioEnv(totals.duelsWon, totals.duelsWon + totals.duelsLost),
       pressWinRatio: ratioEnv(totals.pressWins, totals.presses),
       locatedShare: ratioEnv(spatialLocated, spatialLocated + spatialUnlocated)
     };
@@ -1505,8 +1532,9 @@
       });
       if (!xiPresent) appearanceCounts.unusedSubs = null; // not provable without an XI
 
+      var duelMetrics = duelMetricsFor(session);
       var ctx = {
-        session: session, A: A, markers: markers,
+        session: session, A: A, markers: markers, duelMetrics: duelMetrics,
         startingXI: startingXI, xiSlots: xiSlots, xiFilled: xiFilled, xiPresent: xiPresent,
         result: result, x1Status: x1Status, ftEnd: ftEnd, fallbackEnd: fallbackEnd,
         partitions: partitions, stateSuppressed: stateSuppressed,
