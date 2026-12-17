@@ -720,6 +720,16 @@
        the one index.html position that satisfies §7, the RFU-2d load-order
        pin (pre-existing, unmodified), and the season-csv dependency. -->
   <script src="pass-endlocation.js"></script>
+  <!-- Touchline End-Location Helper V1 (src/touchline-endlocation.js, task
+       D2): the pure law for the touchline pitch end-point lift — the
+       letterbox-aware 700x450 click mapping (byte-equivalent to the shared
+       pitchPointFromClick), the dot/dashed-segment geometry, the Start/End
+       mode machine, the capability law, and the legend string. Pure module:
+       no DOM, no engine/schema change (the measured engine already counts
+       both-point events, label-agnostically). Loaded AFTER
+       pass-endlocation.js (the engine family) and BEFORE renderer.js (whose
+       touchline hooks consume window.TouchlineEndLocation). -->
+  <script src="touchline-endlocation.js"></script>
   <!-- Season Player CSV export (PSD-V2, Phase E): pure presentation module
        for the Player & Season Core output — one row per player×match plus a
        SEASON_SUMMARY row per player, exact 63-column PSD-V2 layout. Consumes

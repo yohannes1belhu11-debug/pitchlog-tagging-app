@@ -8607,7 +8607,10 @@
   // were missing.
   const QUICK_TAGS = ['Possession','Shot','Chance','Cross','Key Pass','Press','Press Win','Turnover','Recovery','Interception','Duel','Positive Transition','Negative Transition','Goal','Card','Sub'];
 
-  function enterTouchlineMode() { touchlineMode = true; if (touchlineOverlay) touchlineOverlay.style.display = 'flex'; if (btnTouchlineToggle) btnTouchlineToggle.textContent = 'Desktop Mode'; renderTouchlineQuickTags(); renderTouchlineAll(); }
+  // D2 (touchline-endlocation spec §5): entering Touchline Mode resets the
+  // shared pitch-point mode to 'start' — the panel-open law, now on the
+  // third surface (the panel, the dock, and the touchline pitch).
+  function enterTouchlineMode() { touchlineMode = true; if (touchlineOverlay) touchlineOverlay.style.display = 'flex'; if (btnTouchlineToggle) btnTouchlineToggle.textContent = 'Desktop Mode'; pitchPointMode = 'start'; renderTouchlineQuickTags(); renderTouchlineAll(); }
   // F1.1: exiting Touchline Mode restores the detail panel's normal desktop
   // layering — the .touchline-detail class is touchline-only and is removed
   // here even if the panel is still open (it stays open, exactly as before,
@@ -8904,7 +8907,47 @@
       }
     }
     const tlPitch=document.getElementById('touchlinePitchSvg'),tlReadout=document.getElementById('touchlinePitchReadout');
-    if(tlPitch){tlPitch.innerHTML=pitchMarkingsSvg();const last=[...events].reverse().find(e=>e.location);if(last&&last.location){tlPitch.innerHTML+=`<circle class="pitch-marker" cx="${(last.location.x*700).toFixed(1)}" cy="${(last.location.y*450).toFixed(1)}" r="8"/>`;if(tlReadout)tlReadout.textContent=locationZone(last.location.x,last.location.y);}else{if(tlReadout)tlReadout.textContent='No location set';}}
+    // D2 (touchline-endlocation spec §4/§6/§7): the touchline pitch gains
+    // the Stage 8 end-point layer — start dot + hollow end dot + dashed
+    // segment via the module's geometry (the same classes the panel and
+    // dock use; the segment draws under the dots), and the readout hosts
+    // the shared Start/End chips + legend + Clear end whenever the CLICK
+    // TARGET (lastLoggedEventId) is end-capable (flag OR existing end —
+    // the dock's law). The subject rule (latest located event) and the
+    // plain-text readout otherwise are unchanged.
+    if(tlPitch){
+      tlPitch.innerHTML=pitchMarkingsSvg();
+      const last=[...events].reverse().find(e=>e.location);
+      if(last&&last.location){
+        const tgt=events.find(x=>x.id===lastLoggedEventId);
+        const tgtTag=tgt?tags.find(t=>isActiveTag(t)&&t.label===tgt.label):null;
+        const seg=last.endLocation?TouchlineEndLocation.segmentGeometry(last.location,last.endLocation):null;
+        if(seg)tlPitch.innerHTML+=`<line class="${seg.className}" x1="${seg.x1}" y1="${seg.y1}" x2="${seg.x2}" y2="${seg.y2}"/>`;
+        tlPitch.innerHTML+=`<circle class="pitch-marker" cx="${(last.location.x*700).toFixed(1)}" cy="${(last.location.y*450).toFixed(1)}" r="8"/>`;
+        const ed=last.endLocation?TouchlineEndLocation.endDotGeometry(last.endLocation):null;
+        if(ed)tlPitch.innerHTML+=`<circle class="${ed.className}" cx="${ed.cx}" cy="${ed.cy}" r="${ed.r}"/>`;
+        if(tlReadout){
+          const zone=locationZone(last.location.x,last.location.y)+(last.endLocation?` → ${locationZone(last.endLocation.x,last.endLocation.y)} (end)`:'');
+          if(tgt&&TouchlineEndLocation.endCapable(tgtTag&&tgtTag.endPoint,tgt.endLocation)){
+            tlReadout.innerHTML=`<span class="pitch-dock-readout-text">${escapeHtml(zone)}</span>`+
+              `<span class="pitch-mode">`+
+              `<button type="button" class="chip pitch-mode-btn${pitchPointMode==='start'?' selected':''}" id="tlPitchModeStart">Start point</button>`+
+              `<button type="button" class="chip pitch-mode-btn${pitchPointMode==='end'?' selected':''}" id="tlPitchModeEnd">End point</button>`+
+              (tgt.endLocation?`<button type="button" class="chip pitch-clear-btn" id="tlClearEndLocation">Clear end</button>`:'')+
+              `</span>`+
+              `<span class="pitch-mode-legend">${TouchlineEndLocation.legendText(pitchPointMode)}</span>`;
+            const tms=tlReadout.querySelector('#tlPitchModeStart'),tme=tlReadout.querySelector('#tlPitchModeEnd'),tmc=tlReadout.querySelector('#tlClearEndLocation');
+            if(tms)tms.addEventListener('click',(cl)=>{cl.stopPropagation();pitchPointMode='start';renderTouchlineAll();if(activeDetailEvent)renderDetailPanel();renderPitchDock();});
+            if(tme)tme.addEventListener('click',(cl)=>{cl.stopPropagation();pitchPointMode='end';renderTouchlineAll();if(activeDetailEvent)renderDetailPanel();renderPitchDock();});
+            if(tmc)tmc.addEventListener('click',(cl)=>{cl.stopPropagation();if(!tgt)return;tgt.endLocation=null;markAutosaveDirty();renderTouchlineAll();if(activeDetailEvent===tgt)renderDetailPanel();renderPitchDock();renderEventList();});
+          } else {
+            tlReadout.textContent=zone;
+          }
+        }
+      } else {
+        if(tlReadout)tlReadout.textContent='No location set';
+      }
+    }
   }
 
   if (btnTouchlineToggle) btnTouchlineToggle.addEventListener('click', toggleTouchlineMode);
@@ -8922,7 +8965,14 @@
   if(tlBtnEndSeq)tlBtnEndSeq.addEventListener('click',()=>{endSequence();renderTouchlineAll();});
   if(tlBtnUndo)tlBtnUndo.addEventListener('click',()=>{undoLastTag();renderTouchlineAll();});
   const tlPitchSvg=document.getElementById('touchlinePitchSvg');
-  if(tlPitchSvg)tlPitchSvg.addEventListener('click',(e)=>{if(!lastLoggedEventId)return;const ev=events.find(x=>x.id===lastLoggedEventId);if(!ev)return;const rect=tlPitchSvg.getBoundingClientRect();ev.location={x:clamp01((e.clientX-rect.left)/rect.width),y:clamp01((e.clientY-rect.top)/rect.height)};markAutosaveDirty();renderTouchlineAll();});
+  // D2 (touchline-endlocation spec §3/§5): the click maps through the
+  // module's letterbox-aware law (byte-equivalent to pitchPointFromClick on
+  // this 700x450 viewBox — no second mapping methodology; corrects the raw
+  // rect-fraction math on non-700:450 boxes), and the shared mode decides
+  // which point it sets (the dock's routing law). Setting either point
+  // marks the autosave; the detail panel refreshes when it is open on the
+  // same event (F1.1: both surfaces can be visible at once).
+  if(tlPitchSvg)tlPitchSvg.addEventListener('click',(e)=>{if(!lastLoggedEventId)return;const ev=events.find(x=>x.id===lastLoggedEventId);if(!ev)return;const rect=tlPitchSvg.getBoundingClientRect();const pt=TouchlineEndLocation.pointFromTouchlineClick(e.clientX,e.clientY,{left:rect.left,top:rect.top,width:rect.width,height:rect.height});if(pitchPointMode==='end')ev.endLocation=pt; else ev.location=pt;markAutosaveDirty();if(activeDetailEvent===ev)renderDetailPanel();renderTouchlineAll();});
 
   // ---------- Wire up open-video buttons ----------
 

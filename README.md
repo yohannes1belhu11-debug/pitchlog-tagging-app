@@ -121,9 +121,10 @@ that's the file to extend.
 ## Known limits of v0.2.0 (by design, not bugs)
 
 - No multi-angle video sync
-- End points are capturable on the detail-panel pitch and the floating
-  pitch dock only — the touchline pitch stays start-only (stated in its
-  legend); no ball-position timeline, no positional tracking
+- End points are capturable on the detail-panel pitch, the floating
+  pitch dock, and the touchline pitch (D2 — the same Start/End mode chips
+  and legend on all three surfaces); no ball-position timeline, no
+  positional tracking
 - Progressive Passes / Switches / Final-Third Entries are the MEASURED
   family over events carrying both a start and an end location — they
   never replace the analyst-judgment subtype counts (metric spec §1.3),

@@ -1,7 +1,7 @@
 # PitchLog — Touchline End-Location Specification (Task D2)
 
-**Spec id:** `PitchLog-TOUCHLINE-ENDLOCATION-SPEC-v1.0`
-**Status:** spec + module + suite delivered (this commit series on `feature/D2-touchline-endpoint`); UI hooks delivered as `PATCH-PROPOSAL.md` for architect application (two-stage D2 model)
+**Spec id:** `PitchLog-TOUCHLINE-ENDLOCATION-SPEC-v1.1`
+**Status:** hooks + §19 deltas APPLIED by the architect (2026-12-17, byte-exact per PATCH-PROPOSAL.md; rulings in §15); battery 43/43 GREEN on the patched branch; awaiting owner merge + manual QA (§12.4)
 **Task register:** `docs/MULTI_AGENT_TASK_REGISTER.md`, row D2 (Touchline end-point — lift documented descope)
 **Precedent spec:** `docs/pass-endlocation-specification.md` (Stage 8) — this document follows its structure and reuses its laws where the surfaces mirror them
 
@@ -317,3 +317,37 @@ authoritative for the architect):
 - `PATCH-PROPOSAL.md` — the architect-applied hooks + the authoritative
   §19 delta inventory + the application protocol.
 - `tests/touchline-endlocation-check.js` — the D2 suite (M/P/IP sections).
+
+## 15. V1.1 amendment (2026-12-17) — architect application ruling
+
+The architect applied PATCH-PROPOSAL.md byte-exact as proposed (all five
+hooks, both §19 deltas, and the WD7 title refresh — ruling: **ACCEPTED**,
+assertion unchanged) and independently verified on the patched branch:
+`REGRESSION BATTERY: 43/43 suites GREEN (284s)`, D2 suite 78/78, integration
+points `0 EXPECTED-RED, 6 GREEN (present), 0 DRIFT` — the proposed-post-patch
+state matched exactly, no drift.
+
+Rulings recorded:
+
+1. **Letterbox correction (§3.3): APPROVED as a bug fix.** The pre-D2 raw
+   rect-fraction mapping mis-mapped clicks whenever the touchline element box
+   was not 700:450; the module's letterbox law restores the ONE-mapping
+   methodology (byte-equivalent to `pitchPointFromClick` on all boxes).
+2. **Cross-surface refresh scope: NOT extended.** The patch syncs
+   touchline→outward (touchline chip/Clear taps re-render the panel and
+   dock); panel/dock chip taps do NOT re-render the touchline pitch, so
+   those surfaces can show a stale legend/dot until the next touchline
+   re-render. Ruled PRE-EXISTING behavior-class, not a D2 regression: the
+   Stage 8 panel↔dock pair has the identical one-directional sync (panel
+   chip taps at renderer.js:3512–3515 do not re-render the dock either), the
+   full-screen touchline overlay (z-index 200) covers the dock while
+   Touchline Mode is open, and every data-touching path (click, Clear)
+   refreshes all relevant surfaces. Any wider sync is a separate,
+   product-level change.
+3. **§19 deltas (MS-W1 script chain; matchday-sim boot chain): CONFIRMED** —
+   the measured inventory in PATCH-PROPOSAL §2 supersedes the packet's
+   "3 touchline suites" prediction, exactly as the packet's own
+   tripped-suite instruction requires. All five `touchline-*` suites stayed
+   green with no delta (their boots never dereference the module).
+4. **WD7 title refresh: ACCEPTED** (cosmetic, one title string; the pinned
+   assertion and its slice are untouched).

@@ -357,7 +357,7 @@ section('WD — panel & dock end-point wiring (static, spec §6)');
   // §6: touchline stays start-only in v1 — stated honestly, not hidden.
   const tlStart = rendererSrc.indexOf('touchline');
   const tlBlock = tlStart !== -1 ? rendererSrc.slice(tlStart, rendererSrc.indexOf('function ', tlStart + 8)) : '';
-  ok('WD7 touchline block sets no endLocation (start-only in v1, stated in the legend/README)',
+  ok('WD7 touchline block sets no endLocation (the default-tags comment block; the D2 touchline end-point lift lives in the touchline pitch hooks)',
     !/endLocation/.test(tlBlock), 'touchline block ' + (tlBlock ? 'found' : 'NOT FOUND (check slice bounds)'));
 }
 

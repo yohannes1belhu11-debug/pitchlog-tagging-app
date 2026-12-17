@@ -318,8 +318,11 @@ SESSION_OPP_EVENT_REF.events = [
     // Stage 8 V1.1 one-line delta (spec §18, 2026-12-08): 'pass-endlocation.js'
     // joins the chain between recent-form.js and season-csv.js per the spec's
     // §7 script-tag mandate; behavior of this check otherwise unchanged.
-    ok('MS-W1: script chain unchanged (integrity → roster → analytics → player-season → recent-form → pass-endlocation → season-csv → match-analysis → renderer)',
-      JSON.stringify(srcScripts) === JSON.stringify(['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']),
+    // D2 one-line delta (touchline-endlocation spec §13, 2026-12-15):
+    // 'touchline-endlocation.js' joins the chain between pass-endlocation.js
+    // and season-csv.js per PATCH-PROPOSAL.md; behavior otherwise unchanged.
+    ok('MS-W1: script chain unchanged (integrity → roster → analytics → player-season → recent-form → pass-endlocation → touchline-endlocation → season-csv → match-analysis → renderer)',
+      JSON.stringify(srcScripts) === JSON.stringify(['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']),
       srcScripts.join(','));
     ok('MS-W2: renderer never assigns roster status directly (statuses only via matchRosterApi mutators; === comparisons allowed)',
       !/\.status\s*=(?!=)/.test(rendererSrc));
