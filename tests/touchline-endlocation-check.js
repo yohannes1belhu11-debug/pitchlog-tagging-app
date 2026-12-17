@@ -167,8 +167,8 @@ section('M5 — geometry law (spec §4): dots + the dashed segment, 1-decimal ex
     eq('M5.3 segmentGeometry start→end coordinates on the 700x450 frame',
       TL.segmentGeometry({ x: 0.35, y: 0.4 }, { x: 0.8, y: 0.6 }),
       { x1: 245, y1: 180, x2: 560, y2: 270, className: 'pitch-segment' });
-    eq('M5.4 rounding is exact at ONE decimal (mirrors the toFixed(1) idiom)',
-      TL.endDotGeometry({ x: 0.123456, y: 0.789123 }), { cx: 86.5, cy: 355.1, r: 7, className: 'pitch-marker-end' });
+    eq('M5.4 rounding is exact at ONE decimal (mirrors the toFixed(1) idiom: 86.4192→86.4, 355.10535→355.1)',
+      TL.endDotGeometry({ x: 0.123456, y: 0.789123 }), { cx: 86.4, cy: 355.1, r: 7, className: 'pitch-marker-end' });
     eq('M5.5 corner points map to the frame corners',
       TL.startDotGeometry({ x: 0, y: 0 }), { cx: 0, cy: 0, r: 8, className: 'pitch-marker' });
     eq('M5.6 far corner maps to (700,450)',
