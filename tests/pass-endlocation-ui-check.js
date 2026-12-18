@@ -40,6 +40,7 @@ const asyncChecks = [];
 const html = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf-8');
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 const mainSrc = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf-8');
+const sessionSchemaSrc = fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf-8'); // W2-a: the ladder's moved home
 const seasonCsvSrc = fs.readFileSync(path.join(srcDir, 'season-csv.js'), 'utf-8');
 
 // ---------------------------------------------------------------------------
@@ -143,23 +144,25 @@ section('SB — static schema checks (renderer buildEventBase + main.js v5)');
   ok('SB1 buildEventBase declares endLocation: null immediately after location: null (spec §4)',
     /location:\s*null,\s*\n\s*endLocation:\s*null,/.test(rendererSrc), '');
   // §4: main.js schema v5
-  ok('SB2 CURRENT_SCHEMA_VERSION is 5', /const CURRENT_SCHEMA_VERSION = 5;/.test(mainSrc),
-    (mainSrc.match(/const CURRENT_SCHEMA_VERSION = (\d+);/) || [])[1] || 'not found');
-  ok('SB3 migration chain comment documents "v4 → v5 (Stage 8)" with the endLocation rule',
-    /v4 → v5 \(Stage 8\)/.test(mainSrc) && /endLocation/.test(mainSrc), '');
+  ok('SB2 CURRENT_SCHEMA_VERSION aliases the shared constant at v6 (W2-a moved the ladder — PitchLog-SESSION-SCHEMA-v1.0 §5.2)',
+    /const CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION;/.test(mainSrc) &&
+    /SESSION_SCHEMA_VERSION = 6;/.test(sessionSchemaSrc),
+    (mainSrc.match(/const CURRENT_SCHEMA_VERSION = ([^;]+);/) || [])[1] || 'not found');
+  ok('SB3 migration chain comment documents "v4 → v5 (Stage 8)" with the endLocation rule (comment lives in session-schema.js since the W2-a verbatim move)',
+    /v4 → v5 \(Stage 8\)/.test(sessionSchemaSrc) && /endLocation/.test(sessionSchemaSrc), '');
   ok('SB4 migration never infers an end location (no copy from location in the v5 step)',
-    !/endLocation:\s*ev\.location|endLocation:\s*ev\.location\s*\?\?/.test(mainSrc), '');
+    !/endLocation:\s*ev\.location|endLocation:\s*ev\.location\s*\?\?/.test(sessionSchemaSrc), '');
 }
 
 // ---------------------------------------------------------------------------
-section('MG — migration v5 EXECUTED (migrateSessionData extracted from main.js)');
+section('MG — migration EXECUTED via the shared module (W2-a moved the ladder verbatim to session-schema.js)');
 {
-  const migStart = mainSrc.indexOf('const CURRENT_SCHEMA_VERSION');
-  const migEnd = mainSrc.indexOf('\n// Migrate squad data');
   let migrate = null;
-  try { migrate = new Function(mainSrc.slice(migStart, migEnd) + '\nreturn migrateSessionData;')(); }
-  catch (e) { migrate = null; }
-  ok('MG1 migrateSessionData extracted and callable', typeof migrate === 'function', '');
+  try {
+    const SS = require(path.join(srcDir, 'session-schema.js'));
+    migrate = SS ? SS.migrateSessionData : null;
+  } catch (e) { migrate = null; }
+  ok('MG1 migrateSessionData extracted and callable (shared-module home)', typeof migrate === 'function', '');
 
   if (typeof migrate === 'function') {
     const v4 = {
@@ -174,7 +177,7 @@ section('MG — migration v5 EXECUTED (migrateSessionData extracted from main.js
       tags: [], squad: []
     };
     const m = migrate(JSON.parse(JSON.stringify(v4)));
-    ok('MG2 v4 payload migrates to __schemaVersion 5', m && m.__schemaVersion === 5, String(m && m.__schemaVersion));
+    ok('MG2 v4 payload migrates through the full ladder to __schemaVersion 6 (W2-a)', m && m.__schemaVersion === 6, String(m && m.__schemaVersion));
     eq('MG3 every migrated event carries endLocation (valid one preserved, garbage → null)',
       m.events.map((e) => JSON.stringify(e.endLocation)),
       ['{"x":0.6,"y":0.5}', 'null', 'null', 'null', 'null']);
@@ -184,13 +187,13 @@ section('MG — migration v5 EXECUTED (migrateSessionData extracted from main.js
     const noEnd = migrate({ __schemaVersion: 4, events: [{ id: 9, time: 1, label: 'Pass', location: { x: 0.9, y: 0.9 } }], tags: [], squad: [] });
     ok('MG6 migration NEVER infers an end location (located start, missing end → null)',
       noEnd.events[0].endLocation === null, JSON.stringify(noEnd.events[0].endLocation));
-    const v5 = { __schemaVersion: 5, events: [{ id: 1, endLocation: { x: 0.3, y: 0.3 } }], tags: [], squad: [] };
+    const v5 = { __schemaVersion: 6, events: [{ id: 1, endLocation: { x: 0.3, y: 0.3 } }], tags: [], squad: [] }; // current version since W2-a
     let m5identity = false;
     try { m5identity = migrate(v5) === v5; } catch (e) { m5identity = false; }
     ok('MG7 a current-version file round-trips untouched (early return identity)',
       m5identity, '');
     let threw = false;
-    try { migrate({ __schemaVersion: 6, events: [], tags: [], squad: [] }); } catch (e) { threw = true; }
+    try { migrate({ __schemaVersion: 7, events: [], tags: [], squad: [] }); } catch (e) { threw = true; }
     ok('MG8 newer-version file still throws the existing error', threw, '');
   }
 }
@@ -318,7 +321,7 @@ section('CX — CSV tail-append columns (executed via boot + real export builder
     ok('CX10 dictionary season-events block ends with the same three tail columns',
       namesOf(byExport['season-events']).endsWith(',end_location_zone,end_location_x,end_location_y'), '');
     ok('CX11 dictionary season-player block ends with the Stage 8 + D3 tail columns',
-      namesOf(byExport['season-player']).endsWith(',final_third_entries,duels_won,duels_lost,duel_success_pct'), '');
+      namesOf(byExport['season-player']).endsWith(',final_third_entries,duels_won,duels_lost,duel_success_pct,big_chances'), '');
   })().catch((e) => { ok('CX-boot', false, String(e && e.message)); }));
 }
 

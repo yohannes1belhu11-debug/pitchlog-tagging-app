@@ -399,8 +399,8 @@ function staticChecks() {
   // W2-f one-line delta (2026-12-18, renderer decomposition increment 1):
   // 'analytics-view.js' joins the chain after analytics.js — the first-three
   // law keeps its meaning (integrity/roster/analytics still lead).
-  ok('RFU-2d script order: integrity.js, roster.js (R3-A) still lead; tag-core (W2-f increment 2) joins before the engines',
-    idx('integrity.js') === 0 && idx('roster.js') === 1 && idx('tag-core.js') === 2 && idx('analytics.js') === 3 && idx('analytics-view.js') === 4 && idx('player-season.js') === 5, scripts.join(','));
+  ok('RFU-2d script order: integrity.js, roster.js (R3-A) still lead; tag-core (W2-f) then session-schema (W2-a) join before the engines',
+    idx('integrity.js') === 0 && idx('roster.js') === 1 && idx('tag-core.js') === 2 && idx('session-schema.js') === 3 && idx('analytics.js') === 4 && idx('analytics-view.js') === 5 && idx('player-season.js') === 6, scripts.join(','));
 
   // 2. Renderer references the engine correctly
   const callSites = (rendererSrc.match(/window\.RecentFormEngine\.computeRecentForm\(/g) || []).length;

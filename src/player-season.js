@@ -87,7 +87,7 @@
     'events', 'goals', 'shots', 'shotsOnTarget', 'chances', 'keyPasses',
     'crosses', 'passes', 'successfulPasses', 'unsuccessfulPasses',
     'passesUnknownOutcome', 'presses', 'pressWins', 'interceptions',
-    'recoveries', 'turnovers', 'duels', 'duelsWon', 'duelsLost', 'fouls',
+    'recoveries', 'turnovers', 'duels', 'duelsWon', 'duelsLost', 'bigChances', 'fouls',
     'yellowCards', 'redCards',
     'positiveEvents', 'negativeEvents', 'neutralEvents',
     'transitionsPositive', 'transitionsNegative', 'subOn', 'subOff'
@@ -654,6 +654,19 @@
     return DM ? DM.computeDuelMetrics(session.events || []) : null;
   }
 
+  // W2-a (PitchLog-SESSION-SCHEMA-v1.0 §5.5): big-chance aggregation
+  // REUSES window.AnalyticsEngine.countBigChances — never a second
+  // implementation (DuelMetrics pattern). One engine call per session on
+  // the raw session events; per-player counts keyed by the SAME identity
+  // the PS core uses (raw ev.playerId). Engine absent → null (cells empty
+  // downstream; unknown Size never inferred).
+  function bigChancesFor(session) {
+    var AE = (typeof window !== 'undefined' && window.AnalyticsEngine &&
+      typeof window.AnalyticsEngine.countBigChances === 'function') ? window.AnalyticsEngine :
+      (function () { try { var e = require('./analytics.js'); return (e && typeof e.countBigChances === 'function') ? e : null; } catch (err) { return null; } })();
+    return AE ? AE.countBigChances(session.events || []) : null;
+  }
+
   function buildPlayerMatchRecords(ctx) {
     var A = ctx.A;
     var session = ctx.session;
@@ -776,6 +789,7 @@
         duelsWon: duelRow ? duelRow.won : 0,
         duelsLost: duelRow ? duelRow.lost : 0,
         duelSuccess: ratioEnv(duelRow ? duelRow.won : 0, duelRow ? (duelRow.won + duelRow.lost) : 0),
+        bigChances: ctx.bigChances ? (ctx.bigChances.perPlayer[pid] || 0) : 0,
         fouls: m ? m.fouls : 0,
         yellowCards: m ? m.yellowCards : 0,
         redCards: m ? m.redCards : 0,
@@ -1533,8 +1547,9 @@
       if (!xiPresent) appearanceCounts.unusedSubs = null; // not provable without an XI
 
       var duelMetrics = duelMetricsFor(session);
+      var bigChances = bigChancesFor(session);
       var ctx = {
-        session: session, A: A, markers: markers, duelMetrics: duelMetrics,
+        session: session, A: A, markers: markers, duelMetrics: duelMetrics, bigChances: bigChances,
         startingXI: startingXI, xiSlots: xiSlots, xiFilled: xiFilled, xiPresent: xiPresent,
         result: result, x1Status: x1Status, ftEnd: ftEnd, fallbackEnd: fallbackEnd,
         partitions: partitions, stateSuppressed: stateSuppressed,

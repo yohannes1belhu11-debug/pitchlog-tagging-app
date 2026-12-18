@@ -82,12 +82,36 @@ if (!window.matchtag) {
     } catch (e) { /* downloads unavailable — nothing to clean up */ }
   }
 
+  // W2-a (schema v6, spec PitchLog-SESSION-SCHEMA-v1.0 §5.3): the shared
+  // migration authority now also covers the WEB persistence path — browser
+  // payloads previously carried no __schemaVersion and NO migration ran on
+  // restore, so every Electron ladder step was skipped here. b1Migrate runs
+  // the full ladder on read; b1Stamped returns a SHALLOW COPY stamped with
+  // the shared constant (the caller's object holds live tags/events
+  // references and is NEVER mutated). SessionSchema missing (older boot
+  // order) → degrade to the raw pass-through, never a crash.
+  function b1Migrate(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return d;
+    try {
+      return (typeof window.SessionSchema === 'object' && window.SessionSchema &&
+        typeof window.SessionSchema.migrateSessionData === 'function')
+        ? window.SessionSchema.migrateSessionData(d) : d;
+    } catch (e) { return d; }
+  }
+  function b1Stamped(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return d;
+    var v = (typeof window.SessionSchema === 'object' && window.SessionSchema &&
+      typeof window.SessionSchema.SESSION_SCHEMA_VERSION === 'number')
+      ? window.SessionSchema.SESSION_SCHEMA_VERSION : null;
+    return v === null ? d : Object.assign({}, d, { __schemaVersion: v });
+  }
+
   window.matchtag = {
     // ---- autosave domain (REAL persistence in the browser) ----
-    autosaveRead: async function () { return b1Read('matchtag.browser.autosave'); },
-    autosaveWrite: async function (d) { b1Write('matchtag.browser.autosave', d); return { ok: true }; },
+    autosaveRead: async function () { return b1Migrate(b1Read('matchtag.browser.autosave')); },
+    autosaveWrite: async function (d) { b1Write('matchtag.browser.autosave', b1Stamped(d)); return { ok: true }; },
     autosaveDelete: async function () { try { b1Store().removeItem('matchtag.browser.autosave'); } catch (e) {} return { ok: true }; },
-    autosaveFlushSync: function (d) { b1Write('matchtag.browser.autosave', d); return { ok: true }; },
+    autosaveFlushSync: function (d) { b1Write('matchtag.browser.autosave', b1Stamped(d)); return { ok: true }; },
 
     // ---- roster + tag library (REAL persistence in the browser) ----
     loadSquad: async function () { var s = b1Read('matchtag.browser.squad'); return Array.isArray(s) ? s : []; },
@@ -98,7 +122,10 @@ if (!window.matchtag) {
     // ---- session files: save = real download, restore = unavailable ----
     saveSession: async function (d) {
       var name = 'matchtag-session-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json';
-      b1Download(name, 'application/json', JSON.stringify(d, null, 2));
+      // W2-a: browser-downloaded session files are stamped at the current
+      // schema version — the Electron load path migrates them correctly
+      // instead of re-walking the ladder from v0.
+      b1Download(name, 'application/json', JSON.stringify(b1Stamped(d), null, 2));
       return { canceled: false, filePath: name + ' (browser download)' };
     },
     loadSession: async function () { return null; },        // no native open dialog in a browser

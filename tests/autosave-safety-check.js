@@ -169,10 +169,13 @@ section('STATIC — F1.3 wiring (source-level checks)');
 
   // --- preservation guards ---
   // Stage 8 V1.1 delta (spec §19): the pin tracks the authorized schema
-  // version — v5 since the Stage 8 endLocation field (spec §4), same rule
-  // as the R1 bump it documents: version changes ONLY via spec amendments.
-  ok('AS-S16: schema version pinned at v5 (bumped by R1 outcome field, then by the Stage 8 endLocation field; autosave flow itself unchanged)',
-    /CURRENT_SCHEMA_VERSION = 5/.test(mainSrc));
+  // version — v6 since the W2-a Chance Size group (spec
+  // PitchLog-SESSION-SCHEMA-v1.0), same rule as the R1/Stage-8 bumps it
+  // documents: version changes ONLY via spec amendments. W2-a moved the
+  // ladder verbatim to src/session-schema.js; main.js now ALIASES the
+  // shared constant (spec §5.2) — that alias is the pinned legal state.
+  ok('AS-S16: schema version pinned at v6 (R1 outcome, Stage 8 endLocation, then the W2-a Chance Size group; autosave flow itself unchanged)',
+    /CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION/.test(mainSrc));
   ok('AS-S17: event creation semantics untouched (logEvent pushes before detail panel)',
     /function logEvent\(tag\)[\s\S]{0,900}events\.push\(event\)/.test(rendererSrc) &&
     rendererSrc.indexOf('events.push(event)') < rendererSrc.indexOf('openDetailPanel(tag, event)'));

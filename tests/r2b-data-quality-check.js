@@ -490,9 +490,9 @@ let seasonCsv = '', seasonPlayerCsv = '', stdCsv = '', fullCsv = '', clipCsv = '
   // Stage 8 V1.1 delta (spec §19): season-player 63→67, full-analysis
   // 36→41 — the end-location tail columns append; prefix/contract pins stay.
   const SC = win.SeasonCsvEngine;
-  ok('F14: season player export: exact PSD-V2 header + Stage 8 tail + D3 duel tail (70 columns, contract intact) + well-formed rows',
+  ok('F14: season player export: exact PSD-V2 header + Stage 8 tail + D3 duel tail + W2-a big-chance tail (71 columns, contract intact) + well-formed rows',
     spLines[0] === (SC ? SC.COLUMNS.join(',') : '') &&
-      spLines.slice(1).every((l) => parseCsvLine(l).length === 70),
+      spLines.slice(1).every((l) => parseCsvLine(l).length === 71),
     'header ok=' + (spLines[0] === (SC ? SC.COLUMNS.join(',') : '')) + ' rows=' + (spLines.length - 1));
 
   // --- Standard export keeps LIVE-squad resolution (behavior unchanged) ---
@@ -614,7 +614,7 @@ console.log('\n== Dictionary contract — docs/export-data-dictionary.md ==');
     namesOf(byExport['match-events-full-analysis']) === headerOf(fullCsv));
   ok('D5: dictionary season-events columns == real season-events header',
     namesOf(byExport['season-events']) === headerOf(seasonCsv));
-  ok('D6: dictionary season-player columns == real export header (63 + the Stage 8 tail = 67)',
+  ok('D6: dictionary season-player columns == real export header (63 + Stage 8 tail + D3 duel tail + W2-a big-chance tail = 71)',
     namesOf(byExport['season-player']) === headerOf(seasonPlayerCsv),
     'dictCols=' + (byExport['season-player'] ? byExport['season-player'].columns.length : 0));
   ok('D7: dictionary clip_playlist columns == real clip CSV header',
