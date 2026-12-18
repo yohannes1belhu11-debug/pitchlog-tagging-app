@@ -74,6 +74,7 @@ const playerSeasonSrc = fs.readFileSync(path.join(srcDir, 'player-season.js'), '
 const touchlineEndlocationSrc = fs.readFileSync(path.join(srcDir, 'touchline-endlocation.js'), 'utf-8');
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
+const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 const results = [];
 let SECTION = '(pre)';
 function section(name) { SECTION = name; console.log('\n===== ' + name + ' ====='); }
@@ -231,6 +232,7 @@ function boot(initial) {
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
   win.eval(touchlineEndlocationSrc); // D2 §19 delta: before renderer.js
+win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }

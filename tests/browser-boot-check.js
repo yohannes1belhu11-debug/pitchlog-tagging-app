@@ -53,7 +53,7 @@ const read = (f) => fs.readFileSync(path.join(srcDir, f), 'utf-8');
 // index.html script order (§18 slot law): engines → projections → shim →
 // renderer. The shim MUST precede renderer.js and follow every module.
 const BOOT_ORDER = [
-  'integrity.js', 'roster.js', 'analytics.js', 'player-season.js',
+  'integrity.js', 'roster.js', 'analytics.js', 'analytics-view.js', 'player-season.js',
   'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js',
   'season-csv.js', 'match-analysis.js', 'browser-shim.js', 'renderer.js'
 ];

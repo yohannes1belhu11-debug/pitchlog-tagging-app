@@ -52,6 +52,7 @@ const playerSeasonSrc = fs.readFileSync(path.join(srcDir, 'player-season.js'), '
 let recentFormSrc = null;
 try { recentFormSrc = fs.readFileSync(path.join(srcDir, 'recent-form.js'), 'utf-8'); } catch (e) { recentFormSrc = null; }
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
+const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 const stylesSrc = fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf-8');
 
 const results = [];
@@ -99,6 +100,7 @@ async function boot(loadMultiple, withRF) {
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
   if (withRF !== false && recentFormSrc) win.eval(recentFormSrc);
+win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   await sleep(250);
   return { dom, win, doc: win.document };
@@ -392,8 +394,11 @@ function staticChecks() {
     idx('player-season.js') !== -1 && idx('recent-form.js') !== -1 && idx('player-season.js') < idx('recent-form.js'), '');
   ok('RFU-2c script order: recent-form.js before renderer.js',
     idx('recent-form.js') !== -1 && idx('renderer.js') !== -1 && idx('recent-form.js') < idx('renderer.js'), '');
-  ok('RFU-2d script order: integrity.js, roster.js (R3-A) and analytics.js still first',
-    idx('integrity.js') === 0 && idx('roster.js') === 1 && idx('analytics.js') === 2 && idx('player-season.js') === 3, scripts.join(','));
+  // W2-f one-line delta (2026-12-18, renderer decomposition increment 1):
+  // 'analytics-view.js' joins the chain after analytics.js — the first-three
+  // law keeps its meaning (integrity/roster/analytics still lead).
+  ok('RFU-2d script order: integrity.js, roster.js (R3-A) and analytics.js still first (analytics-view follows the engine)',
+    idx('integrity.js') === 0 && idx('roster.js') === 1 && idx('analytics.js') === 2 && idx('analytics-view.js') === 3 && idx('player-season.js') === 4, scripts.join(','));
 
   // 2. Renderer references the engine correctly
   const callSites = (rendererSrc.match(/window\.RecentFormEngine\.computeRecentForm\(/g) || []).length;

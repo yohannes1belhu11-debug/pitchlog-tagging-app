@@ -67,6 +67,7 @@ const rosterSrc = fs.readFileSync(path.join(srcDir, 'roster.js'), 'utf-8');
 const analyticsSrc = fs.readFileSync(path.join(srcDir, 'analytics.js'), 'utf-8');
 const playerSeasonSrc = fs.readFileSync(path.join(srcDir, 'player-season.js'), 'utf-8');
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
+const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 const preloadSrc = fs.readFileSync(path.join(srcDir, 'preload.js'), 'utf-8');
 
 const results = [];
@@ -136,6 +137,7 @@ function boot(initial) {
   win.eval(rosterSrc);
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
+win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }
