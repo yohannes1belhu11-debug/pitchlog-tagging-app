@@ -76,6 +76,7 @@ const playerSeasonSrc = fs.readFileSync(path.join(srcDir, 'player-season.js'), '
 // the module must be in the eval chain.
 const touchlineEndlocationSrc = fs.readFileSync(path.join(srcDir, 'touchline-endlocation.js'), 'utf8');
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf8');
+const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 const stylesSrc = fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf8');
 
 const results = [];
@@ -199,6 +200,7 @@ function boot(initial) {
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
   win.eval(touchlineEndlocationSrc); // D2 §19 delta: before renderer.js
+win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }

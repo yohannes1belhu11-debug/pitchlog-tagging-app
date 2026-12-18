@@ -83,6 +83,7 @@ const analyticsSrc = fs.readFileSync(path.join(srcDir, 'analytics.js'), 'utf-8')
 const playerSeasonSrc = fs.readFileSync(path.join(srcDir, 'player-season.js'), 'utf-8');
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
+const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 const results = [];
 let SECTION = '(pre)';
 function section(name) { SECTION = name; console.log('\n===== ' + name + ' ====='); }
@@ -151,6 +152,7 @@ function boot(initial) {
   win.eval(rosterSrc);
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
+win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }
@@ -326,12 +328,17 @@ SESSION_OPP_EVENT_REF.events = [
     // and renderer.js — the browser preload stand-in must load LAST-but-one so
     // the gate sees the Electron preload's window.matchtag when present and
     // renderer.js never boots without the surface. Behavior otherwise unchanged.
+    // W2-f one-line delta (2026-12-18, architect quiet stage — renderer
+    // decomposition increment 1): 'analytics-view.js' joins the chain between
+    // analytics.js and player-season.js (pure presentation builders extracted
+    // from renderer.js; delegates resolve window.AnalyticsView at call time).
+    // Behavior otherwise unchanged.
     // D3 one-line delta (2026-12-17, architect hooks — duel outcome metrics):
     // 'duel-metrics.js' joins the chain between touchline-endlocation.js and
     // season-csv.js (the PS resolver consumes window.DuelMetrics). Behavior
     // otherwise unchanged.
-    ok('MS-W1: script chain unchanged (integrity → roster → analytics → player-season → recent-form → pass-endlocation → touchline-endlocation → duel-metrics → season-csv → match-analysis → browser-shim → renderer)',
-      JSON.stringify(srcScripts) === JSON.stringify(['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js', 'duel-metrics.js', 'season-csv.js', 'match-analysis.js', 'browser-shim.js', 'renderer.js']),
+    ok('MS-W1: script chain unchanged (integrity → roster → analytics → analytics-view → player-season → recent-form → pass-endlocation → touchline-endlocation → duel-metrics → season-csv → match-analysis → browser-shim → renderer)',
+      JSON.stringify(srcScripts) === JSON.stringify(['integrity.js', 'roster.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js', 'duel-metrics.js', 'season-csv.js', 'match-analysis.js', 'browser-shim.js', 'renderer.js']),
       srcScripts.join(','));
     ok('MS-W2: renderer never assigns roster status directly (statuses only via matchRosterApi mutators; === comparisons allowed)',
       !/\.status\s*=(?!=)/.test(rendererSrc));
