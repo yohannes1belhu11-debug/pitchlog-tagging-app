@@ -730,11 +730,19 @@
        pass-endlocation.js (the engine family) and BEFORE renderer.js (whose
        touchline hooks consume window.TouchlineEndLocation). -->
   <script src="touchline-endlocation.js"></script>
+  <!-- D3 Duel Outcome Metrics (docs/duel-metrics-specification.md,
+       PitchLog-DUEL-METRICS-SPEC-v1.0): pure UMD engine computing won/lost/
+       success% over the tagged duel universe (exact-string outcome equality,
+       exclusions with reasons, envelope). Loaded AFTER touchline-endlocation.js
+       and BEFORE season-csv.js/player-season hooks consume window.DuelMetrics
+       (the player-season resolver falls back to require() in Node only). -->
+  <script src="duel-metrics.js"></script>
   <!-- Season Player CSV export (PSD-V2, Phase E): pure presentation module
        for the Player & Season Core output — one row per player×match plus a
-       SEASON_SUMMARY row per player, exact 63-column PSD-V2 layout. Consumes
-       the recomputed PS read-only; no engine is modified. Loaded AFTER
-       player-season.js/recent-form.js and BEFORE renderer.js. -->
+       SEASON_SUMMARY row per player, exact 70-column PSD-V2 layout (67 Stage 8
+       + 3 D3 duel-outcome tail columns). Consumes the recomputed PS read-only;
+       no engine is modified. Loaded AFTER player-season.js/recent-form.js and
+       BEFORE renderer.js. -->
   <script src="season-csv.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of

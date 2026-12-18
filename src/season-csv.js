@@ -91,7 +91,7 @@
     'zone_dl', 'zone_dc', 'zone_dr', 'zone_ml', 'zone_mc', 'zone_mr',
     'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
     'passes_with_end_location', 'progressive_passes', 'switches_of_play',
-    'final_third_entries'
+    'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -252,6 +252,11 @@
     zoneCells(rec.spatial).forEach(function (c) { cells.push(c); });
     // Stage 8 tail (64–67) — measured counts via window.PassEndEngine
     (peCells || ['', '', '', '']).forEach(function (c) { cells.push(c); });
+    // D3 tail (68–70) — duel outcome metrics from the PS record (null
+    // discipline: duel_success_pct EMPTY when successPct is null).
+    cells.push(fmtInt(rec.metrics ? rec.metrics.duelsWon : null));
+    cells.push(fmtInt(rec.metrics ? rec.metrics.duelsLost : null));
+    cells.push(fmt1(rec.metrics && rec.metrics.duelSuccess ? rec.metrics.duelSuccess.value : null));
     return cells;
   }
 
@@ -303,6 +308,10 @@
     zoneCells(p.spatial).forEach(function (c) { cells.push(c); });
     // Stage 8 tail (64–67) — SEASON POOLED measured counts for the player
     (peCells || ['', '', '', '']).forEach(function (c) { cells.push(c); });
+    // D3 tail (68–70) — SEASON POOLED duel outcome metrics
+    cells.push(fmtInt(p.totals ? p.totals.duelsWon : null));
+    cells.push(fmtInt(p.totals ? p.totals.duelsLost : null));
+    cells.push(fmt1(p.percentages && p.percentages.duelSuccess ? p.percentages.duelSuccess.value : null));
     return cells;
   }
 
