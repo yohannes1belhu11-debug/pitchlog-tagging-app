@@ -794,3 +794,5 @@
 - PR open + merge = owner action (the stored PAT cannot create PRs: 403). After merge: tag duels and set Won/Lost in the event editor's OUTCOME section; the three columns appear in the next player×match CSV export.
 
 - Integration (PR #3, squash `aa6d2c0`, owner-merged 2026-12-17): merged code files byte-identical to reviewed tip `575df05`; CI green ×2 on the merge push; live Pages app verified serving `duel-metrics.js` (MS-W1 chain position), the engine (`computeDuelMetrics`) and the 70-column CSV builder (`duel_success_pct`). Owner QA is the remaining gate. Tooling: owner-provided fine-grained PAT (Contents + PR write) installed in the origin remote only — future PRs can be opened by the architect end-to-end; merge authority stays with the owner.
+
+- 2026-12-18 — Owner QA verdict on the D3 duel columns: "all good" (live Pages app). D3 CLOSED; the dispatched D-series (D1/D2/D3) is fully integrated. W2-f (renderer decomposition) unblocked; W2-a/b/c hold for the owner's product call. metric-specification NC-11 staleness remains flagged (owner's document).
