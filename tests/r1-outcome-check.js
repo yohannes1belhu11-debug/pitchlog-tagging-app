@@ -357,6 +357,8 @@ const touchlineEndlocationSrc = fs.readFileSync(path.join(srcDir, 'touchline-end
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
 const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
+
+const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8'); // W2-f.2 §19 delta: tag/outcome domain core
 const jsdomErrors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -403,6 +405,7 @@ function boot(initial) {
   win.eval(analyticsSrc);
   win.eval(playerSeasonSrc);
   win.eval(touchlineEndlocationSrc); // D2 §19 delta: before renderer.js
+win.eval(tagCoreSrc); // W2-f.2 §19 delta: before renderer.js
 win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
@@ -432,12 +435,15 @@ win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
 
   // ---- Static source wiring checks ----------------------------------------
   {
-    ok('C-S1: renderer defines the R1 outcome vocabulary (4 applicable labels, display words)',
-      /const OUTCOME_APPLICABLE = \['Duel', 'Press', 'Turnover', 'Cross'\]/.test(rendererSrc) &&
-      /Duel: \{ SUCCESS: 'Won', FAILURE: 'Lost' \}/.test(rendererSrc) &&
-      /Press: \{ SUCCESS: 'Success', FAILURE: 'Failure' \}/.test(rendererSrc) &&
-      /Turnover: \{ SUCCESS: 'Successful', FAILURE: 'Unsuccessful' \}/.test(rendererSrc) &&
-      /Cross: \{ SUCCESS: 'Successful', FAILURE: 'Unsuccessful' \}/.test(rendererSrc));
+    // W2-f.2 one-line delta (2026-12-18, renderer decomposition increment 2):
+    // the R1 outcome vocabulary moved VERBATIM to src/tag-core.js — the pin
+    // follows the vocabulary's home (same regexes, same content).
+    ok('C-S1: tag-core.js defines the R1 outcome vocabulary (4 applicable labels, display words)',
+      /const OUTCOME_APPLICABLE = \['Duel', 'Press', 'Turnover', 'Cross'\]/.test(tagCoreSrc) &&
+      /Duel: \{ SUCCESS: 'Won', FAILURE: 'Lost' \}/.test(tagCoreSrc) &&
+      /Press: \{ SUCCESS: 'Success', FAILURE: 'Failure' \}/.test(tagCoreSrc) &&
+      /Turnover: \{ SUCCESS: 'Successful', FAILURE: 'Unsuccessful' \}/.test(tagCoreSrc) &&
+      /Cross: \{ SUCCESS: 'Successful', FAILURE: 'Unsuccessful' \}/.test(tagCoreSrc));
     ok('C-S2: buildEventBase initializes the first-class field (outcome: null)',
       /subtype: null,\s*\n\s*\/\/ R1[\s\S]{0,220}?outcome: null,/.test(rendererSrc));
     ok('C-S3: outcome chip handler writes ev.outcome (never qualifiers{})',

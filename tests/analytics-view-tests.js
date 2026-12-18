@@ -276,7 +276,7 @@ section('W2F — decomposition pins (renderer + index.html source-level)');
 const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer.js'), 'utf-8');
 const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf-8');
 
-ok('W2F.1 renderer keeps the buildAnalyticsHtml delegate', rendererSrc.includes('return window.AnalyticsView.buildAnalyticsHtml(A, OUTCOME_DISPLAY);'));
+ok('W2F.1 renderer keeps the buildAnalyticsHtml delegate (W2-f.2: outcome vocabulary read through window.TagCore)', rendererSrc.includes('return window.AnalyticsView.buildAnalyticsHtml(A, window.TagCore.OUTCOME_DISPLAY);'));
 ok('W2F.2 renderer keeps the buildSpatialHtml delegate (state injected at call time)', rendererSrc.includes('window.AnalyticsView.buildSpatialHtml(A, view, spatialSquadNameMap(), spatialTrace)'));
 ok('W2F.3 renderer keeps the densityStep delegate', rendererSrc.includes('window.AnalyticsView.densityStep(count, maxCount)'));
 ok('W2F.4 snapshot model reads DENSITY_FILLS through the module', rendererSrc.includes('window.AnalyticsView.DENSITY_FILLS'));

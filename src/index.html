@@ -693,6 +693,12 @@
        after integrity.js and before renderer.js (renderer state and
        persistence wiring consume it). -->
   <script src="roster.js"></script>
+  <!-- W2-f increment 2 (renderer decomposition): the pure tag/outcome
+       domain core (window.TagCore) extracted from renderer.js — outcome
+       vocabulary (the wave-2 anchor), tag model sanitizer, match-clock
+       shape, zone geometry, qualifiers parser. Loaded before the engines
+       and renderer.js (thin same-name delegates). -->
+  <script src="tag-core.js"></script>
   <script src="analytics.js"></script>
   <!-- W2-f increment 1 (renderer decomposition): pure analytics/spatial
        presentation builders (window.AnalyticsView) extracted from

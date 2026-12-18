@@ -90,7 +90,7 @@ async function boot() {
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'file://' + path.join(srcDir, 'index.html'), virtualConsole: vc });
   const win = dom.window;
   win.matchtag = makeStub(calls);
-  ['integrity.js', 'roster.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']
+  ['integrity.js', 'roster.js', 'tag-core.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']
     .forEach((f) => win.eval(fs.readFileSync(path.join(srcDir, f), 'utf-8')));
   win.alert = () => {};
   await sleep(300);

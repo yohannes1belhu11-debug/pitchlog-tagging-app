@@ -282,6 +282,8 @@ const seasonCsvSrc = fs.readFileSync(path.join(srcDir, 'season-csv.js'), 'utf-8'
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
 const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
+
+const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8'); // W2-f.2 §19 delta: tag/outcome domain core
 const fcontrols = {
   exportResult: { canceled: true },
   loadMultiple: [],
@@ -333,6 +335,7 @@ async function boot() {
   win.eval(playerSeasonSrc);
   win.eval(recentFormSrc);
   win.eval(seasonCsvSrc);
+win.eval(tagCoreSrc); // W2-f.2 §19 delta: before renderer.js
 win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
   win.eval(rendererSrc);
   await sleep(300); // boot: loadSquad().finally -> checkForRecoverableAutosave()

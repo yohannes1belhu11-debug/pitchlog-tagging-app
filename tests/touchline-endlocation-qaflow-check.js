@@ -95,6 +95,7 @@ function boot() {
   win.eval(read('integrity.js'));
   win.eval(read('roster.js'));
   win.eval(read('touchline-endlocation.js')); // D2 §19 delta: before renderer.js
+  win.eval(read('tag-core.js')); // W2-f.2 §19 delta: before renderer.js
   win.eval(read('analytics-view.js')); // W2-f §19 delta: before renderer.js
   win.eval(read('renderer.js'));
   return { win, doc: win.document };

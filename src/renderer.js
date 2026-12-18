@@ -129,44 +129,27 @@
     tagsBaselineLength = tags.length;
   }
 
-  // ---------- R1: universal outcome field (first-class event field) ----------
-  //
-  // `outcome` is a FIRST-CLASS event field — stored values are exactly
-  // 'SUCCESS' | 'FAILURE' | null. It is never a free-form string and never
-  // lives in qualifiers{}. It is applicable ONLY to the four labels below;
-  // every other event type behaves exactly as before.
-  //
-  // Pass deliberately stays OUT of this registry: its existing
-  // qualifier-based outcome mechanism (qualifiers['Outcome'] =
-  // 'Successful'/'Unsuccessful', analytics hasQual 'Outcome') is a separate
-  // system that R1 must not replace, migrate, reinterpret, or break.
-  //
-  // Display labels are event-appropriate (spec), but only the canonical
-  // SUCCESS/FAILURE values are ever persisted.
-  const OUTCOME_APPLICABLE = ['Duel', 'Press', 'Turnover', 'Cross'];
-  const OUTCOME_DISPLAY = {
-    Duel: { SUCCESS: 'Won', FAILURE: 'Lost' },
-    Press: { SUCCESS: 'Success', FAILURE: 'Failure' },
-    Turnover: { SUCCESS: 'Successful', FAILURE: 'Unsuccessful' },
-    Cross: { SUCCESS: 'Successful', FAILURE: 'Unsuccessful' }
-  };
-
-  function outcomeApplies(label) {
-    return Object.prototype.hasOwnProperty.call(OUTCOME_DISPLAY, label);
-  }
-
-  // Event-appropriate display label for a stored outcome value (null when
-  // the label is not applicable or the value is not canonical).
-  function outcomeDisplayLabel(label, value) {
-    const map = OUTCOME_DISPLAY[label];
-    return (map && (value === 'SUCCESS' || value === 'FAILURE')) ? map[value] : null;
-  }
-
-  // CSV representation of the stored outcome: the canonical value, or ''
-  // for null/absent/non-canonical (empty — never invented, never 0).
-  function outcomeCsvValue(ev) {
-    return (ev.outcome === 'SUCCESS' || ev.outcome === 'FAILURE') ? ev.outcome : '';
-  }
+  // =========================================================================
+  // W2-f INCREMENT 2 (renderer decomposition, quiet stage): the tag/outcome
+  // domain core — outcome semantics (OUTCOME_APPLICABLE / OUTCOME_DISPLAY +
+  // the three outcome helpers), the blank match-clock shape, the tag model
+  // (TAG_SIZES / normalizeTagFields / isActiveTag / tagHasDetails), deep
+  // clone, pitch zone geometry (PITCH_* / clamp01 / locationZone) and the
+  // tag-modal qualifiers-text parser — moved verbatim to src/tag-core.js
+  // (window.TagCore — pure: no renderer state, no DOM). Thin same-name
+  // delegates keep every renderer call site unchanged.
+  function cloneTag(tag) { return window.TagCore.cloneTag(tag); }
+  function cloneTags(list) { return window.TagCore.cloneTags(list); }
+  function outcomeApplies(label) { return window.TagCore.outcomeApplies(label); }
+  function outcomeDisplayLabel(label, value) { return window.TagCore.outcomeDisplayLabel(label, value); }
+  function outcomeCsvValue(ev) { return window.TagCore.outcomeCsvValue(ev); }
+  function blankMatchClock() { return window.TagCore.blankMatchClock(); }
+  function tagHasDetails(tag) { return window.TagCore.tagHasDetails(tag); }
+  function normalizeTagFields(tag) { return window.TagCore.normalizeTagFields(tag); }
+  function isActiveTag(tag) { return window.TagCore.isActiveTag(tag); }
+  function clamp01(n) { return window.TagCore.clamp01(n); }
+  function locationZone(x, y) { return window.TagCore.locationZone(x, y); }
+  function parseQualifiersText(text) { return window.TagCore.parseQualifiersText(text); }
 
   // ---------- Match clock (independent of video) ----------
   // Timestamp-based: clockStartedAt (ms epoch), clockBaseSeconds, clockRunning.
@@ -178,14 +161,6 @@
     'ET_HT': 'ET Half-time', 'ET2': 'ET 2nd Half'
   };
 
-  function blankMatchClock() {
-    return {
-      clockStartedAt: null, clockBaseSeconds: 0, clockRunning: false,
-      period: 'PRE_MATCH', scoreFor: 0, scoreAgainst: 0,
-      videoSyncOffset: 0, selectedTeam: 'our', selectedPlayerId: null,
-      activeSequenceId: null, nextSequenceNumber: 1
-    };
-  }
 
   let matchClock = blankMatchClock();
 
@@ -2008,67 +1983,11 @@
 
   let activeIntervals = {}; // tag.label -> { startTime }
 
-  function tagHasDetails(tag) {
-    return Boolean((tag.subtypes && tag.subtypes.length) || (tag.qualifierGroups && tag.qualifierGroups.length) || tag.substitution);
-  }
 
   function isRecordingInterval(tag) {
     return Object.prototype.hasOwnProperty.call(activeIntervals, tag.label);
   }
 
-  // ---------- R2-E Phase 1: tag customization foundation helpers ----------
-  //
-  // Optional per-tag fields (all default-safe; absent = pre-R2-E behavior):
-  //   color  — '#rrggbb' custom button colour (''/absent = default styling)
-  //   size   — 's' | 'l' (absent/'' = default size)
-  //   mods   — ['ctrl','shift','alt'] subset for the shortcut key
-  //   active — false = soft-deleted (hidden from every active surface; the
-  //            definition stays in the array so saved sessions remain
-  //            interpretable and historical events keep their tag def)
-  const TAG_SIZES = new Set(['s', 'm', 'l']);
-
-  // Sanitize the optional customization fields of ONE tag object, in place.
-  // Absent fields stay absent (a v4 session without R2-E fields loads
-  // byte-compatibly).
-  //
-  // R2-E Phase 2A (spec §6, no-silent-mutation constraint): the SHORTCUT
-  // fields (key, mods) are deliberately NOT coerced here. Malformed stored
-  // values load exactly as they are stored: they are inert at the identity
-  // layer (storedShortcutIdentity → invalid → the tag cannot fire on any
-  // key), they are flagged by the warn-dot + console diagnostics (§15),
-  // and they are rewritten only by an explicit user edit through the tag
-  // modal. The appearance/lifecycle fields (color/size/active) keep the
-  // Phase 1 safe coercion — they are not shortcut fields.
-  function normalizeTagFields(tag) {
-    if (!tag || typeof tag !== 'object') return tag;
-    if ('color' in tag) {
-      tag.color = (typeof tag.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(tag.color))
-        ? tag.color.toLowerCase()
-        : '';
-    }
-    if ('size' in tag) {
-      // 'm' (medium) is the default size — normalized away to '' so files
-      // stay minimal.
-      tag.size = (typeof tag.size === 'string' && tag.size !== 'm' && TAG_SIZES.has(tag.size))
-        ? tag.size
-        : '';
-    }
-    if ('active' in tag) {
-      tag.active = tag.active !== false ? true : false;
-    }
-    // Stage 8 (spec §5): the optional end-point capability flag coerces to an
-    // explicit boolean — ONLY === true is true (truthy garbage like 'yes' or
-    // 1 is false); absence stays absence (no key invented), same
-    // presence-gated pattern as color/size/active above.
-    if ('endPoint' in tag) {
-      tag.endPoint = tag.endPoint === true;
-    }
-    return tag;
-  }
-
-  function isActiveTag(tag) {
-    return !!tag && tag.active !== false;
-  }
 
   // =========================================================================
   // R2-E Phase 3: the persistent global tag library (tags.json)
@@ -2102,8 +2021,6 @@
   //              affected definition by label identity (no tag IDs — label
   //              is the existing identity of the whole tag system).
 
-  function cloneTag(tag) { return tag == null ? tag : JSON.parse(JSON.stringify(tag)); }
-  function cloneTags(list) { return Array.isArray(list) ? list.map(cloneTag) : []; }
 
   // The library shadow. Materialized by loadTagLibraryAtStartup() — either
   // the file's set or the defaults. null only before the startup chain
@@ -2928,18 +2845,6 @@
   let activeDetailTag = null;
   let activeDetailEvent = null;
 
-  const PITCH_THIRDS = ['Defensive third', 'Middle third', 'Attacking third'];
-  const PITCH_CHANNELS = ['Left channel', 'Central channel', 'Right channel'];
-
-  function clamp01(n) {
-    return Math.min(1, Math.max(0, n));
-  }
-
-  function locationZone(x, y) {
-    const tIdx = Math.min(2, Math.floor(x * 3));
-    const cIdx = Math.min(2, Math.floor(y * 3));
-    return `${PITCH_THIRDS[tIdx]} · ${PITCH_CHANNELS[cIdx]}`;
-  }
 
   // Stage 3 F6 — THE authoritative pitch click→coordinate mapping, shared
   // by every interactive pitch surface (detail-panel pitch and the pitch
@@ -3616,21 +3521,6 @@
     addTagModal.style.display = 'none';
   }
 
-  function parseQualifiersText(text) {
-    return text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const colonIndex = line.indexOf(':');
-        if (colonIndex === -1) return null;
-        const name = line.slice(0, colonIndex).trim();
-        const options = line.slice(colonIndex + 1).split(',').map((s) => s.trim()).filter(Boolean);
-        if (!name || options.length === 0) return null;
-        return { name, options };
-      })
-      .filter(Boolean);
-  }
 
   btnAddCustom.addEventListener('click', () => openAddTagModal());
   btnCancelAddTag.addEventListener('click', closeAddTagModal);
@@ -4325,7 +4215,7 @@
   // via parameters). Thin same-name delegates keep every renderer call site
   // (and the match-analysis snapshot model contract) behavior-identical.
   function buildAnalyticsHtml(A) {
-    return window.AnalyticsView.buildAnalyticsHtml(A, OUTCOME_DISPLAY);
+    return window.AnalyticsView.buildAnalyticsHtml(A, window.TagCore.OUTCOME_DISPLAY);
   }
 
   function buildSpatialHtml(A, view) {
