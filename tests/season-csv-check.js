@@ -71,8 +71,8 @@ const SPEC_COLUMNS = m ? m[1].split(',').map((s) => s.trim()) : [];
 // D3 §19 delta (2026-12-17, spec §19 precedent — Stage 8 V1.1 items 2–4
 // pattern): 67 → 70 — the three duel-outcome tail columns append
 // (docs/duel-metrics-specification.md, PitchLog-DUEL-METRICS-SPEC-v1.0).
-ok('SC-T2.2 spec column count is 71 (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail)', SPEC_COLUMNS.length === 71, 'got ' + SPEC_COLUMNS.length);
-ok('SC-T2.3 module COLUMNS count is 71 (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail)', SC && SC.COLUMNS && SC.COLUMNS.length === 71, 'got ' + (SC && SC.COLUMNS ? SC.COLUMNS.length : 'n/a'));
+ok('SC-T2.2 spec column count is 72 (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail + the W2-c own-goal tail)', SPEC_COLUMNS.length === 72, 'got ' + SPEC_COLUMNS.length);
+ok('SC-T2.3 module COLUMNS count is 72 (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail + the W2-c own-goal tail)', SC && SC.COLUMNS && SC.COLUMNS.length === 72, 'got ' + (SC && SC.COLUMNS ? SC.COLUMNS.length : 'n/a'));
 eq('SC-T2.4 module COLUMNS equal spec list exactly', SC && SC.COLUMNS, SPEC_COLUMNS);
 
 // ---------------------------------------------------------------------------
@@ -296,7 +296,7 @@ ok('SC-T2.5 rendered header row equals COLUMNS join', HEADER === (SC ? SC.COLUMN
 // columns append (docs/pass-endlocation-specification.md §10).
 // D3 §19 delta (spec §19): 67 → 70 — the three duel-outcome tail columns
 // append (docs/duel-metrics-specification.md).
-ok('SC-T2.6 header field count is 71', parseRow(HEADER).length === 71, 'got ' + parseRow(HEADER).length);
+ok('SC-T2.6 header field count is 72', parseRow(HEADER).length === 72, 'got ' + parseRow(HEADER).length);
 
 // FE expected rows: 42 player×match rows (every squad-listed player gets a
 // record in every match: 14 players × 3 matches) + 14 SEASON_SUMMARY rows =
@@ -304,7 +304,7 @@ ok('SC-T2.6 header field count is 71', parseRow(HEADER).length === 71, 'got ' + 
 // player metrics.events and subOn/subOff but NOT in byPeriod/byState/spatial
 // partitions — the oracles below reflect that.
 ok('SC-T4.1 data row count is 56', ROWS.length === 56, 'got ' + ROWS.length);
-ok('SC-T4.2 every data row has 71 cells (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail)', PARSED.length > 0 && PARSED.every((r) => r.length === 71));
+ok('SC-T4.2 every data row has 72 cells (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail + the W2-c own-goal tail)', PARSED.length > 0 && PARSED.every((r) => r.length === 72));
 
 // Summary rows: one per player, 14 total.
 const summaryRows = PARSED.filter((r) => r[IDX.match_key] === 'SEASON_SUMMARY');

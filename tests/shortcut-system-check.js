@@ -1078,7 +1078,7 @@ function defOf(saved, label) { return saved.tags ? saved.tags.find((t) => t.labe
     // Session schema still v4 (no bump) — pinned at the source of truth
     // (the renderer payload itself carries no version field; main.js owns it).
     const mainSrc = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8');
-    ok('SSC-L3: session schema at v6 (R1 outcome, Stage 8 endLocation, W2-a Chance Size; identity model unchanged — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+    ok('SSC-L3: session schema at v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal; identity model unchanged — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
       /CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION/.test(mainSrc) &&
       // and the identity model added NO stored field: tags still serialize
       // the Phase 1 field set only (label/key/subtypes/…/mods/color/size/active).

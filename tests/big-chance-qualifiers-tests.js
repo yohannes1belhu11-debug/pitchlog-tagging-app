@@ -68,7 +68,7 @@ const SIZE_GROUP = { name: 'Size', options: ['Big', 'Regular'] };
 // ---------------------------------------------------------------------------
 section('S0 — module surface contract');
 ok('W2A-S0.1 SessionSchema.SPEC is the task spec id', SS.SPEC === 'PitchLog-SESSION-SCHEMA-v1.0');
-eq('W2A-S0.2 SESSION_SCHEMA_VERSION is 6', SS.SESSION_SCHEMA_VERSION, 6);
+eq('W2A-S0.2 SESSION_SCHEMA_VERSION is 7 (W2-c rode the same constant — PitchLog-OWN-GOAL-v1.0)', SS.SESSION_SCHEMA_VERSION, 7);
 ok('W2A-S0.3 migrateSessionData is a function', typeof SS.migrateSessionData === 'function');
 ok('W2A-S0.4 upgradeTagsV6 is a function', typeof SS.upgradeTagsV6 === 'function');
 
@@ -149,12 +149,12 @@ ok('W2A-S1.12 non-object entries survive untouched (filter upstream owns sanitat
 
 // ---------------------------------------------------------------------------
 section('S2 — migrateSessionData: the moved ladder + the v5→v6 step');
-ok('W2A-S2.1 v5 payload with flat Chance → v6, tag upgraded',
+ok('W2A-S2.1 v5 payload with flat Chance walks the ladder to v7, tag upgraded',
   (() => {
     const v5 = { __schemaVersion: 5, tags: [{ label: 'Chance', key: '' }],
       events: [], squad: [], matchInfo: {}, matchClock: { period: '2H' } };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 6 &&
+    return out.__schemaVersion === 7 &&
       out.tags[0].qualifierGroups.length === 1 &&
       out.tags[0].qualifierGroups[0].name === 'Size';
   })());
@@ -168,7 +168,7 @@ ok('W2A-S2.2 v0 payload walks the whole ladder: version, event defaults, clock, 
     };
     const out = SS.migrateSessionData(v0);
     const ev = out.events[0];
-    return out.__schemaVersion === 6 &&
+    return out.__schemaVersion === 7 &&
       Array.isArray(out.events) && Array.isArray(out.squad) &&
       ev.playerId === 'p1' && ev.player === undefined &&
       ev.videoTime === null && ev.matchTime === 90 && ev.matchSeconds === 90 &&
@@ -180,17 +180,17 @@ ok('W2A-S2.2 v0 payload walks the whole ladder: version, event defaults, clock, 
       out.matchInfo && typeof out.matchInfo === 'object' &&
       out.tags[0].qualifierGroups[0].name === 'Size';
   })());
-ok('W2A-S2.3 already-v6 payload returned without re-migration (no duplicate groups)',
+ok('W2A-S2.3 already-v7 payload returned without re-migration (no duplicate groups)',
   (() => {
-    const v6 = { __schemaVersion: 6, tags: [{ label: 'Chance', key: '', qualifierGroups: [SIZE_GROUP] }],
+    const v7 = { __schemaVersion: 7, tags: [{ label: 'Chance', key: '', qualifierGroups: [SIZE_GROUP] }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
-    const out = SS.migrateSessionData(v6);
-    return out === v6 && out.tags[0].qualifierGroups.length === 1;
+    const out = SS.migrateSessionData(v7);
+    return out === v7 && out.tags[0].qualifierGroups.length === 1;
   })());
-ok('W2A-S2.4 newer-than-current file throws (v7)',
+ok('W2A-S2.4 newer-than-current file throws (v8 — W2-c bumped the ceiling)',
   (() => {
-    try { SS.migrateSessionData({ __schemaVersion: 7, tags: [], events: [] }); return false; }
-    catch (e) { return /schema v7/.test(e.message); }
+    try { SS.migrateSessionData({ __schemaVersion: 8, tags: [], events: [] }); return false; }
+    catch (e) { return /schema v8/.test(e.message); }
   })());
 ok('W2A-S2.5 non-object payload throws',
   (() => {
@@ -225,11 +225,11 @@ ok('W2A-S2.7 historical Chance events gain NO outcome/inference (R1 law holds th
     const out = SS.migrateSessionData(v5);
     return out.events[0].outcome === null;
   })());
-ok('W2A-S2.8 payload without tags array survives (v5 → v6)',
+ok('W2A-S2.8 payload without tags array survives (v5 → v7)',
   (() => {
     const v5 = { __schemaVersion: 5, events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 6;
+    return out.__schemaVersion === 7;
   })());
 ok('W2A-S2.9 determinism: same input twice → deep-equal outputs',
   (() => {

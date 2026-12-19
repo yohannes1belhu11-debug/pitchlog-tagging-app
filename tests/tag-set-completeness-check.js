@@ -206,9 +206,9 @@ section('STATIC — F1.5 wiring (source-level checks)');
   ok('TS-S13: metric-spec §1.5 still declares the 11 labels flat (no taxonomy invention)',
     /none — flat tags/.test(spec15) && spec15.indexOf('Chance') > -1);
 
-  ok('TS-S14: schema version pinned at v6 (R1 outcome, Stage 8 endLocation, then the W2-a Chance Size bump; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+  ok('TS-S14: schema version pinned at v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, then the W2-c Own goal bump; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
     /CURRENT_SCHEMA_VERSION = SessionSchema.SESSION_SCHEMA_VERSION/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8')) &&
-    /SESSION_SCHEMA_VERSION = 6;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
+    /SESSION_SCHEMA_VERSION = 7;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
 }
 
 // ---------------------------------------------------------------------------
