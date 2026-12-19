@@ -32,24 +32,41 @@
 
 var SPEC = 'PitchLog-SESSION-SCHEMA-v1.0';
 
-// W2-a v6 taxonomy step (spec §4): append the Size qualifier group to
-// every Chance-labelled tag that lacks one. Pure: returns a new array;
-// never mutates the input; non-object entries pass through untouched
-// (the caller's filter/normalizer owns sanitation). Label matching is
-// exact and case-sensitive.
-function upgradeTagsV6(tags) {
+// Shared additive taxonomy rule (W2-c refactor of the W2-a v6 rule —
+// behavior-preserving, spec PitchLog-OWN-GOAL-v1.0 §6.3): append `group` to
+// every tag labelled exactly `label` that lacks a group of that name. Pure:
+// returns a new array; never mutates the input; non-object entries pass
+// through untouched (the caller's filter/normalizer owns sanitation).
+function applyGroup(tags, label, group) {
   if (!Array.isArray(tags)) return tags;
   return tags.map((t) => {
     if (!t || typeof t !== 'object' || Array.isArray(t)) return t;
-    if (t.label !== 'Chance') return t;
+    if (t.label !== label) return t;
     const groups = Array.isArray(t.qualifierGroups) ? t.qualifierGroups : null;
-    if (groups && groups.some((g) => g && g.name === 'Size')) return t;
+    if (groups && groups.some((g) => g && g.name === group.name)) return t;
     const clone = Object.assign({}, t);
-    clone.qualifierGroups = (groups ? groups.slice() : []).concat([
-      { name: 'Size', options: ['Big', 'Regular'] }
-    ]);
+    clone.qualifierGroups = (groups ? groups.slice() : []).concat([group]);
     return clone;
   });
+}
+
+var SIZE_GROUP_W2A = { name: 'Size', options: ['Big', 'Regular'] };
+var OG_GROUP_W2C = { name: 'Own goal', options: ['Yes'] };
+
+// W2-a v6 taxonomy step (spec §4): append the Size qualifier group to
+// every Chance-labelled tag that lacks one. Thin wrapper over applyGroup —
+// observable behavior byte-identical to the original inline rule (the W2A
+// suite pins it and passes unamended).
+function upgradeTagsV6(tags) {
+  return applyGroup(tags, 'Chance', SIZE_GROUP_W2A);
+}
+
+// W2-c v7 taxonomy step (spec PitchLog-OWN-GOAL-v1.0 §4): applies BOTH
+// authorized taxonomy rules in version order — Chance/Size (v6) then
+// Goal/Own goal (v7). Idempotent subsumption: a v6 library gains only the
+// Goal group, a v5 library gains both, an upgraded library is untouched.
+function upgradeTagsV7(tags) {
+  return applyGroup(applyGroup(tags, 'Chance', SIZE_GROUP_W2A), 'Goal', OG_GROUP_W2C);
 }
 
 // --- Schema versioning & migration ---
@@ -62,7 +79,7 @@ function upgradeTagsV6(tags) {
 // migration function transforms them into the current shape before the
 // renderer ever sees them.
 //
-// Current schema version: 6
+// Current schema version: 7
 //   - v0 → v1: add __schemaVersion; ensure events/tags/squad are arrays;
 //     normalize each event's optional fields with null defaults; ensure
 //     matchInfo is an object. No structural changes to user-facing data.
@@ -91,12 +108,16 @@ function upgradeTagsV6(tags) {
 //     qualifier group `Size: {Big, Regular}` in every embedded tag
 //     library (see upgradeTagsV6 below). Tags only — events are never
 //     touched and nothing is inferred from history.
+//   - v6 → v7 (W2-c / NC-14): the DEFAULT Goal taxonomy gains the
+//     qualifier group `Own goal: {Yes}` in every embedded tag library
+//     (see upgradeTagsV7 below). Tags only — events are never touched;
+//     protocol T3 semantics unchanged (the flag is metadata).
 //
 // Migration runs in the main process (the file-reading layer) so the
 // renderer always receives data at the current schema version and never
 // has to worry about legacy formats.
 
-const SESSION_SCHEMA_VERSION = 6;
+const SESSION_SCHEMA_VERSION = 7;
 
 // Migrate a session object (from file:loadSession, file:loadMultipleSessions,
 // or autosave:read) to CURRENT_SCHEMA_VERSION. Returns the migrated object
@@ -329,12 +350,27 @@ function migrateSessionData(data) {
     migrated.__schemaVersion = 6;
   }
 
+  // --- v6 → v7 migration (W2-c / NC-14): Goal gains the Own goal qualifier group ---
+  //
+  // Same law as the v6 step (PitchLog-OWN-GOAL-v1.0 §4): additive taxonomy
+  // change on the EMBEDDED TAG LIBRARY ONLY. Every usable tag labelled
+  // exactly 'Goal' that has no 'Own goal' group gains
+  // { name: 'Own goal', options: ['Yes'] } appended after its existing
+  // groups. EVENTS ARE NEVER TOUCHED; protocol T3 is unchanged — own goals
+  // stay logged as goals for the benefiting team, the flag only makes them
+  // distinguishable. Idempotent; purity-preserving.
+  if (migrated.__schemaVersion < 7) {
+    migrated.tags = upgradeTagsV7(migrated.tags);
+    migrated.__schemaVersion = 7;
+  }
+
   return migrated;
 }
   return {
     SPEC: SPEC,
     SESSION_SCHEMA_VERSION: SESSION_SCHEMA_VERSION,
     migrateSessionData: migrateSessionData,
-    upgradeTagsV6: upgradeTagsV6
+    upgradeTagsV6: upgradeTagsV6,
+    upgradeTagsV7: upgradeTagsV7
   };
 }));

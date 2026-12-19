@@ -30,7 +30,12 @@
     {
       label: 'Goal', key: '1',
       qualifierGroups: [
-        { name: 'Body part', options: ['Left foot', 'Right foot', 'Head', 'Other'] }
+        { name: 'Body part', options: ['Left foot', 'Right foot', 'Head', 'Other'] },
+        // W2-c (NC-14, schema v7 — PitchLog-OWN-GOAL-v1.0): single-option
+        // group — absence means a regular attributed goal; `Yes` flags an
+        // own goal. Protocol T3 scoring semantics UNCHANGED (own goals stay
+        // logged for the benefiting team; the flag is metadata only).
+        { name: 'Own goal', options: ['Yes'] }
       ]
     },
     {
@@ -2133,15 +2138,18 @@
       const sanitized = lib.tags
         .filter((t) => t && typeof t === 'object' && typeof t.label === 'string' && t.label)
         .map(normalizeTagFields);
-      // W2-a (schema v6): the loaded library then passes through the
-      // ADDITIVE taxonomy upgrade — a pre-v6 library's flat Chance gains
-      // `Size: {Big, Regular}` (spec §5.4; persisted upgraded on the next
-      // tag op per the standing R2-E rulings). Loaded SESSION libraries
-      // are authoritative and get the group through the v6 migration
-      // instead — no second upgrade call here by design. Module missing →
-      // bridge-grade degradation, never a crash.
+      // W2-a (schema v6) + W2-c (schema v7): the loaded library then passes
+      // through the ADDITIVE taxonomy upgrades IN ORDER — a pre-v6 library's
+      // flat Chance gains `Size: {Big, Regular}` (PitchLog-SESSION-SCHEMA-
+      // v1.0 §5.4) and its Goal gains `Own goal: {Yes}`
+      // (PitchLog-OWN-GOAL-v1.0 §5.2); both idempotent, so an upgraded
+      // library is untouched (persisted upgraded on the next tag op per the
+      // standing R2-E rulings). Loaded SESSION libraries are authoritative
+      // and get the groups through the migration ladder instead — no second
+      // upgrade path here by design. Module missing → bridge-grade
+      // degradation, never a crash.
       tags = (window.SessionSchema && typeof window.SessionSchema.upgradeTagsV6 === 'function')
-        ? window.SessionSchema.upgradeTagsV6(sanitized)
+        ? window.SessionSchema.upgradeTagsV7(window.SessionSchema.upgradeTagsV6(sanitized))
         : sanitized;
     }
     // Materialize the library shadow either way — it is the mirror target

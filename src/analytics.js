@@ -420,7 +420,7 @@
   function countTeamMetrics(recs) {
     var m = {
       goals: 0, shots: 0, shotsOnTarget: 0, shotsOffTarget: 0, shotsBlocked: 0,
-      shotsUnknownOutcome: 0, chances: 0, bigChances: 0, crosses: 0, corners: 0, fouls: 0,
+      shotsUnknownOutcome: 0, chances: 0, bigChances: 0, ownGoals: 0, crosses: 0, corners: 0, fouls: 0,
       yellowCards: 0, redCards: 0, cardsUnknownSubtype: 0, substitutions: 0,
       passes: 0, successfulPasses: 0, unsuccessfulPasses: 0, passesUnknownOutcome: 0,
       progressivePasses: 0, lateralPasses: 0, backwardPasses: 0, longPasses: 0,
@@ -431,7 +431,12 @@
     };
     recs.forEach(function (r) {
       m.events++;
-      if (r.isGoal) m.goals++;
+      if (r.isGoal) {
+        m.goals++;
+        // W2-c (NC-14, schema v7): own goal = Own goal qualifier 'Yes'.
+        // The flag is metadata — T3 scoring semantics are unchanged.
+        if (hasQual(r, 'Own goal', 'Yes')) m.ownGoals++;
+      }
       switch (r.label) {
         case 'Shot':
           m.shots++;
@@ -502,6 +507,7 @@
       shotsUnknownOutcome: countEnv(m.shotsUnknownOutcome),
       chances: countEnv(m.chances),
       bigChances: countEnv(m.bigChances),
+      ownGoals: countEnv(m.ownGoals),
       crosses: countEnv(m.crosses),
       corners: countEnv(m.corners),
       fouls: countEnv(m.fouls),
@@ -2000,10 +2006,35 @@
     return out;
   }
 
+  // W2-c (NC-14, spec PitchLog-OWN-GOAL-v1.0 §5.3): own-goal counting —
+  // the single implementation, mirroring countBigChances. An own goal is a
+  // Goal event whose qualifiers['Own goal'] is exactly 'Yes' (schema v7
+  // taxonomy); the qualifier is the source of truth (isGoal is NOT
+  // required). Protocol T3 semantics are unchanged — the flag is metadata.
+  // total counts every own goal regardless of attribution; perPlayer keys
+  // on the RAW ev.playerId (string ids only). Pure: no input mutation,
+  // deterministic (no second implementation outside this module).
+  function countOwnGoals(events) {
+    var out = { total: 0, perPlayer: {} };
+    if (!Array.isArray(events)) return out;
+    events.forEach(function (ev) {
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return;
+      if (ev.label !== 'Goal') return;
+      if (!ev.qualifiers || typeof ev.qualifiers !== 'object' || Array.isArray(ev.qualifiers)) return;
+      if (ev.qualifiers['Own goal'] !== 'Yes') return;
+      out.total++;
+      if (typeof ev.playerId === 'string' && ev.playerId) {
+        out.perPlayer[ev.playerId] = (out.perPlayer[ev.playerId] || 0) + 1;
+      }
+    });
+    return out;
+  }
+
   return {
     computeMatchAnalytics: computeMatchAnalytics,
     computeSpatialView: computeSpatialView,
     countBigChances: countBigChances,
+    countOwnGoals: countOwnGoals,
     VERSION: VERSION,
     SPEC: SPEC,
     SPATIAL_SPEC: SPATIAL_SPEC,

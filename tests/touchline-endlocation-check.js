@@ -254,9 +254,9 @@ section('P — preservation pins (green before AND after the architect applies t
     /<svg id="touchlinePitchSvg" class="pitch-svg touchline-pitch-svg" viewBox="0 0 700 450"><\/svg>/.test(html));
   ok('P6 renderTouchlineAll keeps its feed block (F2.2 freeze law — correction suites pin it)',
     /events\.slice\(-10\)\.reverse\(\)/.test(rendererSrc));
-  ok('P7 schema at v6 (D2 added NO schema change — endLocation exists since Stage 8; the v5→v6 bump is W2-a, PitchLog-SESSION-SCHEMA-v1.0; ladder aliased from session-schema.js)',
+  ok('P7 schema at v7 (D2 added NO schema change — endLocation exists since Stage 8; the v5→v6 bump is W2-a and the v6→v7 bump is W2-c, PitchLog-SESSION-SCHEMA-v1.0 + PitchLog-OWN-GOAL-v1.0; ladder aliased from session-schema.js)',
     /const CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION;/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf-8')) &&
-    /SESSION_SCHEMA_VERSION = 6;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf-8')));
+    /SESSION_SCHEMA_VERSION = 7;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf-8')));
 }
 
 // ---------------------------------------------------------------------------
