@@ -203,8 +203,8 @@ section('STATIC — F2.4 wiring + preservation (source-level checks)');
     (rendererSrc.match(/renderTouchlineQuickTags\(\);/g) || []).length >= 2 &&
     /'Possession','Shot','Chance','Cross','Key Pass','Press','Press Win','Turnover','Recovery','Interception','Duel','Positive Transition','Negative Transition','Goal','Card','Sub'/.test(rendererSrc));
 
-  ok('TS-S19: schema version pinned at v5 (R1 outcome, then Stage 8 endLocation — spec §19) + core autosave IPC names unchanged',
-    /CURRENT_SCHEMA_VERSION = 5/.test(mainSrc) &&
+  ok('TS-S19: schema version pinned at v6 (R1 outcome, Stage 8 endLocation, W2-a Chance Size — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0) + core autosave IPC names unchanged',
+    /CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION/.test(mainSrc) &&
     /ipcMain\.handle\('autosave:write'/.test(mainSrc) &&
     /ipcMain\.handle\('autosave:delete'/.test(mainSrc) &&
     /ipcMain\.on\('autosave:flush-sync'/.test(mainSrc));

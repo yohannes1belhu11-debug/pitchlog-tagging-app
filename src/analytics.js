@@ -420,7 +420,7 @@
   function countTeamMetrics(recs) {
     var m = {
       goals: 0, shots: 0, shotsOnTarget: 0, shotsOffTarget: 0, shotsBlocked: 0,
-      shotsUnknownOutcome: 0, chances: 0, crosses: 0, corners: 0, fouls: 0,
+      shotsUnknownOutcome: 0, chances: 0, bigChances: 0, crosses: 0, corners: 0, fouls: 0,
       yellowCards: 0, redCards: 0, cardsUnknownSubtype: 0, substitutions: 0,
       passes: 0, successfulPasses: 0, unsuccessfulPasses: 0, passesUnknownOutcome: 0,
       progressivePasses: 0, lateralPasses: 0, backwardPasses: 0, longPasses: 0,
@@ -440,7 +440,12 @@
           else if (r.subtype === 'Blocked') m.shotsBlocked++;
           else m.shotsUnknownOutcome++;
           break;
-        case 'Chance': m.chances++; break;
+        case 'Chance':
+          m.chances++;
+          // W2-a (NC-5, schema v6): big chance = Size qualifier 'Big'.
+          // Unknown/absent Size stays unknown — never inferred (spec §4).
+          if (hasQual(r, 'Size', 'Big')) m.bigChances++;
+          break;
         case 'Cross': m.crosses++; break;
         case 'Corner': m.corners++; break;
         case 'Foul': m.fouls++; break;
@@ -496,6 +501,7 @@
       shotsBlocked: countEnv(m.shotsBlocked, shotOutcomeEx),
       shotsUnknownOutcome: countEnv(m.shotsUnknownOutcome),
       chances: countEnv(m.chances),
+      bigChances: countEnv(m.bigChances),
       crosses: countEnv(m.crosses),
       corners: countEnv(m.corners),
       fouls: countEnv(m.fouls),
@@ -1969,9 +1975,35 @@
     };
   }
 
+  // W2-a (NC-5, spec PitchLog-SESSION-SCHEMA-v1.0 §5.5): big-chance
+  // counting — the single implementation. A big chance is a Chance event
+  // whose qualifiers.Size is exactly 'Big' (schema v6 taxonomy); events
+  // without the qualifier are UNKNOWN (historical sessions), never
+  // inferred. total counts every big chance regardless of attribution;
+  // perPlayer keys on the RAW ev.playerId — the same identity the PS core
+  // uses — and only carries string ids (unattributed events stay out).
+  // Pure: no input mutation, deterministic (spec §6.2: no second
+  // implementation outside this module).
+  function countBigChances(events) {
+    var out = { total: 0, perPlayer: {} };
+    if (!Array.isArray(events)) return out;
+    events.forEach(function (ev) {
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return;
+      if (ev.label !== 'Chance') return;
+      if (!ev.qualifiers || typeof ev.qualifiers !== 'object' || Array.isArray(ev.qualifiers)) return;
+      if (ev.qualifiers.Size !== 'Big') return;
+      out.total++;
+      if (typeof ev.playerId === 'string' && ev.playerId) {
+        out.perPlayer[ev.playerId] = (out.perPlayer[ev.playerId] || 0) + 1;
+      }
+    });
+    return out;
+  }
+
   return {
     computeMatchAnalytics: computeMatchAnalytics,
     computeSpatialView: computeSpatialView,
+    countBigChances: countBigChances,
     VERSION: VERSION,
     SPEC: SPEC,
     SPATIAL_SPEC: SPATIAL_SPEC,

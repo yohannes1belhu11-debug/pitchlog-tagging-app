@@ -573,6 +573,7 @@
       ['Blocked shots', T1.our.shotsBlocked.value, T1.opponent.shotsBlocked.value],
       ['Shots unknown outcome', T1.our.shotsUnknownOutcome.value, T1.opponent.shotsUnknownOutcome.value],
       ['Chances', T1.our.chances.value, T1.opponent.chances.value],
+      ['Big chances', T1.our.bigChances.value, T1.opponent.bigChances.value],
       ['Crosses', T1.our.crosses.value, T1.opponent.crosses.value],
       ['Corners', T1.our.corners.value, T1.opponent.corners.value],
       ['Fouls', T1.our.fouls.value, T1.opponent.fouls.value],

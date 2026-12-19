@@ -91,7 +91,8 @@
     'zone_dl', 'zone_dc', 'zone_dr', 'zone_ml', 'zone_mc', 'zone_mr',
     'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
     'passes_with_end_location', 'progressive_passes', 'switches_of_play',
-    'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct'
+    'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct',
+    'big_chances'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -257,6 +258,9 @@
     cells.push(fmtInt(rec.metrics ? rec.metrics.duelsWon : null));
     cells.push(fmtInt(rec.metrics ? rec.metrics.duelsLost : null));
     cells.push(fmt1(rec.metrics && rec.metrics.duelSuccess ? rec.metrics.duelSuccess.value : null));
+    // W2-a tail (71) — big chances from the PS record (null discipline:
+    // engine absent → EMPTY cell; unknown Size never inferred).
+    cells.push(fmtInt(rec.metrics ? rec.metrics.bigChances : null));
     return cells;
   }
 
@@ -312,6 +316,9 @@
     cells.push(fmtInt(p.totals ? p.totals.duelsWon : null));
     cells.push(fmtInt(p.totals ? p.totals.duelsLost : null));
     cells.push(fmt1(p.percentages && p.percentages.duelSuccess ? p.percentages.duelSuccess.value : null));
+    // W2-a tail (71) — SEASON POOLED big chances (COUNT_KEYS sum over the
+    // player's records; null discipline as everywhere else).
+    cells.push(fmtInt(p.totals ? p.totals.bigChances : null));
     return cells;
   }
 

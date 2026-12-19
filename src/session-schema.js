@@ -1,0 +1,340 @@
+// PitchLog / MatchTag — session schema versioning (W2-a machinery).
+// =====================================================================
+// The session migration ladder MOVED VERBATIM from src/main.js (spec
+// PitchLog-SESSION-SCHEMA-v1.0 §5.1: no improvements while moving), plus
+// the new additive v5→v6 step (Chance gains `Size: {Big, Regular}`).
+//
+// WHY A SHARED MODULE: the ladder used to live in the Electron main
+// process ("the file-reading layer"), which left the WEB persistence
+// paths unmigrated — browser-shim.js autosave reads and (pre-W2-a) session
+// downloads carried no version stamp and no migration. Every persisted
+// consumer now delegates here:
+//   - Electron main (src/main.js) on session/autosave/multi-session load;
+//   - browser shim (src/browser-shim.js) on localStorage autosave read,
+//     and it stamps SESSION_SCHEMA_VERSION on every write/download.
+// UMD: window.SessionSchema in the renderer, module.exports in Node
+// (same wrapper as analytics.js). Pure: object transforms only, no I/O.
+//
+// Every persisted file (session JSON, squad JSON, autosave JSON, tag
+// library JSON) carries a `__schemaVersion` field. Files saved by the
+// original (pre-Phase-1C) app have no version field — those are treated
+// as version 0 and migrated to the current version on load.
+
+'use strict';
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.SessionSchema = factory();
+  }
+}(typeof self !== 'undefined' ? self : this, function () {
+
+var SPEC = 'PitchLog-SESSION-SCHEMA-v1.0';
+
+// W2-a v6 taxonomy step (spec §4): append the Size qualifier group to
+// every Chance-labelled tag that lacks one. Pure: returns a new array;
+// never mutates the input; non-object entries pass through untouched
+// (the caller's filter/normalizer owns sanitation). Label matching is
+// exact and case-sensitive.
+function upgradeTagsV6(tags) {
+  if (!Array.isArray(tags)) return tags;
+  return tags.map((t) => {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return t;
+    if (t.label !== 'Chance') return t;
+    const groups = Array.isArray(t.qualifierGroups) ? t.qualifierGroups : null;
+    if (groups && groups.some((g) => g && g.name === 'Size')) return t;
+    const clone = Object.assign({}, t);
+    clone.qualifierGroups = (groups ? groups.slice() : []).concat([
+      { name: 'Size', options: ['Big', 'Regular'] }
+    ]);
+    return clone;
+  });
+}
+
+// --- Schema versioning & migration ---
+//
+// Every persisted file (session JSON, squad JSON, autosave JSON, tag
+// library JSON) carries a `__schemaVersion` field. Files saved by the original (pre-Phase-1C) app
+// have no version field — those are treated as version 0 and migrated to
+// the current version on load. This establishes the framework for all
+// future schema changes: instead of silently breaking old files, the
+// migration function transforms them into the current shape before the
+// renderer ever sees them.
+//
+// Current schema version: 6
+//   - v0 → v1: add __schemaVersion; ensure events/tags/squad are arrays;
+//     normalize each event's optional fields with null defaults; ensure
+//     matchInfo is an object. No structural changes to user-facing data.
+//   - v1 → v2: convert event.player/playerOff/playerOn (snapshot objects
+//     {id, number, name}) to event.playerId/playerOffId/playerOnId
+//     (plain string references). This fixes the audit's R4 risk.
+//   - v2 → v3: add match-time fields to every event (videoTime, matchTime,
+//     matchSeconds, officialMinute, second, period) and add matchClock
+//     object to the session. Also adds team, sequenceId, and score-before
+//     fields to events. The legacy `time` field is preserved for backward
+//     compatibility.
+//   - v3 → v4 (R1): add the first-class `outcome` field to every event
+//     (null default). Stored values are only 'SUCCESS' | 'FAILURE' | null
+//     — never free-form strings, never in qualifiers{}. Migration NEVER
+//     infers SUCCESS/FAILURE from historical data (a v3 Pass qualifier
+//     'Outcome: Successful' stays a qualifier — untouched) and never
+//     alters any other event field: it only adds outcome: null to events
+//     that lack the field.
+//   - v4 → v5 (Stage 8): add the optional `endLocation` field to every
+//     event (null default). A stored value is accepted only if it is an
+//     object with finite numeric `x` and `y`; anything else (wrong shape,
+//     non-numeric, string-encoded, array) is migrated to `null`. Migration
+//     NEVER infers an end location from `location`, qualifiers, or any
+//     other field, and never alters any other event field.
+//   - v5 → v6 (W2-a / NC-5): the DEFAULT Chance taxonomy gains the
+//     qualifier group `Size: {Big, Regular}` in every embedded tag
+//     library (see upgradeTagsV6 below). Tags only — events are never
+//     touched and nothing is inferred from history.
+//
+// Migration runs in the main process (the file-reading layer) so the
+// renderer always receives data at the current schema version and never
+// has to worry about legacy formats.
+
+const SESSION_SCHEMA_VERSION = 6;
+
+// Migrate a session object (from file:loadSession, file:loadMultipleSessions,
+// or autosave:read) to CURRENT_SCHEMA_VERSION. Returns the migrated object
+// or throws if the file is from a newer schema version than this app supports.
+function migrateSessionData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid session data: expected a JSON object.');
+  }
+
+  const fileVersion = (typeof data.__schemaVersion === 'number') ? data.__schemaVersion : 0;
+
+  if (fileVersion > SESSION_SCHEMA_VERSION) {
+    throw new Error(
+      'This session was saved by a newer version of MatchTag ' +
+      '(schema v' + fileVersion + '). This app supports up to v' +
+      SESSION_SCHEMA_VERSION + '. Please update MatchTag to load it.'
+    );
+  }
+
+  if (fileVersion === SESSION_SCHEMA_VERSION) {
+    return data; // already current
+  }
+
+  // --- v0 → v1 migration ---
+  let migrated = Object.assign({}, data);
+  migrated.__schemaVersion = 1;
+
+  // Ensure top-level arrays exist
+  if (!Array.isArray(migrated.events)) migrated.events = [];
+  if (!Array.isArray(migrated.tags)) migrated.tags = [];
+  if (!Array.isArray(migrated.squad)) migrated.squad = [];
+
+  // Ensure matchInfo is an object (the renderer merges it onto blankMatchInfo)
+  if (!migrated.matchInfo || typeof migrated.matchInfo !== 'object' || Array.isArray(migrated.matchInfo)) {
+    migrated.matchInfo = {};
+  }
+
+  // Normalize each event: ensure required fields and null-default optional fields.
+  // This centralizes the defensive coalescing that the renderer previously did
+  // inline, so loaded data is always well-formed regardless of file origin.
+  migrated.events = migrated.events.map((ev) => {
+    if (!ev || typeof ev !== 'object' || Array.isArray(ev)) {
+      // Skip non-object entries (corrupt file); they'll be filtered below
+      return null;
+    }
+    const normalized = {
+      id: (typeof ev.id === 'number' && isFinite(ev.id)) ? ev.id : 0,
+      time: (typeof ev.time === 'number' && isFinite(ev.time)) ? ev.time : 0,
+      label: (typeof ev.label === 'string') ? ev.label : 'Unknown',
+      subtype: ev.subtype ?? null,
+      qualifiers: (ev.qualifiers && typeof ev.qualifiers === 'object' && !Array.isArray(ev.qualifiers)) ? ev.qualifiers : {},
+      location: (ev.location && typeof ev.location === 'object' && !Array.isArray(ev.location) && typeof ev.location.x === 'number' && typeof ev.location.y === 'number') ? { x: ev.location.x, y: ev.location.y } : null,
+      player: ev.player ?? null,
+      playerOff: ev.playerOff ?? null,
+      playerOn: ev.playerOn ?? null,
+      side: ev.side ?? null,
+      isInterval: ev.isInterval === true
+    };
+    if (normalized.isInterval) {
+      normalized.startTime = (typeof ev.startTime === 'number' && isFinite(ev.startTime)) ? ev.startTime : normalized.time;
+      normalized.endTime = (typeof ev.endTime === 'number' && isFinite(ev.endTime)) ? ev.endTime : normalized.time;
+    }
+    // Preserve any other fields the migration doesn't know about (forward-compat)
+    Object.keys(ev).forEach((k) => {
+      if (!(k in normalized)) normalized[k] = ev[k];
+    });
+    return normalized;
+  }).filter(Boolean);
+
+  // Normalize squad entries
+  migrated.squad = migrated.squad.map((p) => {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    return {
+      id: (typeof p.id === 'string') ? p.id : ('player_' + Math.random().toString(36).slice(2, 10)),
+      number: (typeof p.number === 'string') ? p.number : String(p.number ?? ''),
+      name: (typeof p.name === 'string') ? p.name : 'Unknown'
+    };
+  }).filter(Boolean);
+
+  // --- v1 → v2 migration: convert player snapshots to playerId references ---
+  //
+  // v1 events stored player/playerOff/playerOn as snapshot objects:
+  //   { id: 'player_3', number: '10', name: 'Abebe Bikila' }
+  //
+  // v2 events store playerId/playerOffId/playerOnId as plain strings:
+  //   'player_3'
+  //
+  // The renderer resolves the ID to the current squad entry at display time,
+  // so renaming a player in the squad now updates all past events. If the
+  // player no longer exists in the squad, the renderer shows "Unknown player".
+  //
+  // This migration extracts the ID from the snapshot and drops the snapshot.
+  // It handles: valid snapshots, null, missing fields, and corrupt entries.
+  if (migrated.__schemaVersion < 2) {
+    migrated.events = migrated.events.map((ev) => {
+      const v2 = Object.assign({}, ev);
+
+      // Convert player snapshot → playerId
+      if ('playerId' in v2) {
+        // Already has playerId (forward-compatible) — ensure it's a string or null
+        v2.playerId = (typeof v2.playerId === 'string') ? v2.playerId : null;
+      } else if (ev.player && typeof ev.player === 'object' && !Array.isArray(ev.player) && typeof ev.player.id === 'string') {
+        v2.playerId = ev.player.id;
+      } else {
+        v2.playerId = null;
+      }
+      delete v2.player;
+
+      // Convert playerOff snapshot → playerOffId
+      if ('playerOffId' in v2) {
+        v2.playerOffId = (typeof v2.playerOffId === 'string') ? v2.playerOffId : null;
+      } else if (ev.playerOff && typeof ev.playerOff === 'object' && !Array.isArray(ev.playerOff) && typeof ev.playerOff.id === 'string') {
+        v2.playerOffId = ev.playerOff.id;
+      } else {
+        v2.playerOffId = null;
+      }
+      delete v2.playerOff;
+
+      // Convert playerOn snapshot → playerOnId
+      if ('playerOnId' in v2) {
+        v2.playerOnId = (typeof v2.playerOnId === 'string') ? v2.playerOnId : null;
+      } else if (ev.playerOn && typeof ev.playerOn === 'object' && !Array.isArray(ev.playerOn) && typeof ev.playerOn.id === 'string') {
+        v2.playerOnId = ev.playerOn.id;
+      } else {
+        v2.playerOnId = null;
+      }
+      delete v2.playerOn;
+
+      return v2;
+    });
+    migrated.__schemaVersion = 2;
+  }
+
+  // --- v2 → v3 migration: add match-time fields to events + matchClock ---
+  if (migrated.__schemaVersion < 3) {
+    migrated.events = migrated.events.map((ev) => {
+      const v3 = Object.assign({}, ev);
+      const time = (typeof ev.time === 'number' && isFinite(ev.time)) ? ev.time : 0;
+      if (!('videoTime' in v3)) v3.videoTime = null;
+      if (!('matchTime' in v3)) v3.matchTime = time;
+      if (!('matchSeconds' in v3)) v3.matchSeconds = Math.floor(time);
+      if (!('officialMinute' in v3)) v3.officialMinute = Math.ceil(time / 60);
+      if (!('second' in v3)) v3.second = Math.floor(time) % 60;
+      if (!('period' in v3)) v3.period = '2H';
+      // Team ownership is only assigned when the legacy `side` evidence
+      // supports it: 'for' → 'our', 'against' → 'opponent'. A neutral,
+      // unknown, or missing side yields team = null — the schema's explicit
+      // "unknown" value (new events already carry team:null via the
+      // defensive branch in buildEventBase, and every consumer — full-
+      // analysis CSV `ev.team||''`, touchline `ev.team==='opponent'` —
+      // treats null as unknown). The original legacy `side` value is
+      // always preserved; migration never invents team ownership.
+      if (!('team' in v3)) v3.team = ev.side === 'for' ? 'our' : (ev.side === 'against' ? 'opponent' : null);
+      if (!('sequenceId' in v3)) v3.sequenceId = null;
+      if (!('scoreForBefore' in v3)) v3.scoreForBefore = 0;
+      if (!('scoreAgainstBefore' in v3)) v3.scoreAgainstBefore = 0;
+      return v3;
+    });
+    if (!migrated.matchClock || typeof migrated.matchClock !== 'object') {
+      migrated.matchClock = {
+        clockStartedAt: null, clockBaseSeconds: 0, clockRunning: false,
+        period: 'PRE_MATCH', scoreFor: 0, scoreAgainst: 0,
+        videoSyncOffset: 0, selectedTeam: 'our', selectedPlayerId: null,
+        activeSequenceId: null, nextSequenceNumber: 1
+      };
+    }
+    migrated.__schemaVersion = 3;
+  }
+
+  // --- v3 → v4 migration: add the first-class outcome field (R1) ---
+  //
+  // Every event gains `outcome` with an explicit null default. The rule is
+  // strictly additive: only events that lack the field get outcome: null;
+  // nothing else on any event is read, derived, or rewritten. In particular
+  // NO outcome is ever inferred from history — not from qualifiers (a v3
+  // Pass's 'Outcome: Successful' qualifier remains exactly that qualifier),
+  // not from labels, not from subtypes. A pre-existing outcome value on a
+  // forward-edited file is carried through verbatim (same preserve-unknown-
+  // fields philosophy as the v2/v3 steps); semantic validation of the
+  // stored value ('SUCCESS' | 'FAILURE' | null) is the analytics layer's
+  // data-quality job, not the migration's.
+  if (migrated.__schemaVersion < 4) {
+    migrated.events = migrated.events.map((ev) => {
+      const v4 = Object.assign({}, ev);
+      if (!('outcome' in v4)) v4.outcome = null;
+      return v4;
+    });
+    migrated.__schemaVersion = 4;
+  }
+
+  // --- v4 → v5 migration (Stage 8): add the optional endLocation field ---
+  //
+  // Every event gains `endLocation` with an explicit null default. The
+  // acceptance rule is strict (spec §4): a stored value is kept only if it
+  // is an object (not an array) with finite numeric `x` and `y` — it is
+  // re-stored as a plain { x, y } pair; ANYTHING else (wrong shape,
+  // non-numeric, string-encoded, array, non-finite) is migrated to null.
+  // Migration NEVER infers an end location from `location`, qualifiers, or
+  // any other field, and never alters any other event field — unknown keys
+  // are carried through verbatim (same preserve philosophy as every step).
+  if (migrated.__schemaVersion < 5) {
+    migrated.events = migrated.events.map((ev) => {
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ev;
+      const v5 = Object.assign({}, ev);
+      const end = v5.endLocation;
+      const valid = (end && typeof end === 'object' && !Array.isArray(end) &&
+        typeof end.x === 'number' && isFinite(end.x) &&
+        typeof end.y === 'number' && isFinite(end.y));
+      v5.endLocation = valid ? { x: end.x, y: end.y } : null;
+      return v5;
+    });
+    migrated.__schemaVersion = 5;
+  }
+
+
+  // --- v5 → v6 migration (W2-a / NC-5): Chance gains the Size qualifier group ---
+  //
+  // Additive taxonomy change on the payload's EMBEDDED TAG LIBRARY ONLY:
+  // every usable tag labelled exactly 'Chance' that has no 'Size' qualifier
+  // group gains { name: 'Size', options: ['Big', 'Regular'] } (custom
+  // Chance-labelled tags included — the analytics read label === 'Chance').
+  // EVENTS ARE NEVER TOUCHED: no Size is injected into any event's
+  // qualifiers, nothing is inferred from history (the R1 migration law
+  // carries through), historical Chance events simply have no Size value —
+  // the analytics "unknown" bucket. All other tag fields pass through
+  // verbatim; the input is never mutated; re-running on a v6 payload is a
+  // no-op (the early return above already guards that).
+  if (migrated.__schemaVersion < 6) {
+    migrated.tags = upgradeTagsV6(migrated.tags);
+    migrated.__schemaVersion = 6;
+  }
+
+  return migrated;
+}
+  return {
+    SPEC: SPEC,
+    SESSION_SCHEMA_VERSION: SESSION_SCHEMA_VERSION,
+    migrateSessionData: migrateSessionData,
+    upgradeTagsV6: upgradeTagsV6
+  };
+}));

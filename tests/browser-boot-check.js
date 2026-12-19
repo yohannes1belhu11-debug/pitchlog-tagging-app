@@ -53,7 +53,7 @@ const read = (f) => fs.readFileSync(path.join(srcDir, f), 'utf-8');
 // index.html script order (§18 slot law): engines → projections → shim →
 // renderer. The shim MUST precede renderer.js and follow every module.
 const BOOT_ORDER = [
-  'integrity.js', 'roster.js', 'tag-core.js', 'analytics.js', 'analytics-view.js', 'player-season.js',
+  'integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'analytics-view.js', 'player-season.js',
   'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js',
   'season-csv.js', 'match-analysis.js', 'browser-shim.js', 'renderer.js'
 ];
@@ -135,7 +135,8 @@ async function bootOpaque() {
     const raw = win.localStorage.getItem('matchtag.browser.autosave');
     ok('BB-A5 autosave lands in REAL localStorage (key-level proof)', typeof raw === 'string' && raw.includes('"probe":"b1"'));
     const r = await win.matchtag.autosaveRead();
-    ok('BB-A6 autosaveRead round-trips the payload', JSON.stringify(r) === JSON.stringify(payload));
+    ok('BB-A6 autosaveRead round-trips the payload (stamped at the shared schema version — W2-a spec §5.3)',
+      JSON.stringify(r) === JSON.stringify(Object.assign({}, payload, { __schemaVersion: win.SessionSchema.SESSION_SCHEMA_VERSION })));
     const d = await win.matchtag.autosaveDelete();
     ok('BB-A7 autosaveDelete clears the key (read → null)', d.ok === true && (await win.matchtag.autosaveRead()) === null);
     // Squad + tag library round-trips.
@@ -165,8 +166,8 @@ async function bootOpaque() {
     ok('BB-B2 file:// boot completes with ZERO errors', errors.length === 0, errors.slice(0, 2).join(' | '));
     const payload = { probe: 'opaque', version: 3 };
     await win.matchtag.autosaveWrite(clone(payload));
-    ok('BB-B3 session-only autosave round-trip works on the fallback backend',
-      JSON.stringify(await win.matchtag.autosaveRead()) === JSON.stringify(payload));
+    ok('BB-B3 session-only autosave round-trip works on the fallback backend (stamped — W2-a spec §5.3)',
+      JSON.stringify(await win.matchtag.autosaveRead()) === JSON.stringify(Object.assign({}, payload, { __schemaVersion: win.SessionSchema.SESSION_SCHEMA_VERSION })));
     let threw = false;
     try { win.localStorage.getItem('x'); } catch (e) { threw = true; }
     ok('BB-B4 the origin is genuinely opaque (localStorage throws — fallback is load-bearing)', threw);

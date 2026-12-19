@@ -699,6 +699,14 @@
        shape, zone geometry, qualifiers parser. Loaded before the engines
        and renderer.js (thin same-name delegates). -->
   <script src="tag-core.js"></script>
+  <!-- W2-a (session schema machinery): the session migration ladder moved
+       verbatim from main.js + the additive v5→v6 step (Chance gains
+       Size: Big/Regular). Pure UMD (window.SessionSchema); every
+       persistence consumer delegates here — Electron main (require), the
+       browser shim (autosave read/write stamps), and the renderer
+       (global-library load upgrade). Loaded after tag-core.js, before
+       every consumer (shim, renderer). -->
+  <script src="session-schema.js"></script>
   <script src="analytics.js"></script>
   <!-- W2-f increment 1 (renderer decomposition): pure analytics/spatial
        presentation builders (window.AnalyticsView) extracted from

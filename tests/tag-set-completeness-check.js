@@ -124,15 +124,18 @@ section('STATIC — F1.5 wiring (source-level checks)');
   // Stage 8 V1.1 delta (spec §19): Cross and Key Pass carry the authorized
   // optional `endPoint: true` flag (spec §5) — the ONLY allowed extra field;
   // the shape stays otherwise exact and the other nine stay bare.
-  const newFlat = NEW_11.every((l) =>
+  // W2-a (PitchLog-SESSION-SCHEMA-v1.0 §5.4): Chance is the AUTHORIZED
+  // exception to the flat law — it carries the single-select Size group
+  // (NC-5). The other ten entries stay bare.
+  const newFlat = NEW_11.filter((l) => l !== 'Chance').every((l) =>
     new RegExp("\\{ label: '" + l.replace(/[.*+?^${}()|\\[\\]\\\\]/g, '\\\\$&') + "', key: '[^']*'(, endPoint: true)? \\},?\\s*(\\n|$|//|$)").test(tagsSrc));
-  const noRich = NEW_11.every((l) => {
+  const noRich = NEW_11.filter((l) => l !== 'Chance').every((l) => {
     const idx = tagsSrc.indexOf("label: '" + l + "'");
     const entryEnd = tagsSrc.indexOf('},', idx) > -1 ? Math.min(tagsSrc.indexOf('},', idx), idx + 60) : idx + 60;
     const entry = tagsSrc.slice(idx, entryEnd);
     return !/subtypes|qualifierGroups|interval|substitution/.test(entry);
   });
-  ok('TS-S3: the 11 new entries are FLAT tags (spec §1.5 fidelity)',
+  ok('TS-S3: the 11 new entries are FLAT tags except Chance (W2-a Size group — PitchLog-SESSION-SCHEMA-v1.0 §5.4)',
     newFlat && noRich, 'newFlat=' + newFlat + ' noRich=' + noRich);
 
   ok('TS-S4: key map — original 8 keep keys 1-8, Press=9, Duel=0, others keyless',
@@ -203,8 +206,9 @@ section('STATIC — F1.5 wiring (source-level checks)');
   ok('TS-S13: metric-spec §1.5 still declares the 11 labels flat (no taxonomy invention)',
     /none — flat tags/.test(spec15) && spec15.indexOf('Chance') > -1);
 
-  ok('TS-S14: schema version pinned at v5 (R1 outcome bump, then the Stage 8 endLocation bump; tags remain session data — spec §19)',
-    /CURRENT_SCHEMA_VERSION = 5/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8')));
+  ok('TS-S14: schema version pinned at v6 (R1 outcome, Stage 8 endLocation, then the W2-a Chance Size bump; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+    /CURRENT_SCHEMA_VERSION = SessionSchema.SESSION_SCHEMA_VERSION/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8')) &&
+    /SESSION_SCHEMA_VERSION = 6;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
 }
 
 // ---------------------------------------------------------------------------

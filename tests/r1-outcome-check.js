@@ -101,7 +101,7 @@ function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 if (main) {
   // Stage 8 V1.1 delta (spec §19): the version pin tracks the authorized
   // bump chain (R1 → 4, Stage 8 endLocation → 5).
-  ok('A1: schema version is now 5 (v3→v4 introduced by R1; v4→v5 by the Stage 8 endLocation field)', main.CURRENT_SCHEMA_VERSION === 5, 'version=' + main.CURRENT_SCHEMA_VERSION);
+  ok('A1: schema version is now 6 (R1 outcome, Stage 8 endLocation, then the W2-a Chance Size bump — ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)', main.CURRENT_SCHEMA_VERSION === 6, 'version=' + main.CURRENT_SCHEMA_VERSION);
 
   // A v3 session exactly like one the previous app would save: mixed labels,
   // a Pass with the QUALIFIER-based outcome (which must stay a qualifier),
@@ -123,7 +123,7 @@ if (main) {
   let m = null, threw = false;
   try { m = main.migrateSessionData(clone(v3Session)); } catch (e) { threw = true; console.log('  threw: ' + e.message); }
   ok('A2 (test 1): v3 → v4 migration succeeds without throwing', !threw && !!m);
-  ok('A3 (test 1): migrated file is stamped schema v5 (outcome null + endLocation null added)', m && m.__schemaVersion === 5 && m.events.every((e) => e.outcome === null && e.endLocation === null), 'version=' + (m && m.__schemaVersion));
+  ok('A3 (test 1): migrated file is stamped schema v6 (outcome null + endLocation null added; W2-a tags step)', m && m.__schemaVersion === 6 && m.events.every((e) => e.outcome === null && e.endLocation === null), 'version=' + (m && m.__schemaVersion));
   ok('A4 (test 2): every existing event receives outcome=null',
     m && m.events.length === 4 && m.events.every((e) => e.outcome === null),
     m && m.events.map((e) => String(e.outcome)).join(','));
@@ -162,24 +162,24 @@ if (main) {
       JSON.stringify(m.matchInfo) === JSON.stringify(v3Session.matchInfo) &&
       m.matchClock.period === '2H' && m.matchClock.scoreFor === 1 && m.matchClock.activeSequenceId === 'SEQ-001');
 
-  // Forward-version refusal must still work (the probe is now v6 — v5 is
-  // the current version since Stage 8; spec §19 delta).
+  // Forward-version refusal must still work (the probe is now v7 — v6 is
+  // the current version since W2-a; spec §19 delta).
   let refused = false;
-  try { main.migrateSessionData({ __schemaVersion: 6, events: [] }); } catch (e) { refused = /newer version/.test(String(e.message)); }
-  ok('A10 (test 4): forward-version refusal still throws for schema v6', refused);
+  try { main.migrateSessionData({ __schemaVersion: 7, events: [] }); } catch (e) { refused = /newer version/.test(String(e.message)); }
+  ok('A10 (test 4): forward-version refusal still throws for schema v7', refused);
 
   // The whole chain still works from v0 (pre-versioning) files.
   let m0 = null;
   try { m0 = main.migrateSessionData({ events: [{ id: 1, time: 5, label: 'Duel', side: 'for' }], tags: [], squad: [], matchInfo: {} }); } catch (e) { m0 = null; }
-  ok('A11: v0 legacy file migrates through the full chain to v5 with outcome=null and endLocation=null',
-    m0 && m0.__schemaVersion === 5 && m0.events.length === 1 && m0.events[0].outcome === null && m0.events[0].endLocation === null);
+  ok('A11: v0 legacy file migrates through the full chain to v6 with outcome=null and endLocation=null',
+    m0 && m0.__schemaVersion === 6 && m0.events.length === 1 && m0.events[0].outcome === null && m0.events[0].endLocation === null);
 
   // v4 is idempotent: current files come back unchanged (no re-migration).
   const v4Session = clone(m);
   let m4 = null;
   try { m4 = main.migrateSessionData(v4Session); } catch (e) { m4 = null; }
   ok('A12: current-version file loads idempotently (no re-migration, values preserved)',
-    m4 && m4.__schemaVersion === 5 && m4.events.every((e) => e.outcome === null && e.endLocation === null));
+    m4 && m4.__schemaVersion === 6 && m4.events.every((e) => e.outcome === null && e.endLocation === null));
 
   // v4 files with real outcome values round-trip through the loader as-is.
   const v4WithOutcomes = {

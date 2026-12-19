@@ -81,7 +81,20 @@
     // keys, giving the two highest-frequency out-of-possession actions
     // keyboard parity with the core eight); the rest are keyless, like
     // user-created custom tags without a key.
-    { label: 'Chance', key: '' },
+    // W2-a (NC-5, schema v6 — PitchLog-SESSION-SCHEMA-v1.0): Chance is the
+    // FIRST analytics-canonical label to leave the flat §1.5 shape — it
+    // gains the single-select `Size: {Big, Regular}` group so big chances
+    // are separable from chances created (metric-spec NC-5). The F1.5
+    // "flat tags" law above predates the scheduled wave-2 taxonomy change;
+    // historical events without a Size value stay UNKNOWN (the migration
+    // and analytics never infer). W2-b (Press Context) and W2-c (Goal
+    // own-goal) follow on the same machinery.
+    {
+      label: 'Chance', key: '',
+      qualifierGroups: [
+        { name: 'Size', options: ['Big', 'Regular'] }
+      ]
+    },
     { label: 'Cross', key: '', endPoint: true },
     { label: 'Key Pass', key: '', endPoint: true },
     { label: 'Press', key: '9' },
@@ -2117,9 +2130,19 @@
       // with a non-empty string label) and sanitized with the SAME
       // normalizer as session tags; shortcut fields load exactly as
       // stored (no silent mutation), unknown per-tag fields pass through.
-      tags = lib.tags
+      const sanitized = lib.tags
         .filter((t) => t && typeof t === 'object' && typeof t.label === 'string' && t.label)
         .map(normalizeTagFields);
+      // W2-a (schema v6): the loaded library then passes through the
+      // ADDITIVE taxonomy upgrade — a pre-v6 library's flat Chance gains
+      // `Size: {Big, Regular}` (spec §5.4; persisted upgraded on the next
+      // tag op per the standing R2-E rulings). Loaded SESSION libraries
+      // are authoritative and get the group through the v6 migration
+      // instead — no second upgrade call here by design. Module missing →
+      // bridge-grade degradation, never a crash.
+      tags = (window.SessionSchema && typeof window.SessionSchema.upgradeTagsV6 === 'function')
+        ? window.SessionSchema.upgradeTagsV6(sanitized)
+        : sanitized;
     }
     // Materialize the library shadow either way — it is the mirror target
     // for global-scope ops and the upsert base for session-scope ops.

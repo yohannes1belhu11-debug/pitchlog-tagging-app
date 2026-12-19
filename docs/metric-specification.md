@@ -84,7 +84,7 @@ There is **no global outcome model**. Outcome is represented inconsistently acro
 | `Pass` | qualifier `Outcome: Successful/Unsuccessful` | optional |
 | `Possession` | qualifier `Ended by: Shot/Turnover/Foul won/Out of play` | optional |
 | `Card` | subtype `Yellow`/`Red` | optional |
-| `Chance`, `Cross`, `Key Pass`, `Press`, `Press Win`, `Turnover`, `Recovery`, `Interception`, `Duel`, `Positive Transition`, `Negative Transition` | **none — flat tags** | n/a |
+| `Chance`, `Cross`, `Key Pass`, `Press`, `Press Win`, `Turnover`, `Recovery`, `Interception`, `Duel`, `Positive Transition`, `Negative Transition` | **none — flat tags** (amended W2-a 2026-12-18: `Chance` now carries `Size: Big/Regular` — schema v6, PitchLog-SESSION-SCHEMA-v1.0 §5.4; the other ten stay flat) | n/a |
 
 **Consequence for the spec:** every outcome-based metric must be defined so that events with a missing outcome fall into an explicit *Unknown* bucket that is counted and reported, never silently re-classified (Principle P4, §2).
 
@@ -885,6 +885,8 @@ Each entry: why it fails, what data is needed, whether it could reasonably be ad
 **NC-4 Distance covered, sprint counts, physical load.** Why: no tracking data; event locations are isolated optional points, not trajectories. Needed: player tracking (optical/wearable). Later: out of PitchLog's event-data scope.
 
 **NC-5 "Big Chances" and "Chances Created" as two separate metrics.** Why: one flat `Chance` label serves both concepts; nothing distinguishes magnitude or creator/finisher perspective. Needed: qualifiers on Chance (e.g. `Size: Big/Regular`, `Perspective: For/Against`, or a `Chance Created` label distinct from `Chance`). Later: trivially feasible as a tagging-model change (new qualifier group), but that is a taxonomy change which this task forbids — recorded as a recommendation only (see §14).
+
+**AMENDMENT (W2-a, 2026-12-18 — PitchLog-SESSION-SCHEMA-v1.0):** the scheduled taxonomy change has been applied as schema v6: `Chance` now ships with the single-select qualifier group `Size: {Big, Regular}` (migration is additive-only; historical events without a Size value stay UNKNOWN and are never inferred). **Big chances** are therefore computable: Chance events with `qualifiers.Size === 'Big'` (analytics row + season-export `big_chances` column). The **Perspective** group was rejected as redundant with the existing event `team` field, and the **Chance Created** split remains open — the flat Chance count still serves "chances created"; a creator/finisher-perspective split would need a product call (owner) and is NOT part of W2-a.
 
 **NC-6 Final Third Entries.** Why: an entry is a boundary-crossing of the ball's position; PitchLog stores at most one optional point per event and no consecutive ball position. Needed: ball-position timeline or pass end-locations. Later: feasible with pass end-location fields (also unlocks NC-8/NC-9 partially).
 

@@ -336,7 +336,8 @@ percentages. `minutes_est` is the season estimated-minutes rollup.
     { "name": "final_third_entries", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "Stage 8 — Final-Third Entries (via pass): third-crossing rule, side-aware under T2" },
     { "name": "duels_won", "type": "int", "empty": "no tagged data / engine unavailable (never fabricated)", "notes": "D3 — Duel events with outcome SUCCESS for this player's slice; exact-string-equality counting" },
     { "name": "duels_lost", "type": "int", "empty": "no tagged data / engine unavailable (never fabricated)", "notes": "D3 — Duel events with outcome FAILURE for this player's slice" },
-    { "name": "duel_success_pct", "type": "decimal", "empty": "no duel outcome data (successPct null — never a fabricated 0%)", "notes": "D3 — pooled %, 1 decimal — not an average of per-match %" }
+    { "name": "duel_success_pct", "type": "decimal", "empty": "no duel outcome data (successPct null — never a fabricated 0%)", "notes": "D3 — pooled %, 1 decimal — not an average of per-match %" },
+    { "name": "big_chances", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-a — Chance events whose Size qualifier is exactly 'Big' (schema v6); historical events without a Size value are UNKNOWN and never counted" }
   ]
 }
 ```
