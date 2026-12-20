@@ -322,7 +322,7 @@ ok('W2B-S5.10 dictionary documents counter_presses (after own_goals)',
   dictSrc.indexOf('"name": "own_goals"') < dictSrc.indexOf('"name": "counter_presses"'));
 const psdSrc = fs.readFileSync(path.join(docsDir, 'player-season-data-specification.md'), 'utf-8');
 ok('W2B-S5.11 PSD §8.2 column list ends with big_chances, own_goals, counter_presses',
-  /Columns \(exact, ordered\): `[^`]*big_chances, own_goals, counter_presses`/.test(psdSrc));
+  /Columns \(exact, ordered\): `[^`]*big_chances, own_goals, counter_presses(, minutes)?`/.test(psdSrc));
 const specSrc = fs.readFileSync(path.join(docsDir, 'press-context-specification.md'), 'utf-8');
 ok('W2B-S5.12 the W2-b spec file exists with its spec id',
   specSrc.includes('PitchLog-PRESS-CONTEXT-v1.0'));

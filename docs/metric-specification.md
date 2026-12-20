@@ -101,6 +101,8 @@ There is **no global outcome model**. Outcome is represented inconsistently acro
 - Squad is a global list, not per-match. `matchInfo.startingXI` maps formation positions (GK/RB/CB… from a fixed formation list, lines 397–405) to playerIds.
 - **There is no minutes-played tracking, no on-pitch intervals, and no automatic substitution-derived playing time.** (Consequence: player per-90 metrics are not computable — §7, NC-13.)
 
+**AMENDMENT (W2-d, 2026-12-20 — PitchLog-MINUTES-EXPORT-v1.0):** this ruling is STALE as written — the player-season data specification (PSD) has since shipped a tiered minutes derivation (`computeMinutes`: RELIABLE / ESTIMATED / UNAVAILABLE with reason codes, on-pitch intervals and the MINUTES_STANDARDS basis, derived from Sub events, red-card off-markers and the FT marker) and a per-90 block keyed on RELIABLE seconds. What NC-13 lacked was the EXPORT surface: the season CSV now carries `minutes` (per-match tracked value; season pooled reliable + estimated), closing the ruling's operational gap. No tagging duty is introduced.
+
 ### 1.8 Location representation
 
 - `ev.location`: `{ x, y }` each in [0,1], **optional** (default `null`), set by clicking the pitch in the detail panel (desktop) or tapping the touchline pitch on the most recent event (line 3017).
@@ -630,6 +632,8 @@ Raw counts directly count tagged events. Each metric counts one label (or one ex
 **Data Requirement:** startingXI, Sub events.
 **Confidence / Limitation:** approximate: startingXI entries with empty playerId are unresolved (counted as "lineup slot empty" audit flag); no minutes (NC-13) → **not** a denominator for per-90.
 
+**AMENDMENT (W2-d, 2026-12-20 — PitchLog-MINUTES-EXPORT-v1.0):** minutes are now derived (PSD `computeMinutes`, quality-tiered) and exported (season CSV `minutes`); per-90 remains keyed on RELIABLE seconds only, exactly as the PSD gates it — the "not a denominator" rule is superseded for RELIABLE-minute matches.
+
 #### M-G2 Player Event Counts (family)
 
 **Definition:** For each player and each label: the number of that player's events (playerId partition), with the unattributed bucket.
@@ -1083,5 +1087,7 @@ The code enforces **none** of these; they are operator conventions. Metrics are 
 **Level 3:** context operators CT-ZONE / CT-THIRD / CT-CHANNEL / CT-STATE / CT-PERIOD / CT-MINBIN / CT-PLAYER / CT-SEQ / CT-MATCH + the sanctioned matrix (§6), including the named instances *Shots while Losing*, *Press Wins while Drawing*, *Shots in Attacking Third*, *Final-Third Tagged Events*, *Turnovers in Defensive Third*.
 
 **NOT CURRENTLY COMPUTABLE:** NC-1 possession % · NC-2 ball-in-play time · NC-3 PPDA · NC-4 physical load · NC-5 big chances vs chances created (as separate metrics) · NC-6 final third entries · NC-7 switches · NC-8 progressive distance / line-breaks · NC-9 counter-press (distinct) · NC-10 press triggers · NC-11 duel wins/losses · NC-12 pressing success vs opportunities · NC-13 player minutes / per-90 · NC-14 own goals · NC-15 numerical advantage · NC-16 xG/xA · NC-17 untagged-universe extrapolation · NC-18 field tilt.
+
+**AMENDMENT (W2-d, 2026-12-20 — PitchLog-MINUTES-EXPORT-v1.0):** NC-13 player minutes / per-90 has left this list for the tagged universe: the PSD derives tiered minutes (RELIABLE / ESTIMATED / UNAVAILABLE) and per-90 (RELIABLE seconds), and the season CSV now exports `minutes`. The remaining entries stand.
 
 — END OF SPECIFICATION —
