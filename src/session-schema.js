@@ -52,6 +52,7 @@ function applyGroup(tags, label, group) {
 
 var SIZE_GROUP_W2A = { name: 'Size', options: ['Big', 'Regular'] };
 var OG_GROUP_W2C = { name: 'Own goal', options: ['Yes'] };
+var CTX_GROUP_W2B = { name: 'Context', options: ['Set press', 'Counter-press', 'Rest-defence'] };
 
 // W2-a v6 taxonomy step (spec §4): append the Size qualifier group to
 // every Chance-labelled tag that lacks one. Thin wrapper over applyGroup —
@@ -69,6 +70,15 @@ function upgradeTagsV7(tags) {
   return applyGroup(applyGroup(tags, 'Chance', SIZE_GROUP_W2A), 'Goal', OG_GROUP_W2C);
 }
 
+// W2-b v8 taxonomy step (spec PitchLog-PRESS-CONTEXT-v1.0 §4): applies ALL
+// authorized taxonomy rules in version order — Chance/Size (v6), Goal/Own
+// goal (v7), Press/Context (v8). Idempotent subsumption chain: a v7 library
+// gains only the Press group, older libraries gain everything they lack,
+// an upgraded library is untouched.
+function upgradeTagsV8(tags) {
+  return applyGroup(applyGroup(applyGroup(tags, 'Chance', SIZE_GROUP_W2A), 'Goal', OG_GROUP_W2C), 'Press', CTX_GROUP_W2B);
+}
+
 // --- Schema versioning & migration ---
 //
 // Every persisted file (session JSON, squad JSON, autosave JSON, tag
@@ -79,7 +89,7 @@ function upgradeTagsV7(tags) {
 // migration function transforms them into the current shape before the
 // renderer ever sees them.
 //
-// Current schema version: 7
+// Current schema version: 8
 //   - v0 → v1: add __schemaVersion; ensure events/tags/squad are arrays;
 //     normalize each event's optional fields with null defaults; ensure
 //     matchInfo is an object. No structural changes to user-facing data.
@@ -117,7 +127,7 @@ function upgradeTagsV7(tags) {
 // renderer always receives data at the current schema version and never
 // has to worry about legacy formats.
 
-const SESSION_SCHEMA_VERSION = 7;
+const SESSION_SCHEMA_VERSION = 8;
 
 // Migrate a session object (from file:loadSession, file:loadMultipleSessions,
 // or autosave:read) to CURRENT_SCHEMA_VERSION. Returns the migrated object
@@ -364,6 +374,22 @@ function migrateSessionData(data) {
     migrated.__schemaVersion = 7;
   }
 
+  // --- v7 → v8 migration (W2-b / NC-9): Press gains the Context qualifier group ---
+  //
+  // Same law as the v6/v7 steps (PitchLog-PRESS-CONTEXT-v1.0 §4): additive
+  // taxonomy change on the EMBEDDED TAG LIBRARY ONLY. Every usable tag
+  // labelled exactly 'Press' that has no 'Context' group gains
+  // { name: 'Context', options: ['Set press', 'Counter-press',
+  // 'Rest-defence'] } appended after its existing groups. EVENTS ARE NEVER
+  // TOUCHED: historical Press events simply have no Context value (the
+  // analytics "unknown" bucket); NC-9's success-ratio stays deferred — the
+  // contexts are countable classes, nothing more is inferred. Idempotent;
+  // purity-preserving.
+  if (migrated.__schemaVersion < 8) {
+    migrated.tags = upgradeTagsV8(migrated.tags);
+    migrated.__schemaVersion = 8;
+  }
+
   return migrated;
 }
   return {
@@ -371,6 +397,7 @@ function migrateSessionData(data) {
     SESSION_SCHEMA_VERSION: SESSION_SCHEMA_VERSION,
     migrateSessionData: migrateSessionData,
     upgradeTagsV6: upgradeTagsV6,
-    upgradeTagsV7: upgradeTagsV7
+    upgradeTagsV7: upgradeTagsV7,
+    upgradeTagsV8: upgradeTagsV8
   };
 }));

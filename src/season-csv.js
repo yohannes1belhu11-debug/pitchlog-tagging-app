@@ -92,7 +92,7 @@
     'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
     'passes_with_end_location', 'progressive_passes', 'switches_of_play',
     'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct',
-    'big_chances', 'own_goals'
+    'big_chances', 'own_goals', 'counter_presses'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -263,6 +263,8 @@
     cells.push(fmtInt(rec.metrics ? rec.metrics.bigChances : null));
     // W2-c tail (72) — own goals from the PS record (same discipline).
     cells.push(fmtInt(rec.metrics ? rec.metrics.ownGoals : null));
+    // W2-b tail (73) — counter-presses from the PS record (same discipline).
+    cells.push(fmtInt(rec.metrics ? rec.metrics.counterPresses : null));
     return cells;
   }
 
@@ -323,6 +325,8 @@
     cells.push(fmtInt(p.totals ? p.totals.bigChances : null));
     // W2-c tail (72) — SEASON POOLED own goals (same discipline).
     cells.push(fmtInt(p.totals ? p.totals.ownGoals : null));
+    // W2-b tail (73) — SEASON POOLED counter-presses (same discipline).
+    cells.push(fmtInt(p.totals ? p.totals.counterPresses : null));
     return cells;
   }
 

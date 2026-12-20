@@ -400,6 +400,7 @@ section('CS — season-player CSV header contract (67→70 tail order)');
     const D3_TAIL = ['duels_won', 'duels_lost', 'duel_success_pct'];
     const W2A_TAIL = ['big_chances'];
     const W2C_TAIL = ['own_goals'];
+    const W2B_TAIL = ['counter_presses'];
     const cols = SC.COLUMNS;
     const headOk = JSON.stringify(cols.slice(0, 63)) === JSON.stringify(SPEC63);
     const isPreHook = cols.length === 67 && headOk &&
@@ -414,9 +415,13 @@ section('CS — season-player CSV header contract (67→70 tail order)');
     const isW2cHook = cols.length === 72 && headOk &&
       JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL) &&
       JSON.stringify(cols.slice(67, 70)) === JSON.stringify(D3_TAIL) &&
-      JSON.stringify(cols.slice(70)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL));
-    ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state OR the exact 71-column W2-a state OR the exact 72-column W2-c state',
-      isPreHook || isPostHook || isW2aHook || isW2cHook,
+      JSON.stringify(cols.slice(70, 72)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL));
+    const isW2bHook = cols.length === 73 && headOk &&
+      JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL) &&
+      JSON.stringify(cols.slice(67, 70)) === JSON.stringify(D3_TAIL) &&
+      JSON.stringify(cols.slice(70)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL, W2B_TAIL));
+    ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state OR the exact 71-column W2-a state OR the exact 72-column W2-c state OR the exact 73-column W2-b state',
+      isPreHook || isPostHook || isW2aHook || isW2cHook || isW2bHook,
       'width=' + cols.length + ' tail=' + JSON.stringify(cols.slice(-5)));
     if (isPreHook) {
       console.log('CS-NOTE: pre-hook state live (67 cols) — D3 CSV delta PENDING the architect hook ' +

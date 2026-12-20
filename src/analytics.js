@@ -425,7 +425,7 @@
       passes: 0, successfulPasses: 0, unsuccessfulPasses: 0, passesUnknownOutcome: 0,
       progressivePasses: 0, lateralPasses: 0, backwardPasses: 0, longPasses: 0,
       passesUnknownSubtype: 0, passesUnderPressure: 0, passesFree: 0,
-      passesUnknownPressure: 0, presses: 0, pressWins: 0, interceptions: 0,
+      passesUnknownPressure: 0, presses: 0, counterPresses: 0, pressWins: 0, interceptions: 0,
       recoveries: 0, turnovers: 0, duels: 0, positiveTransitions: 0,
       negativeTransitions: 0, events: 0
     };
@@ -477,7 +477,13 @@
           else if (hasQual(r, 'Pressure', 'Free')) m.passesFree++;
           else m.passesUnknownPressure++;
           break;
-        case 'Press': m.presses++; break;
+        case 'Press':
+        m.presses++;
+        // W2-b (NC-9, schema v8): counter-press = Context qualifier
+        // 'Counter-press'. Countable class only — the NC-9 success ratio
+        // stays deferred (no opportunity denominator exists).
+        if (hasQual(r, 'Context', 'Counter-press')) m.counterPresses++;
+        break;
         case 'Press Win': m.pressWins++; break;
         case 'Interception': m.interceptions++; break;
         case 'Recovery': m.recoveries++; break;
@@ -527,6 +533,7 @@
       passesFree: countEnv(m.passesFree, passPressureEx),
       passesUnknownPressure: countEnv(m.passesUnknownPressure),
       presses: countEnv(m.presses),
+      counterPresses: countEnv(m.counterPresses),
       pressWins: countEnv(m.pressWins),
       interceptions: countEnv(m.interceptions),
       recoveries: countEnv(m.recoveries),
@@ -2030,11 +2037,37 @@
     return out;
   }
 
+  // W2-b (NC-9, spec PitchLog-PRESS-CONTEXT-v1.0 §5.3): counter-press
+  // counting — the single implementation, mirroring countOwnGoals /
+  // countBigChances. A counter-press is a Press event whose
+  // qualifiers['Context'] is exactly 'Counter-press' (schema v8 taxonomy);
+  // the qualifier is the source of truth. Historical presses without a
+  // Context value are UNKNOWN and never counted (nothing inferred from
+  // history). total counts every counter-press regardless of attribution;
+  // perPlayer keys on the RAW ev.playerId (string ids only). Pure: no input
+  // mutation, deterministic (no second implementation outside this module).
+  function countCounterPresses(events) {
+    var out = { total: 0, perPlayer: {} };
+    if (!Array.isArray(events)) return out;
+    events.forEach(function (ev) {
+      if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return;
+      if (ev.label !== 'Press') return;
+      if (!ev.qualifiers || typeof ev.qualifiers !== 'object' || Array.isArray(ev.qualifiers)) return;
+      if (ev.qualifiers['Context'] !== 'Counter-press') return;
+      out.total++;
+      if (typeof ev.playerId === 'string' && ev.playerId) {
+        out.perPlayer[ev.playerId] = (out.perPlayer[ev.playerId] || 0) + 1;
+      }
+    });
+    return out;
+  }
+
   return {
     computeMatchAnalytics: computeMatchAnalytics,
     computeSpatialView: computeSpatialView,
     countBigChances: countBigChances,
     countOwnGoals: countOwnGoals,
+    countCounterPresses: countCounterPresses,
     VERSION: VERSION,
     SPEC: SPEC,
     SPATIAL_SPEC: SPATIAL_SPEC,

@@ -589,6 +589,7 @@
         `${T1.opponent.progressivePasses.value}/${T1.opponent.lateralPasses.value}/${T1.opponent.backwardPasses.value}/${T1.opponent.longPasses.value}`],
       ['Passes under pressure', T1.our.passesUnderPressure.value, T1.opponent.passesUnderPressure.value],
       ['Presses', T1.our.presses.value, T1.opponent.presses.value],
+      ['Counter-presses', T1.our.counterPresses.value, T1.opponent.counterPresses.value],
       ['Press wins', T1.our.pressWins.value, T1.opponent.pressWins.value],
       ['Interceptions', T1.our.interceptions.value, T1.opponent.interceptions.value],
       ['Recoveries', T1.our.recoveries.value, T1.opponent.recoveries.value],

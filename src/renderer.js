@@ -102,7 +102,16 @@
     },
     { label: 'Cross', key: '', endPoint: true },
     { label: 'Key Pass', key: '', endPoint: true },
-    { label: 'Press', key: '9' },
+    {
+      label: 'Press', key: '9',
+      // W2-b (NC-9, schema v8 — PitchLog-PRESS-CONTEXT-v1.0): the three
+      // standard pressing phases as a single-select group. Contexts are
+      // countable classes (NC-9's success ratio stays deferred — no
+      // opportunity denominator exists; spec §2).
+      qualifierGroups: [
+        { name: 'Context', options: ['Set press', 'Counter-press', 'Rest-defence'] }
+      ]
+    },
     { label: 'Press Win', key: '' },
     { label: 'Turnover', key: '' },
     { label: 'Recovery', key: '' },
@@ -2149,7 +2158,7 @@
       // upgrade path here by design. Module missing → bridge-grade
       // degradation, never a crash.
       tags = (window.SessionSchema && typeof window.SessionSchema.upgradeTagsV6 === 'function')
-        ? window.SessionSchema.upgradeTagsV7(window.SessionSchema.upgradeTagsV6(sanitized))
+        ? window.SessionSchema.upgradeTagsV8(window.SessionSchema.upgradeTagsV7(window.SessionSchema.upgradeTagsV6(sanitized)))
         : sanitized;
     }
     // Materialize the library shadow either way — it is the mirror target

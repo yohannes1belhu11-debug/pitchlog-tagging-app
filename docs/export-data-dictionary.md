@@ -338,7 +338,8 @@ percentages. `minutes_est` is the season estimated-minutes rollup.
     { "name": "duels_lost", "type": "int", "empty": "no tagged data / engine unavailable (never fabricated)", "notes": "D3 — Duel events with outcome FAILURE for this player's slice" },
     { "name": "duel_success_pct", "type": "decimal", "empty": "no duel outcome data (successPct null — never a fabricated 0%)", "notes": "D3 — pooled %, 1 decimal — not an average of per-match %" },
     { "name": "big_chances", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-a — Chance events whose Size qualifier is exactly 'Big' (schema v6); historical events without a Size value are UNKNOWN and never counted" },
-    { "name": "own_goals", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-c \u2014 Goal events whose 'Own goal' qualifier is exactly 'Yes' (schema v7); protocol T3 scoring semantics unchanged \u2014 the flag is metadata" }
+    { "name": "own_goals", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-c \u2014 Goal events whose 'Own goal' qualifier is exactly 'Yes' (schema v7); protocol T3 scoring semantics unchanged \u2014 the flag is metadata" },
+    { "name": "counter_presses", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-b \u2014 Press events whose Context qualifier is exactly 'Counter-press' (schema v8); historical presses without a Context value are UNKNOWN and never counted" }
   ]
 }
 ```
