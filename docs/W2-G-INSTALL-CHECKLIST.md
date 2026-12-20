@@ -2,6 +2,16 @@
 
 Register row **W2-g**: Windows installer verification. The BUILD half is done for you — CI runs `npm run dist` on a real Windows runner and uploads the installer as a workflow artifact. Your part is the install + smoke test (~10 minutes). **The final W2-g closure is yours**: this checklist is the manual-install smoke test the register asks for.
 
+## 0. Interim: portable ZIP (no installer — available TODAY)
+
+Before the CI installer exists, a portable build was delivered:
+**`MatchTag-0.2.0-win-portable.zip`** — the full packed app, built from the same committed config.
+
+1. Unzip anywhere (e.g. the Desktop) → open the `win-unpacked` folder → double-click **`MatchTag.exe`**.
+2. Skip section 2 (nothing installs); run the section 3 smoke test as written.
+3. Caveats vs the real installer: no Start-menu/desktop shortcuts, default Electron icon (the icon-stamping step needs Windows), no uninstaller — delete the folder to remove.
+4. This zip is for verifying the app surfaces NOW; the formal W2-g closure still uses the NSIS installer below.
+
 ## 1. Get the installer (~2 min)
 
 1. Open the repo on GitHub → the **Actions** tab → the workflow **"Windows installer build (W2-g)"**.
