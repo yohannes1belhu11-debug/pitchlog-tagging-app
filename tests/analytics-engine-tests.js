@@ -205,7 +205,7 @@ console.log('== A. determinism & input purity (§12.1/§12.6) ==');
   // Spatial engine V1 (PitchLog-SPATIAL-SPEC-v1.0) adds the `spatial` section
   // between level2 and sequences — the expected order is updated accordingly.
   eq('A5 stable top-level key order', Object.keys(A1).join(','),
-    'spec,engine,input,validation,matchSummary,gates,level1,level3CountsNote,level3,level2,spatial,sequences,players,protocol');
+    'spec,engine,advantage,input,validation,matchSummary,gates,level1,level3CountsNote,level3,level2,spatial,sequences,players,protocol');
 }
 
 // ---------------------------------------------------------------------------

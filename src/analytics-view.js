@@ -639,6 +639,15 @@
     html += anTeamRow('Per-90 (goals · shots · passes)',
       `${D.our.per90.goals.value} · ${D.our.per90.shots.value} · ${D.our.per90.passes.value}`,
       `${D.opponent.per90.goals.value} · ${D.opponent.per90.shots.value} · ${D.opponent.per90.passes.value}`);
+    // W2-e (NC-15 — PitchLog-ADVANTAGE-ENGINE-v1.0): numerical-advantage state.
+    // The rows1/rows2 renderer calls String() on every cell, so null fields
+    // MUST be pre-guarded to '' — never "null" text, never fabricated.
+    const ADVB = A.advantage;
+    if (ADVB) {
+      const advCell = (x) => (x === null || x === undefined ? '' : String(x));
+      html += anTeamRow('On pitch (final)', advCell(ADVB.final.our), advCell(ADVB.final.opp));
+      html += anTeamRow('Minutes with extra player', advCell(ADVB.minutesByState.ourUp), advCell(ADVB.minutesByState.oppUp));
+    }
     html += '</tbody></table>';
 
     // --- TAGGED POSSESSION block (explicitly named, limitation shown) ------

@@ -1627,6 +1627,20 @@
   // ---- Main entry point ------------------------------------------------------
 
   // session: { events, matchInfo, matchClock, squad, tags } — read-only.
+  // W2-e (NC-15, spec PitchLog-ADVANTAGE-ENGINE-v1.0 §4.2): numerical-advantage
+  // state — REUSES window.AdvantageEngine (call-time resolution, the
+  // duelMetricsFor pattern; require fallback in Node). No second
+  // implementation anywhere; engine absent → envelope field null (view cells
+  // empty downstream, never fabricated).
+  function resolveAdvantageEngine() {
+    if (typeof window !== 'undefined' && window.AdvantageEngine &&
+      typeof window.AdvantageEngine.computeAdvantageState === 'function') return window.AdvantageEngine;
+    try {
+      var e = require('./advantage-engine.js');
+      return (e && typeof e.computeAdvantageState === 'function') ? e : null;
+    } catch (err) { return null; }
+  }
+
   function computeMatchAnalytics(session) {
     session = isPlainObject(session) ? session : {};
 
@@ -1907,10 +1921,31 @@
     var players = playerMetrics(records, squad, startingXIIds, subOnIds);
     var sequences = sequenceMetrics(records);
 
+    // W2-e: numerical-advantage block (engine-derived; envelope minutes are
+    // the display 1-dp of the engine's exact seconds — rounding happens at
+    // the envelope boundary, never inside the engine).
+    var advantageBlock = null;
+    var advEngine = resolveAdvantageEngine();
+    if (advEngine) {
+      var adv = advEngine.computeAdvantageState(session);
+      var advMin = function (s) { return Math.round((s / 60 + Number.EPSILON) * 10) / 10; };
+      advantageBlock = {
+        spec: advEngine.SPEC,
+        final: adv.final,
+        minutesByState: {
+          level: advMin(adv.secondsByState.level),
+          ourUp: advMin(adv.secondsByState.ourUp),
+          oppUp: advMin(adv.secondsByState.oppUp)
+        },
+        audit: adv.audit
+      };
+    }
+
     // --- Assemble the MATCH ANALYTICS OBJECT -----------------------------------
     return {
       spec: SPEC,
       engine: { version: VERSION, deterministic: true },
+      advantage: advantageBlock,
       input: {
         eventCount: v.rawCount,
         eventsUsed: records.length,
