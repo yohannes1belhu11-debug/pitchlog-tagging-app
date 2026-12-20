@@ -245,7 +245,7 @@ const sessionData = {
   // Stage 8 V1.1 delta (spec §19): the app stamps schema v5 since the
   // Stage 8 endLocation field (docs/pass-endlocation-specification.md §4) —
   // these version pins track the authorized bump (same rule as the R1 v4).
-  ok('FIX 1', 'new session: stamped schema v6 (R1 outcome, Stage 8 endLocation, W2-a Chance Size)', data && data.__schemaVersion === 6);
+  ok('FIX 1', 'new session: stamped schema v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal)', data && data.__schemaVersion === 7);
   ok('FIX 1', 'new session: __savedAt present', data && typeof data.__savedAt === 'string');
   ok('FIX 1', 'new session: payload intact', data && data.events.length === 1 && data.matchClock.scoreFor === 1);
   ok('FIX 1', 'new session: no temp file left behind', !exists(dest + '.tmp'));
@@ -260,7 +260,7 @@ const sessionData = {
   const data = readJson(dest);
   ok('FIX 1', 'overwrite: returns success', res && res.canceled === false);
   ok('FIX 1', 'overwrite: new content in place', data.marker === undefined && data.events.length === 1);
-  ok('FIX 1', 'overwrite: still valid JSON, v6', data.__schemaVersion === 6);
+  ok('FIX 1', 'overwrite: still valid JSON, v7', data.__schemaVersion === 7);
   ok('FIX 1', 'overwrite: no temp file left behind', !exists(dest + '.tmp'));
 }
 
@@ -319,7 +319,7 @@ section('R2-C-2 — save-over .bak backup (existing file / generations / new fil
   controls.openDialog = { canceled: false, filePaths: [dest + '.bak'] };
   const recovered = await handlers['file:loadSession'](fakeEvent);
   ok('R2-C-2', 'T1: .bak is loadable session JSON (migrates like any session)',
-    !!recovered && recovered.marker === 'R2C2-OLD' && recovered.__schemaVersion === 6,
+    !!recovered && recovered.marker === 'R2C2-OLD' && recovered.__schemaVersion === 7,
     JSON.stringify(recovered && { marker: recovered.marker, v: recovered.__schemaVersion }));
 }
 
@@ -404,7 +404,7 @@ section('FIX 3 — safe legacy team migration (migrateSessionData)');
   ok('FIX 3', 'side missing -> team null (NOT our)', ev(4).team === null, 'team=' + ev(4).team);
   ok('FIX 3', 'side unknown -> team null (NOT our)', ev(5).team === null, 'team=' + ev(5).team);
   ok('FIX 3', 'legacy side values preserved', ev(1).side === 'for' && ev(2).side === 'against' && ev(3).side === 'neutral' && ev(4).side === null && ev(5).side === 'xyz');
-  ok('FIX 3', 'migrated to schema v6 (R1 outcome, Stage 8 endLocation, W2-a Chance Size)', m.__schemaVersion === 6);
+  ok('FIX 3', 'migrated to schema v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal)', m.__schemaVersion === 7);
   ok('FIX 3', 'v3 defaults added (period, sequenceId, score)', ev(1).period === '2H' && ev(1).sequenceId === null && ev(1).scoreForBefore === 0);
 
   // v2 file with explicit team: preserved, not overwritten
@@ -500,8 +500,8 @@ section('REG — main-process regression (squad, autosave, CSV export, session l
   const autosavePath = path.join(userDataDir, 'autosave.json');
   const read1 = await handlers['autosave:read'](fakeEvent);
   ok('REG', 'autosave:write ok', w && w.ok === true, JSON.stringify(w));
-  ok('REG', 'autosave.json valid + v6', readJson(autosavePath).__schemaVersion === 6);
-  ok('REG', 'autosave:read returns migrated data', read1 && read1.events.length === 1 && read1.__schemaVersion === 6);
+  ok('REG', 'autosave.json valid + v7', readJson(autosavePath).__schemaVersion === 7);
+  ok('REG', 'autosave:read returns migrated data', read1 && read1.events.length === 1 && read1.__schemaVersion === 7);
   ok('REG', 'autosave: no temp file left behind', !exists(autosavePath + '.tmp'));
   const d = await handlers['autosave:delete'](fakeEvent);
   ok('REG', 'autosave:delete ok', d && d.ok === true);
@@ -556,7 +556,7 @@ section('REG — main-process regression (squad, autosave, CSV export, session l
   controls.openDialog = { canceled: false, filePaths: [legacyPath] };
   const data = await handlers['file:loadSession'](fakeEvent);
   ok('REG', 'loadSession: legacy file loads', !!data);
-  ok('REG', 'loadSession: migrated to v6 (R1 outcome, Stage 8 endLocation, W2-a Chance Size)', data.__schemaVersion === 6);
+  ok('REG', 'loadSession: migrated to v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal)', data.__schemaVersion === 7);
   ok('REG', 'loadSession: v1->v2 player snapshot -> playerId', data.events[0].playerId === 'player_1' && !('player' in data.events[0]));
   ok('REG', 'loadSession: Fix 3 applied on load (neutral -> null)', data.events[1].team === null);
   ok('REG', 'loadSession: for -> our on load', data.events[0].team === 'our');
@@ -635,13 +635,13 @@ section('R2-C-3 — corrupt autosave surfacing (autosave:read failure contract)'
   // (v5 is the CURRENT version since the Stage 8 endLocation field).
   {
     realFs.writeFileSync(autosavePath,
-      JSON.stringify({ __schemaVersion: 7, events: [], squad: [], tags: [], matchInfo: {} }), 'utf-8');
+      JSON.stringify({ __schemaVersion: 8, events: [], squad: [], tags: [], matchInfo: {} }), 'utf-8');
     const before = realFs.readFileSync(autosavePath);
     const res = await handlers['autosave:read'](fakeEvent);
     const after = realFs.readFileSync(autosavePath);
-    ok('R2-C-3', 'newer unsupported schema v7: returns { corrupt: true, path }',
+    ok('R2-C-3', 'newer unsupported schema v8: returns { corrupt: true, path }',
       !!res && res.corrupt === true && res.path === autosavePath, JSON.stringify(res));
-    ok('R2-C-3', 'newer unsupported schema v7: file remains byte-identical', before.equals(after));
+    ok('R2-C-3', 'newer unsupported schema v8: file remains byte-identical', before.equals(after));
   }
 
   // 6. valid file → existing migrated-data behavior remains unchanged
@@ -656,7 +656,7 @@ section('R2-C-3 — corrupt autosave surfacing (autosave:read failure contract)'
     ok('R2-C-3', 'valid autosave: write ok', !!(w && w.ok === true), JSON.stringify(w));
     ok('R2-C-3', 'valid autosave: read still returns the migrated session (NOT corrupt)',
       !!res && res.corrupt !== true && res.events.length === 1 &&
-        res.events[0].label === 'Valid' && res.__schemaVersion === 6,
+        res.events[0].label === 'Valid' && res.__schemaVersion === 7,
       JSON.stringify(res && { corrupt: res.corrupt, v: res.__schemaVersion, events: res.events && res.events.length }));
     const d = await handlers['autosave:delete'](fakeEvent);
     ok('R2-C-3', 'valid autosave: cleanup delete ok (file removed)',

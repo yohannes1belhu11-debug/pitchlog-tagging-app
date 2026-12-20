@@ -187,7 +187,7 @@ function captureSession(win, doc, stub) { click(doc.getElementById('btnSaveSessi
       /function loadTagLibraryAtStartup[\s\S]*?captureTagsBaseline\(\);/.test(rendererSrc) &&
       /function restoreDefaultTags[\s\S]*?captureTagsBaseline\(\);/.test(rendererSrc) &&
       (rendererSrc.match(/tagsScope = 'session';\s*\n\s*captureTagsBaseline\(\);/g) || []).length === 2);
-    ok('TC-S5: session schema version at v6 (additive-fields rule holds; R1, Stage 8, then W2-a Chance Size — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+    ok('TC-S5: session schema version at v7 (additive-fields rule holds; R1, Stage 8, W2-a Chance Size, W2-c Own goal — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
       /CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION/.test(mainSrc));
     ok('TC-S6: default tag literals untouched (19 defaults, keys 1-8/9/0 pinned shapes intact)',
       /label: 'Possession', key: '8', interval: true,/.test(rendererSrc) &&

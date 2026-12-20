@@ -174,7 +174,7 @@ section('STATIC — F1.3 wiring (source-level checks)');
   // documents: version changes ONLY via spec amendments. W2-a moved the
   // ladder verbatim to src/session-schema.js; main.js now ALIASES the
   // shared constant (spec §5.2) — that alias is the pinned legal state.
-  ok('AS-S16: schema version pinned at v6 (R1 outcome, Stage 8 endLocation, then the W2-a Chance Size group; autosave flow itself unchanged)',
+  ok('AS-S16: schema version pinned at v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal; autosave flow itself unchanged)',
     /CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION/.test(mainSrc));
   ok('AS-S17: event creation semantics untouched (logEvent pushes before detail panel)',
     /function logEvent\(tag\)[\s\S]{0,900}events\.push\(event\)/.test(rendererSrc) &&

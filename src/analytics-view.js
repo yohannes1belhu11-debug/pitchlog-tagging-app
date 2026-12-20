@@ -567,6 +567,7 @@
     const T1 = L1.team;
     const rows1 = [
       ['Goals', T1.our.goals.value, T1.opponent.goals.value],
+      ['Own goals', T1.our.ownGoals.value, T1.opponent.ownGoals.value],
       ['Shots', T1.our.shots.value, T1.opponent.shots.value],
       ['Shots on target', T1.our.shotsOnTarget.value, T1.opponent.shotsOnTarget.value],
       ['Shots off target', T1.our.shotsOffTarget.value, T1.opponent.shotsOffTarget.value],
