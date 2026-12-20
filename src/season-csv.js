@@ -92,7 +92,7 @@
     'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
     'passes_with_end_location', 'progressive_passes', 'switches_of_play',
     'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct',
-    'big_chances', 'own_goals', 'counter_presses'
+    'big_chances', 'own_goals', 'counter_presses', 'minutes'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -265,6 +265,10 @@
     cells.push(fmtInt(rec.metrics ? rec.metrics.ownGoals : null));
     // W2-b tail (73) — counter-presses from the PS record (same discipline).
     cells.push(fmtInt(rec.metrics ? rec.metrics.counterPresses : null));
+    // W2-d tail (74) — tracked minutes from the PS record (PSD computeMinutes,
+    // 1-dp; UNAVAILABLE → empty, never fabricated — spec
+    // PitchLog-MINUTES-EXPORT-v1.0 §2.1).
+    cells.push(fmt1(rec.minutes && rec.minutes.value !== null ? rec.minutes.value : null));
     return cells;
   }
 
@@ -327,6 +331,10 @@
     cells.push(fmtInt(p.totals ? p.totals.ownGoals : null));
     // W2-b tail (73) — SEASON POOLED counter-presses (same discipline).
     cells.push(fmtInt(p.totals ? p.totals.counterPresses : null));
+    // W2-d tail (74) — SEASON POOLED tracked minutes (reliable + estimated;
+    // UNAVAILABLE matches contribute nothing — spec
+    // PitchLog-MINUTES-EXPORT-v1.0 §2.2).
+    cells.push(fmt1(p.minutes ? (p.minutes.reliableSeconds + p.minutes.estimatedSeconds) / 60 : null));
     return cells;
   }
 
