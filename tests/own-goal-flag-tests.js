@@ -69,7 +69,7 @@ const SIZE_GROUP = { name: 'Size', options: ['Big', 'Regular'] };
 section('S0 — module surface contract');
 ok('W2C-S0.1 SessionSchema.SPEC unchanged (the v7 step rides the W2-a spec id)',
   SS.SPEC === 'PitchLog-SESSION-SCHEMA-v1.0');
-eq('W2C-S0.2 SESSION_SCHEMA_VERSION is 7', SS.SESSION_SCHEMA_VERSION, 7);
+eq('W2C-S0.2 SESSION_SCHEMA_VERSION is 8 (W2-b rode the same constant — PitchLog-PRESS-CONTEXT-v1.0)', SS.SESSION_SCHEMA_VERSION, 8);
 ok('W2C-S0.3 upgradeTagsV7 is a function', typeof SS.upgradeTagsV7 === 'function');
 ok('W2C-S0.4 upgradeTagsV6 is still exported (W2-a surface contract intact)',
   typeof SS.upgradeTagsV6 === 'function');
@@ -167,35 +167,35 @@ ok('W2C-S2.2 upgradeTagsV6 idempotence intact',
 
 // ---------------------------------------------------------------------------
 section('S3 — migrateSessionData: the v6→v7 step');
-ok('W2C-S3.1 v6 payload → v7, Goal upgraded, Chance Size untouched',
+ok('W2C-S3.1 v6 payload → v8, Goal upgraded, Chance Size untouched',
   (() => {
     const v6 = { __schemaVersion: 6,
       tags: [{ label: 'Chance', key: '', qualifierGroups: [SIZE_GROUP] }, { label: 'Goal', key: '1' }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v6);
-    return out.__schemaVersion === 7 &&
+    return out.__schemaVersion === 8 &&
       JSON.stringify(out.tags[0].qualifierGroups) === JSON.stringify([SIZE_GROUP]) &&
       JSON.stringify(out.tags[1].qualifierGroups) === JSON.stringify([OG_GROUP]);
   })());
-ok('W2C-S3.2 v5 payload walks the full ladder to v7 (both taxonomy rules applied)',
+ok('W2C-S3.2 v5 payload walks the full ladder to v8 (all taxonomy rules applied)',
   (() => {
     const v5 = { __schemaVersion: 5, tags: [{ label: 'Chance', key: '' }, { label: 'Goal', key: '1' }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 7 &&
+    return out.__schemaVersion === 8 &&
       JSON.stringify(out.tags[0].qualifierGroups) === JSON.stringify([SIZE_GROUP]) &&
       JSON.stringify(out.tags[1].qualifierGroups) === JSON.stringify([OG_GROUP]);
   })());
-ok('W2C-S3.3 already-v7 payload returned as-is (no re-migration)',
+ok('W2C-S3.3 already-v8 payload returned as-is (no re-migration)',
   (() => {
-    const v7 = { __schemaVersion: 7, tags: [{ label: 'Goal', key: '1', qualifierGroups: [OG_GROUP] }],
+    const v8 = { __schemaVersion: 8, tags: [{ label: 'Goal', key: '1', qualifierGroups: [OG_GROUP] }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
-    return SS.migrateSessionData(v7) === v7;
+    return SS.migrateSessionData(v8) === v8;
   })());
-ok('W2C-S3.4 newer-than-current file throws (v8)',
+ok('W2C-S3.4 newer-than-current file throws (v9)',
   (() => {
-    try { SS.migrateSessionData({ __schemaVersion: 8, tags: [], events: [] }); return false; }
-    catch (e) { return /schema v8/.test(e.message); }
+    try { SS.migrateSessionData({ __schemaVersion: 9, tags: [], events: [] }); return false; }
+    catch (e) { return /schema v9/.test(e.message); }
   })());
 ok('W2C-S3.5 events.qualifiers NEVER gain Own goal from the v7 step',
   (() => {
@@ -214,10 +214,10 @@ ok('W2C-S3.6 determinism: same input twice → deep-equal outputs',
       events: [], squad: [], matchInfo: {}, matchClock: {} });
     return JSON.stringify(SS.migrateSessionData(mk())) === JSON.stringify(SS.migrateSessionData(mk()));
   })());
-ok('W2C-S3.7 payload without tags survives (v6 → v7)',
+ok('W2C-S3.7 payload without tags survives (v6 → v8)',
   (() => {
     const out = SS.migrateSessionData({ __schemaVersion: 6, events: [], squad: [], matchInfo: {}, matchClock: {} });
-    return out.__schemaVersion === 7;
+    return out.__schemaVersion === 8;
   })());
 
 // ---------------------------------------------------------------------------
@@ -287,7 +287,7 @@ ok('W2C-S5.7 analytics-view renders the Own goals row beside Goals',
   avSrc.includes("['Own goals'"));
 ok('W2C-S5.8 player-season reuses AnalyticsEngine.countOwnGoals + COUNT_KEYS + record field',
   psSrc.includes('countOwnGoals') && psSrc.includes("ownGoalsFor") &&
-  /'duelsWon', 'duelsLost', 'bigChances', 'ownGoals', 'fouls'/.test(psSrc) &&
+  /'duelsWon', 'duelsLost', 'bigChances', 'ownGoals'(, 'counterPresses')?, 'fouls'/.test(psSrc) &&
   psSrc.includes('ownGoals:'));
 ok('W2C-S5.9 season-csv carries the own_goals column on BOTH row paths',
   csvSrc.includes("'own_goals'") &&
@@ -299,7 +299,7 @@ ok('W2C-S5.10 dictionary documents own_goals (after big_chances)',
   dictSrc.indexOf('"name": "big_chances"') < dictSrc.indexOf('"name": "own_goals"'));
 const psdSrc = fs.readFileSync(path.join(docsDir, 'player-season-data-specification.md'), 'utf-8');
 ok('W2C-S5.11 PSD §8.2 column list ends with big_chances, own_goals',
-  /Columns \(exact, ordered\): `[^`]*big_chances, own_goals`/.test(psdSrc));
+  /Columns \(exact, ordered\): `[^`]*big_chances, own_goals(, counter_presses)?`/.test(psdSrc));
 const specSrc = fs.readFileSync(path.join(docsDir, 'own-goal-flag-specification.md'), 'utf-8');
 ok('W2C-S5.12 the W2-c spec file exists with its spec id',
   specSrc.includes('PitchLog-OWN-GOAL-v1.0'));

@@ -87,7 +87,7 @@
     'events', 'goals', 'shots', 'shotsOnTarget', 'chances', 'keyPasses',
     'crosses', 'passes', 'successfulPasses', 'unsuccessfulPasses',
     'passesUnknownOutcome', 'presses', 'pressWins', 'interceptions',
-    'recoveries', 'turnovers', 'duels', 'duelsWon', 'duelsLost', 'bigChances', 'ownGoals', 'fouls',
+    'recoveries', 'turnovers', 'duels', 'duelsWon', 'duelsLost', 'bigChances', 'ownGoals', 'counterPresses', 'fouls',
     'yellowCards', 'redCards',
     'positiveEvents', 'negativeEvents', 'neutralEvents',
     'transitionsPositive', 'transitionsNegative', 'subOn', 'subOff'
@@ -679,6 +679,16 @@
     return AE ? AE.countOwnGoals(session.events || []) : null;
   }
 
+  // W2-b (PitchLog-PRESS-CONTEXT-v1.0 §5.3): counter-press aggregation
+  // REUSES window.AnalyticsEngine.countCounterPresses — never a second
+  // implementation (bigChancesFor pattern). Engine absent → null.
+  function counterPressesFor(session) {
+    var AE = (typeof window !== 'undefined' && window.AnalyticsEngine &&
+      typeof window.AnalyticsEngine.countCounterPresses === 'function') ? window.AnalyticsEngine :
+      (function () { try { var e = require('./analytics.js'); return (e && typeof e.countCounterPresses === 'function') ? e : null; } catch (err) { return null; } })();
+    return AE ? AE.countCounterPresses(session.events || []) : null;
+  }
+
   function buildPlayerMatchRecords(ctx) {
     var A = ctx.A;
     var session = ctx.session;
@@ -803,6 +813,7 @@
         duelSuccess: ratioEnv(duelRow ? duelRow.won : 0, duelRow ? (duelRow.won + duelRow.lost) : 0),
         bigChances: ctx.bigChances ? (ctx.bigChances.perPlayer[pid] || 0) : 0,
         ownGoals: ctx.ownGoals ? (ctx.ownGoals.perPlayer[pid] || 0) : 0,
+        counterPresses: ctx.counterPresses ? (ctx.counterPresses.perPlayer[pid] || 0) : 0,
         fouls: m ? m.fouls : 0,
         yellowCards: m ? m.yellowCards : 0,
         redCards: m ? m.redCards : 0,
@@ -1562,8 +1573,9 @@
       var duelMetrics = duelMetricsFor(session);
       var bigChances = bigChancesFor(session);
       var ownGoals = ownGoalsFor(session);
+      var counterPresses = counterPressesFor(session);
       var ctx = {
-        session: session, A: A, markers: markers, duelMetrics: duelMetrics, bigChances: bigChances, ownGoals: ownGoals,
+        session: session, A: A, markers: markers, duelMetrics: duelMetrics, bigChances: bigChances, ownGoals: ownGoals, counterPresses: counterPresses,
         startingXI: startingXI, xiSlots: xiSlots, xiFilled: xiFilled, xiPresent: xiPresent,
         result: result, x1Status: x1Status, ftEnd: ftEnd, fallbackEnd: fallbackEnd,
         partitions: partitions, stateSuppressed: stateSuppressed,

@@ -126,16 +126,18 @@ section('STATIC — F1.5 wiring (source-level checks)');
   // the shape stays otherwise exact and the other nine stay bare.
   // W2-a (PitchLog-SESSION-SCHEMA-v1.0 §5.4): Chance is the AUTHORIZED
   // exception to the flat law — it carries the single-select Size group
-  // (NC-5). The other ten entries stay bare.
-  const newFlat = NEW_11.filter((l) => l !== 'Chance').every((l) =>
+  // (NC-5). W2-b (PitchLog-PRESS-CONTEXT-v1.0 §4): Press is the second
+  // AUTHORIZED exception — it carries the single-select Context group
+  // (NC-9). The other nine entries stay bare.
+  const newFlat = NEW_11.filter((l) => l !== 'Chance' && l !== 'Press').every((l) =>
     new RegExp("\\{ label: '" + l.replace(/[.*+?^${}()|\\[\\]\\\\]/g, '\\\\$&') + "', key: '[^']*'(, endPoint: true)? \\},?\\s*(\\n|$|//|$)").test(tagsSrc));
-  const noRich = NEW_11.filter((l) => l !== 'Chance').every((l) => {
+  const noRich = NEW_11.filter((l) => l !== 'Chance' && l !== 'Press').every((l) => {
     const idx = tagsSrc.indexOf("label: '" + l + "'");
     const entryEnd = tagsSrc.indexOf('},', idx) > -1 ? Math.min(tagsSrc.indexOf('},', idx), idx + 60) : idx + 60;
     const entry = tagsSrc.slice(idx, entryEnd);
     return !/subtypes|qualifierGroups|interval|substitution/.test(entry);
   });
-  ok('TS-S3: the 11 new entries are FLAT tags except Chance (W2-a Size group — PitchLog-SESSION-SCHEMA-v1.0 §5.4)',
+  ok('TS-S3: the 11 new entries are FLAT tags except Chance and Press (W2-a Size group — PitchLog-SESSION-SCHEMA-v1.0 §5.4; W2-b Context group — PitchLog-PRESS-CONTEXT-v1.0 §4)',
     newFlat && noRich, 'newFlat=' + newFlat + ' noRich=' + noRich);
 
   ok('TS-S4: key map — original 8 keep keys 1-8, Press=9, Duel=0, others keyless',
@@ -206,9 +208,9 @@ section('STATIC — F1.5 wiring (source-level checks)');
   ok('TS-S13: metric-spec §1.5 still declares the 11 labels flat (no taxonomy invention)',
     /none — flat tags/.test(spec15) && spec15.indexOf('Chance') > -1);
 
-  ok('TS-S14: schema version pinned at v7 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, then the W2-c Own goal bump; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+  ok('TS-S14: schema version pinned at v8 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal, then the W2-b Press Context bump; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
     /CURRENT_SCHEMA_VERSION = SessionSchema.SESSION_SCHEMA_VERSION/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8')) &&
-    /SESSION_SCHEMA_VERSION = 7;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
+    /SESSION_SCHEMA_VERSION = 8;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
 }
 
 // ---------------------------------------------------------------------------
@@ -307,9 +309,9 @@ const SQUAD = [{ id: 'player_1', number: '1', name: 'Ana One' }];
     const panel = detailPanel(doc);
     ok('T1d: flat tag logs instantly (1 event, label Press, not an interval)',
       eventRows(doc).length === 1 && !!rowByLabel(doc, 'Press'));
-    ok('T1e: detail panel opens with NO subtype/qualifier chips (flat)',
+    ok('T1e: detail panel opens with the W2-b Context qualifier chips (Press is rich since schema v8 — PitchLog-PRESS-CONTEXT-v1.0; instant-log behavior itself unchanged, see T1d)',
       !!panel && panel.style.display === 'block' &&
-      panel.querySelectorAll('.chip[data-kind="subtype"], .chip[data-kind="qualifier"]').length === 0,
+      panel.querySelectorAll('.chip[data-kind="qualifier"]').length === 3,
       'chips=' + (panel ? panel.querySelectorAll('.chip[data-kind="subtype"], .chip[data-kind="qualifier"]').length : 'n/a'));
     click(doc.getElementById('detailPanelDone'));
 
