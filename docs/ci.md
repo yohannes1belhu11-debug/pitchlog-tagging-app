@@ -88,3 +88,32 @@ exactly how run 49523042913 (Node 20) was diagnosed and fixed.
 No Electron install, no `npm run dist` packaging (owner task W2-g), no
 real paint/layout, native dialogs, or video decoding. CI enforces exactly
 what the battery enforces — nothing more.
+
+
+## W2-g: Windows installer build (release-win.yml)
+
+Workflow: `.github/workflows/release-win.yml` — **READY, not yet committed**:
+the architect's PAT lacks the Workflows permission and GitHub refuses
+workflow-file creation without it, so the file ships alongside this PR
+(`download/release-win.yml`) for the owner to add with a workflow-scoped
+credential or via the web UI (create `.github/workflows/release-win.yml`,
+paste, commit). Register row W2-g asks the
+owner to run `npm run dist` on a Windows machine and smoke-test the
+`release/` artifacts; this workflow removes the BUILD half of that burden —
+a **windows-latest** runner runs the SAME command (`npm ci` from the
+committed lockfile, then `npm run dist` from the committed package.json
+electron-builder config) and uploads the NSIS installer as the workflow
+artifact `MatchTag-windows-installer` (30-day retention). The owner's
+remaining manual step — download + install + smoke test — is documented in
+`docs/W2-G-INSTALL-CHECKLIST.md`, and the row closes on the owner's
+confirmation (the register's manual-install requirement stands).
+
+Design law (same as ci.yml): CI is NOT a second implementation — the
+committed config stays the single source of truth, and artifacts are NEVER
+committed (D4: `release/` is gitignored; they live only in the workflow
+run). Triggered on pushes/PRs touching the app or its build config and on
+`workflow_dispatch` (so the owner can produce a fresh installer at any
+time — once the file lands). Note: `electron` is pinned to the exact
+lockfile-resolved version (31.7.7, this PR) — electron-builder cannot
+resolve a range (defect caught by the local config probe before any CI
+round-trip; config validated on Linux through packing).
