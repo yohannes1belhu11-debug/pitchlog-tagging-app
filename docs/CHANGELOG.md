@@ -2,6 +2,28 @@
 
 > Landed in `docs/` under the approved wave plan (T-A2), 2026-12-14. Release-facing summary; the detailed engineering log remains `docs/worklog.md` (architect-owned). Version scheme: 0.x per package.json (currently 0.2.0; Stage 8 Phase D bumped 0.1.0 → 0.2.0).
 
+## [0.3.0] — 2026-12-20 · Wave 2: qualifier era (big chances, own goals, press context) + wave-2 metrics
+
+**Added**
+- **Big chances** (NC-5, PR #6): default `Chance` tag gains the `Size: {Big, Regular}` single-select qualifier (schema **v5 → v6**, additive; historical Size stays UNKNOWN, never counted). "Big chances" analytics row (total + per player), player-season record/totals, `big_chances` season-CSV column.
+- **Own goal flag** (PR #7): `Goal` gains the vetoable single-option `Own goal:Yes` qualifier (schema **v6 → v7**, PitchLog-OWN-GOAL-v1.0). Own goals count on the conceding side: analytics Goals split (T3) + "Own goals" row, `own_goals` season-CSV column.
+- **Press context** (W2-b, PR #8): `Press` ships with `Context: {Set press, Counter-press, Rest-defence}` (schema **v7 → v8**, PitchLog-PRESS-CONTEXT-v1.0). Counter-presses countable as a distinct class: analytics row + `counter_presses` season-CSV column. Press success ratio stays explicitly deferred (no honest opportunity denominator exists yet — metric spec NC entry).
+- **Duel outcomes completed** (W2-d, PR #9): duel analytics gain the Won/Lost outcome split with success rate (per-player aggregation via the shared COUNT_KEYS machinery).
+- **Minutes engine** (W2-e, PR #10): "On pitch (final)" and "Minutes with extra player" analytics rows — 11/11 with no red card, 10/11 after a Red, per-side — plus the trailing `minutes` season-CSV column (season export now 74 columns).
+- **Windows deliverable** (W2-g prep, PRs #11/#12): electron-builder config validated end-to-end (packing verified on Linux), `electron` pinned to the exact lockfile-resolved 31.7.7, portable build delivered for QA, CI installer workflow ready (`release-win.yml`, owner web-UI add pending).
+
+**Changed**
+- Renderer decomposed into two pure modules: `src/tag-core.js` (domain core: taxonomy, qualifiers, events; pinned `window.TagCore`) and `src/analytics-view.js` (analytics/spatial presentation) — main renderer 9052 → 8260 lines (W2-f, PRs #4/#5).
+- Session migration ladder moved verbatim to `src/session-schema.js` (`window.SessionSchema`) — ONE migration authority shared by the Electron path and the browser shim; ladder now v0 → v8.
+
+**Fixed**
+- Web-path migration gap: browser-shim autosave restores previously skipped every migration; the shim now migrates on read and stamps `__schemaVersion` on write/flush/download.
+
+**Verification & docs**
+- Battery 42 → **53 suites GREEN** (290s); CI battery (D1) runs the same gate on every PR and push to main; every PR merged with a byte-identity check against the reviewed tip.
+- Owner live QA PASS on each feature (chips, analytics rows, old-session restore through the ladder, season columns); owner app-surface QA PASS on the wave as a whole via the portable build (2026-12-20, "YES ALL WORK": clock, Goal + Red card, On pitch (final) / Minutes with extra player rows, CSV `minutes` column, persistence).
+- Specs landed: `big-chance-qualifiers-specification.md`, `own-goal-flag-specification.md`, `press-context-specification.md`, `minutes-engine-specification.md`, `recent-form-trends-specification.md`; metric spec amendments dated per feature; data dictionaries updated.
+
 ## [0.2.0] — 2026-12-08 · Stage 8: pass end-location (measured metrics era)
 
 **Added**

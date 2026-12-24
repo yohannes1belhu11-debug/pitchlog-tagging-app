@@ -118,7 +118,7 @@ That's the Electron-recommended way to keep the app secure, and it also
 means: if you want to add a new file operation later (e.g. auto-saving),
 that's the file to extend.
 
-## Known limits of v0.2.0 (by design, not bugs)
+## Known limits of v0.3.0 (by design, not bugs)
 
 - No multi-angle video sync
 - End points are capturable on the detail-panel pitch, the floating
