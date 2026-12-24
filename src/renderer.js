@@ -242,6 +242,14 @@
 
   function startMatchClock() {
     if (matchClock.clockRunning) return;
+    // P1 polish round (register P1-a): Start never runs the clock during a
+    // break (HT / ET_HT) or after full time — those states have their own
+    // dedicated buttons (Start 2nd Half / Start Extra Time / Start ET 2nd
+    // Half via startNextHalf); a running break clock inflates the match
+    // timeline while the period label stays frozen (live-observed on the
+    // Pages build 2026-12-20). Button-level rule mirrored in
+    // renderMatchClock — FT was already guarded there; HT / ET_HT join it.
+    if (matchClock.period === 'HT' || matchClock.period === 'ET_HT' || matchClock.period === 'FT') return;
     if (matchClock.period === 'PRE_MATCH') matchClock.period = '1H';
     matchClock.clockStartedAt = Date.now();
     matchClock.clockRunning = true;
@@ -299,7 +307,11 @@
     const btnPause = document.getElementById('btnClockPause');
     const btnEndHalf = document.getElementById('btnClockEndHalf');
     const btnNextHalf = document.getElementById('btnClockNextHalf');
-    if (btnStart) btnStart.disabled = matchClock.clockRunning || matchClock.period === 'FT';
+    // P1 polish round (register P1-a): HT / ET_HT join FT on the Start
+    // disable rule — during a break the big Start button must be inert
+    // (the dedicated Next Half button is the only way out).
+    if (btnStart) btnStart.disabled = matchClock.clockRunning || matchClock.period === 'FT'
+      || matchClock.period === 'HT' || matchClock.period === 'ET_HT';
     if (btnPause) btnPause.disabled = !matchClock.clockRunning;
     if (btnEndHalf) btnEndHalf.disabled = matchClock.period === 'PRE_MATCH' || matchClock.period === 'HT' || matchClock.period === 'FT' || matchClock.period === 'ET_HT';
     if (btnNextHalf) {

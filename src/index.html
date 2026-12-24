@@ -589,10 +589,15 @@
        no cross-open caching). Closes on Done and on Escape (both Escape
        branches, like every other modal).
        Stage 4C (§15, V3.0): the header gains the Print / PDF button —
-       window.print() on the OPEN dashboard only, no IPC, no new dialog,
-       no file writes — and the modal carries the print-only header element
+       exportMatchAnalysisPdf (renderer.js): save dialog → main-process
+       printToPDF → PDF written → opened in the default viewer (no
+       window.print(), no IPC dialog bypass) — and the modal carries the
+       print-only header element
        (§15.3; screen display:none — populated by the renderer at every
        open, never visible in the app UI). -->
+      <!-- F5 backlog fix (polish round P1): the comment above described the
+           retired Stage 4C window.print() pathway; renderer.js exportMatchAnalysisPdf
+           is the authority on the current pathway. -->
   <div id="matchAnalysisModal" class="modal-overlay" style="display:none;">
     <div class="modal modal-pitchmap ma-modal">
       <div class="pitchmap-header">
