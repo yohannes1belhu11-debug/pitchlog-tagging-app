@@ -18,6 +18,7 @@
 
 **Fixed**
 - Web-path migration gap: browser-shim autosave restores previously skipped every migration; the shim now migrates on read and stamps `__schemaVersion` on write/flush/download.
+- **Break-clock guard** (polish round P1, live-observed defect): Start no longer runs the match clock during half-time / ET half-time (or after full time — now also enforced at the handler level, not just the button). The dedicated "Start 2nd Half / Start Extra Time" buttons are the only way out of a break; previously the big Start button at HT silently inflated the match timeline while the period label stayed frozen. New suite `polish-clock-guard-tests.js` (46 checks) — battery 53 → 54.
 
 **Verification & docs**
 - Battery 42 → **53 suites GREEN** (290s); CI battery (D1) runs the same gate on every PR and push to main; every PR merged with a byte-identity check against the reviewed tip.
