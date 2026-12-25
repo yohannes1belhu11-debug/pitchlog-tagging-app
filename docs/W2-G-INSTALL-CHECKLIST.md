@@ -22,6 +22,7 @@ Before the CI installer exists, a portable build was delivered:
 ## 2. Install (~2 min)
 
 1. Double-click the `.exe`. Windows SmartScreen will warn because the app is **unsigned** — click **More info → Run anyway** (expected; not a defect).
+2. **If the message says "Smart App Control blocked …"** (Windows 11, stricter than SmartScreen): there is **no "Run anyway"** — SAC only trusts apps Microsoft has seen widely, so an unsigned build is blocked outright. Turn SAC off: Start → type "Smart App Control" → *Smart App Control settings* → **Off** → run the exe again (the SmartScreen "More info → Run anyway" path may still appear once). Microsoft's design: once Off, SAC stays Off until Windows is reset/reinstalled. The portable zip's README.txt carries these exact steps (owner hit this live, 2026-12-25).
 2. The assisted NSIS installer opens: pick the install directory (or accept the default), finish. Desktop and Start-menu shortcuts ("MatchTag") are created by the config.
 
 ## 3. Smoke test (~5 min)
