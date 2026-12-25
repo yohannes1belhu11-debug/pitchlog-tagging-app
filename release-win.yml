@@ -1,0 +1,74 @@
+# =============================================================================
+# ETHIO ELECTRIC (MatchTag engine) — W2-g: Windows installer build (register row W2-g)
+#
+# The register's W2-g row asks the owner to run `npm run dist` on a Windows
+# machine and smoke-test the release/ artifacts. This workflow removes the
+# BUILD half of that burden: a windows-latest runner runs the SAME command
+# (`npm ci && npm run dist`) and uploads the NSIS installer as a workflow
+# artifact — the owner's remaining manual step is download + install +
+# smoke test (docs/W2-G-INSTALL-CHECKLIST.md).
+#
+# Design law (same as ci.yml): CI is NOT a second implementation — it runs
+# the exact command the owner would run, from the committed lockfile and
+# the committed package.json electron-builder config (single source of
+# truth). Artifacts are NEVER committed (register D4): they live only in
+# the workflow run.
+#
+# Actions are pinned by major tag (v4) per the task packet, matching ci.yml.
+# =============================================================================
+name: Windows installer build (W2-g)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'build/**'
+      - '.github/workflows/release-win.yml'
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'build/**'
+      - '.github/workflows/release-win.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run on the same ref supersedes the older one — cancel it instead
+# of queueing two builds.
+concurrency:
+  group: win-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: electron-builder (windows NSIS)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24 (same major as the battery in ci.yml)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies (npm ci — committed lockfile only)
+        run: npm ci
+
+      - name: Build the Windows installer (npm run dist — the owner's exact command)
+        run: npm run dist
+
+      - name: Upload the installer as a workflow artifact (never committed — register D4)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ethio-electric-windows-installer
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30
