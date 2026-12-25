@@ -231,7 +231,11 @@ for (const marker of ['const OUTCOME_DISPLAY = {', 'const OUTCOME_APPLICABLE', '
 ok('W2F2.22 isRecordingInterval retained (reads activeIntervals state)', rendererSrc.includes('function isRecordingInterval(tag) {'));
 ok('W2F2.23 DEFAULT_TAGS_PRISTINE retained (boot-time state snapshot)', rendererSrc.includes('const DEFAULT_TAGS_PRISTINE'));
 ok('W2F2.24 matchAnalysis buildEventBase retained (stateful, renderer-owned)', rendererSrc.includes('function buildEventBase(tag, anchor) {'));
-eq('W2F2.25 exactly fourteen window.TagCore references in renderer', (rendererSrc.match(/window\.TagCore/g) || []).length, 14);
+// K1 delta (2026-12-25, register K1): 14 -> 17 — the K1 block adds exactly three
+// window.TagCore delegates (k1TagIndex outcome words, k1ApplyCommitted canonical
+// lookup, renderHotkeyMapRows outcome words). Named pin amendment, recorded in the
+// register K1 row + worklog.
+eq('W2F2.25 exactly seventeen window.TagCore references in renderer (K1 delta 14+3)', (rendererSrc.match(/window\.TagCore/g) || []).length, 17);
 
 const idxTC = indexSrc.indexOf('src="tag-core.js"');
 const idxRO = indexSrc.indexOf('src="roster.js"');

@@ -312,8 +312,10 @@ ok('W2A-S4.3 renderer default Chance carries the Size group',
   /label: 'Chance'[\s\S]{0,240}name: 'Size'[\s\S]{0,80}options: \['Big', 'Regular'\]/.test(rendererSrc));
 ok('W2A-S4.4 renderer library load upgrades through SessionSchema',
   rendererSrc.includes('SessionSchema.upgradeTagsV6'));
-ok('W2A-S4.5 the W2F2.25 law holds: renderer still has exactly 14 window.TagCore references',
-  (rendererSrc.match(/window\.TagCore/g) || []).length === 14);
+// K1 delta (2026-12-25, register K1): 14 -> 17 — three new window.TagCore delegates
+// from the K1 block (same amendment as tag-core-tests.js W2F2.25).
+ok('W2A-S4.5 the W2F2.25 law holds: renderer still has exactly 17 window.TagCore references (K1 delta 14+3)',
+  (rendererSrc.match(/window\.TagCore/g) || []).length === 17);
 
 ok('W2A-S4.6 shim autosaveRead migrates through SessionSchema (b1Migrate helper)',
   /autosaveRead[\s\S]{0,120}b1Migrate/.test(shimSrc) &&

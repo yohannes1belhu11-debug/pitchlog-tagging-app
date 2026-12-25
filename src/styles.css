@@ -4271,3 +4271,115 @@ body.pitch-dock-dragging {
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* =========================================================================
+   K1 — hotkey tagging (PitchLog-HOTKEY-TAGGING-v1.0): sequence buffer pill,
+   mode badge, and the settings-modal rows. Uses the theme variables only.
+   ========================================================================= */
+.tagpanel-header-spacer { flex: 1 1 auto; }
+
+.k1-mode-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.hotkey-buffer {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-alt);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.hotkey-buffer.k1-error {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.k1-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hotkey-map-rows {
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.k1-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  background: var(--panel);
+}
+
+.k1-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.k1-row-note {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.k1-key-label {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.k1-row-head input,
+.k1-opt input {
+  width: 2.4em;
+  text-align: center;
+  text-transform: lowercase;
+  font-weight: 700;
+}
+
+.k1-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+}
+
+.k1-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.hotkey-map-msg {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 12px;
+}
