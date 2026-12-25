@@ -1,6 +1,19 @@
 # CHANGELOG.md — MatchTag
 
-> Landed in `docs/` under the approved wave plan (T-A2), 2026-12-14. Release-facing summary; the detailed engineering log remains `docs/worklog.md` (architect-owned). Version scheme: 0.x per package.json (currently 0.2.0; Stage 8 Phase D bumped 0.1.0 → 0.2.0).
+> Landed in `docs/` under the approved wave plan (T-A2), 2026-12-14. Release-facing summary; the detailed engineering log remains `docs/worklog.md` (architect-owned). Version scheme: 0.x per package.json (currently 0.4.0; K1 bumped 0.3.0 → 0.4.0).
+
+## [0.4.0] — 2026-12-25 · K1: keyboard hotkey tagging (number → action → attributes)
+
+**Added**
+- **K1 hotkey tagging** (owner product call, PR #20): a keyboard-only tagging mode — type the player NUMBER, then the ACTION key, then ATTRIBUTE key(s); one sequence = one event (e.g. `12xw` = #12 pressing, successful). New pure engine `src/hotkey-engine.js` (window.Hotkeys): the sequence grammar, per-tag key-map normalization against the current tag library, and the roster-first shirt-number resolver (`findOurPlayerByNumber` — matchday-roster overlay wins, global-squad fallback, ambiguity reported, the opponent side is never scanned).
+- **Player-number ↔ player-ID linkage** (the owner's season requirement): a typed number resolves to the roster player IDENTITY — the committed event carries the resolved `playerId`, so per-player analytics, the player-season layer and the season CSVs consume it unchanged. Ambiguous numbers (two players, same shirt) are rejected with a visible message, never silently resolved. `normalizeShirtNumber` is now exported from roster.js (additive) as the shared number authority (spec §5 — reused verbatim, never reimplemented).
+- **Mode toggle (spec §2 — one keyboard owner at a time)**: F9 or the ⌨ Hotkeys modal switches K1 ON/OFF (persisted in localStorage; OFF by default — zero behavior change until the owner opts in). In K1 mode digits mean player numbers and the classic single-key tag shortcuts are gated; Escape cancels the buffer, Backspace pops a level, Enter commits early, a 3s idle timeout clears a stuck buffer. Ctrl/Cmd+Z, Space, arrows and all modified shortcuts are untouched in both modes.
+- **⌨ Hotkeys settings panel**: one action key per active tag (Sub excluded; interval tags start/finish without attributes), one attribute key per option (real qualifier groups, subtypes, R1 outcome display words), per-tag uniqueness validation with a visible rejection message, defaults that make `12xw` commit in three keystrokes, and "Reset to defaults". Stored at `ethio-electric.hotkeyMap.v1`.
+- **Live sequence buffer pill** under the tag grid: `#12 · Abebe ▸ Press ▸ Success` — the resolved player name is shown BEFORE commit, errors flash red in plain language.
+- 3 new suites: `hotkey-engine-tests.js` (63 grammar oracles), `hotkey-player-resolution-tests.js` (17 linkage oracles), `hotkey-ui-check.js` (33 functional jsdom checks) — battery 54 → **57 suites GREEN**.
+
+**Changed**
+- None. No schema change: K1 commits ordinary events through the SAME `handleTagPress` entry point as the mouse path (goal handling, intervals, detail panel, autosave all unchanged); the session ladder is untouched.
 
 ## [0.3.0] — 2026-12-20 · Wave 2: qualifier era (big chances, own goals, press context) + wave-2 metrics
 

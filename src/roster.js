@@ -315,6 +315,11 @@
     OPPONENT_ID_PREFIX: OPPONENT_ID_PREFIX,
     isRosterStatus: isRosterStatus,
     isOpponentId: isOpponentId,
+    // K1 (PitchLog-HOTKEY-TAGGING-v1.0): the canonical shirt-number
+    // normalization is exported so the hotkey engine's number resolver
+    // reuses the SAME authority (spec §5: reused verbatim, never
+    // reimplemented). Additive export — no behavior change.
+    normalizeShirtNumber: normalizeShirtNumber,
     emptyMatchRoster: emptyMatchRoster,
     normalizeRosterPlayer: normalizeRosterPlayer,
     normalizeMatchRoster: normalizeMatchRoster,

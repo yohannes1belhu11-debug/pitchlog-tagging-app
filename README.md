@@ -130,5 +130,10 @@ that's the file to extend.
   never replace the analyst-judgment subtype counts (metric spec §1.3),
   and line-breaking passes stay NOT-COMPUTABLE (no opponent structure)
 - Custom tags support single-digit shortcut keys (0–9)
+- K1 hotkey tagging is OFF by default (F9 or the ⌨ Hotkeys button). While
+  K1 is ON, the digit keys 1–0 no longer fire tags directly (they type the
+  player number instead); opponent tagging stays on the detail panel; the
+  Sub tag has no hotkey (an off/on pair is not a sequence) and interval
+  tags start/finish without attributes
 - No AI anywhere: every metric is a deterministic, hand-checkable count
   with a completeness envelope

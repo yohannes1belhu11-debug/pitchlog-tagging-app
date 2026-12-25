@@ -3875,13 +3875,345 @@
   }
 
   // Keyboard shortcuts: number keys tag, spacebar toggles play/pause, Escape closes overlays.
+  // =========================================================================
+  // K1 — hotkey tagging (PitchLog-HOTKEY-TAGGING-v1.0). Spec:
+  // docs/hotkey-tagging-specification.md. Engine: src/hotkey-engine.js
+  // (window.Hotkeys, pure). This block owns: the mode toggle (F9 + the
+  // modal checkbox + the header badge), the sequence buffer pill, the
+  // settings modal, and the commit bridge into the ordinary event pipeline
+  // (handleTagPress + the SAME detail-field writes the panel performs,
+  // spec §4). K1 mode is OFF by default — zero behavior change until the
+  // owner opts in (spec §2: one keyboard owner at a time).
+  // =========================================================================
+  const K1_STORAGE_KEY = 'ethio-electric.hotkeyMap.v1';
+  const K1_MODE_KEY = 'ethio-electric.hotkeyMode.v1';
+  const K1_IDLE_MS = 3000;
+
+  // k1TagIndex(): the CURRENT tag library as the engine's normalization
+  // authority (spec §6) — active flags, substitution/interval flags, real
+  // qualifier-group names, subtypes, and the R1 outcome display words.
+  function k1TagIndex() {
+    const idx = {};
+    tags.forEach((t) => {
+      if (!t || typeof t !== 'object') return;
+      const meta = {
+        active: isActiveTag(t),
+        substitution: t.substitution === true,
+        interval: t.interval === true,
+        groups: Array.isArray(t.qualifierGroups)
+          ? t.qualifierGroups.map((g) => String((g && g.name) || '')).filter(Boolean)
+          : [],
+        subtypes: Array.isArray(t.subtypes) ? t.subtypes.map(String) : [],
+        outcomeR1: outcomeApplies(t.label),
+        outcomeWords: []
+      };
+      if (meta.outcomeR1) {
+        const disp = window.TagCore.OUTCOME_DISPLAY[t.label];
+        meta.outcomeWords = disp ? [disp.SUCCESS, disp.FAILURE] : [];
+      }
+      idx[t.label] = meta;
+    });
+    return idx;
+  }
+
+  function k1Normalize(raw) {
+    return window.Hotkeys.normalizeMap(raw || window.Hotkeys.defaultMap(), k1TagIndex());
+  }
+
+  // The user's saved RAW map (null = defaults in effect). Normalization runs
+  // on every load and save — customized/deleted tags drop out silently
+  // (spec §6), and the shape is idempotent under re-normalization.
+  // K1 is SELF-DISABLING: when the engine module is absent (suites that
+  // predate K1 eval renderer.js without hotkey-engine.js) nothing is wired
+  // and behavior is exactly 0.3.0 — hotkeyMode stays false and the engine
+  // stub is an inert no-op. The REAL app always loads hotkey-engine.js
+  // (index.html), so only test harnesses take this path.
+  let k1StoredMap = null;
+  let hotkeyMode = false;
+  let hotkeyEngine = {
+    feed: function () { return { type: 'noop' }; },
+    commitNow: function () { return { type: 'noop' }; },
+    backspace: function () { return { type: 'noop' }; },
+    cancel: function () {},
+    isActive: function () { return false; },
+    state: function () { return { digits: '', action: null, attrs: [], player: null, error: null, ready: false }; }
+  };
+
+  if (typeof window.Hotkeys === 'object' && window.Hotkeys) {
+    try { k1StoredMap = JSON.parse(localStorage.getItem(K1_STORAGE_KEY) || 'null'); } catch (err) { k1StoredMap = null; }
+    if (!k1StoredMap || typeof k1StoredMap !== 'object') k1StoredMap = null;
+
+    try { hotkeyMode = localStorage.getItem(K1_MODE_KEY) === 'on'; } catch (err) { hotkeyMode = false; }
+    hotkeyEngine = window.Hotkeys.createEngine({ map: k1Normalize(k1StoredMap).map, resolvePlayer: k1ResolvePlayer });
+  }
+
+  // k1ResolvePlayer(numStr): the engine's injected lookup (spec §5) —
+  // roster-first, squad fallback, opponent side never scanned.
+  function k1ResolvePlayer(numStr) {
+    const res = window.Hotkeys.findOurPlayerByNumber(matchRoster, squad, numStr);
+    if (!res.found) return res.reason === 'ambiguous' ? { ambiguous: true } : null;
+    return { playerId: res.playerId, displayName: res.displayName };
+  }
+
+  let k1IdleTimer = null;
+
+  const K1_ERROR_TEXT = {
+    'unknown-action': 'unknown action key (open ⌨ Hotkeys to assign)',
+    'unknown-attribute': 'unknown attribute key for this action',
+    'player-not-found': 'that shirt number is not in your squad',
+    'player-ambiguous': 'two players share that shirt number',
+    'digits-after-action': 'digits cannot follow the action key',
+    'number-too-long': 'shirt numbers are at most 3 digits',
+    'nothing-to-commit': 'nothing to commit yet',
+    'invalid-key': 'not a usable key'
+  };
+
+  const k1BufferEl = document.getElementById('hotkeyBuffer');
+  const k1BufferText = document.getElementById('hotkeyBufferText');
+
+  function renderHotkeyBuffer() {
+    if (!k1BufferEl || !k1BufferText) return;
+    if (!hotkeyMode) { k1BufferEl.style.display = 'none'; k1BufferEl.classList.remove('k1-error'); return; }
+    k1BufferEl.style.display = 'block';
+    const st = hotkeyEngine.state();
+    const bits = [];
+    if (st.digits) {
+      let name = '';
+      if (st.action == null) {
+        // live resolution so the analyst SEES who the number is (spec §3.2)
+        const r = window.Hotkeys.findOurPlayerByNumber(matchRoster, squad, st.digits);
+        name = r.found ? (' · ' + (r.displayName || 'player')) : (r.reason === 'ambiguous' ? ' · duplicate number' : '');
+      } else if (st.player) {
+        name = ' · ' + (st.player.displayName || 'player');
+      }
+      bits.push('#' + st.digits + name);
+    }
+    if (st.action) bits.push(st.action);
+    st.attrs.forEach((a) => bits.push(a.option));
+    let text = 'K1 ▸ ' + (bits.length ? bits.join(' ▸ ') : 'number, then action…');
+    if (st.error) {
+      k1BufferEl.classList.add('k1-error');
+      text += '  — ' + (K1_ERROR_TEXT[st.error] || st.error);
+    } else {
+      k1BufferEl.classList.remove('k1-error');
+    }
+    k1BufferText.textContent = text;
+  }
+
+  function k1ArmIdle() {
+    if (k1IdleTimer) clearTimeout(k1IdleTimer);
+    k1IdleTimer = setTimeout(() => { hotkeyEngine.cancel(); renderHotkeyBuffer(); }, K1_IDLE_MS);
+  }
+
+  function syncHotkeyToggleUi() {
+    const cb = document.getElementById('k1ModeToggle');
+    if (cb) cb.checked = hotkeyMode;
+    const badge = document.getElementById('k1ModeBadge');
+    if (badge) badge.style.display = hotkeyMode ? 'inline-block' : 'none';
+    renderHotkeyBuffer();
+  }
+
+  function k1SetMode(on) {
+    if (typeof window.Hotkeys !== 'object' || !window.Hotkeys) return; // self-disabling (no engine — nothing to toggle)
+    hotkeyMode = !!on;
+    try { localStorage.setItem(K1_MODE_KEY, hotkeyMode ? 'on' : 'off'); } catch (err) { /* storage unavailable — mode stays session-local */ }
+    if (!hotkeyMode) hotkeyEngine.cancel();
+    syncHotkeyToggleUi();
+  }
+  function toggleHotkeyMode() { k1SetMode(!hotkeyMode); }
+
+  // k1ApplyCommitted(c): bridge a committed sequence into the ordinary
+  // pipeline — selectedPlayerId is set around handleTagPress (the SAME
+  // entry point the mouse path uses, so goal handling / intervals / panel
+  // behavior are all unchanged), then the sequence's attributes are written
+  // exactly as the detail panel writes them (spec §4), and the panel/list
+  // re-render + autosave dirty flag follow the click path.
+  function k1ApplyCommitted(c) {
+    if (!c || !c.action) return;
+    const tag = tags.find((t) => isActiveTag(t) && t.label === c.action);
+    if (!tag) return;
+    const prevPlayer = matchClock.selectedPlayerId;
+    if (c.player && c.player.playerId) matchClock.selectedPlayerId = c.player.playerId;
+    handleTagPress(tag, findTagButtonByLabel(tag.label));
+    if (!tag.interval) {
+      const ev = events.find((x) => x.id === lastLoggedEventId);
+      if (ev) {
+        (c.attrs || []).forEach((a) => {
+          if (a.group === window.Hotkeys.SUBTYPE_GROUP) {
+            ev.subtype = a.option;
+          } else if (a.group === window.Hotkeys.OUTCOME_GROUP && outcomeApplies(tag.label)) {
+            // R1 canonical via reverse display lookup (spec §4) — the value
+            // NEVER lives in qualifiers (tag-core law unchanged).
+            const disp = window.TagCore.OUTCOME_DISPLAY[tag.label];
+            if (disp && disp.SUCCESS === a.option) ev.outcome = 'SUCCESS';
+            else if (disp && disp.FAILURE === a.option) ev.outcome = 'FAILURE';
+          } else {
+            ev.qualifiers[a.group] = a.option;
+          }
+        });
+        renderDetailPanel();
+        renderEventList();
+        markAutosaveDirty();
+      }
+    }
+    if (c.player && c.player.playerId) matchClock.selectedPlayerId = prevPlayer;
+  }
+
+  function k1Feed(ch) {
+    k1ArmIdle();
+    const res = hotkeyEngine.feed(ch);
+    if (res.type === 'committed') k1ApplyCommitted(res.committed);
+    renderHotkeyBuffer();
+  }
+
+  // ---------- K1 settings modal ----------
+  let k1Draft = null; // the deep copy being edited ({actions, options} raw shape)
+
+  function k1OptionKeyFor(draft, label, group, option) {
+    const groups = (draft && draft.options && draft.options[label]) || {};
+    const m = groups[group] || {};
+    const keys = Object.keys(m);
+    for (let i = 0; i < keys.length; i++) if (m[keys[i]] === option) return keys[i];
+    return '';
+  }
+
+  function renderHotkeyMapRows() {
+    const rowsEl = document.getElementById('hotkeyMapRows');
+    if (!rowsEl || !k1Draft) return;
+    const parts = [];
+    tags.forEach((t) => {
+      if (!t || !isActiveTag(t) || t.substitution === true) return;
+      const label = t.label;
+      const actionKey = (k1Draft.actions && k1Draft.actions[label]) || '';
+      const optRows = [];
+      const pushOpt = (group, option) => {
+        const display = (group === window.Hotkeys.SUBTYPE_GROUP || group === window.Hotkeys.OUTCOME_GROUP)
+          ? option
+          : (group + ' · ' + option);
+        optRows.push(
+          '<div class="k1-opt"><span>' + escapeHtml(display) + '</span>' +
+          '<input type="text" maxlength="1" data-k1-role="opt" data-k1-label="' + escapeHtml(label) + '" data-k1-group="' + escapeHtml(group) + '" data-k1-option="' + escapeHtml(option) + '" value="' + escapeHtml(k1OptionKeyFor(k1Draft, label, group, option)) + '" /></div>'
+        );
+      };
+      if (Array.isArray(t.subtypes)) t.subtypes.forEach((s) => pushOpt(window.Hotkeys.SUBTYPE_GROUP, String(s)));
+      if (outcomeApplies(label)) {
+        const disp = window.TagCore.OUTCOME_DISPLAY[label];
+        if (disp) { pushOpt(window.Hotkeys.OUTCOME_GROUP, disp.SUCCESS); pushOpt(window.Hotkeys.OUTCOME_GROUP, disp.FAILURE); }
+      }
+      if (t.interval !== true && Array.isArray(t.qualifierGroups)) {
+        t.qualifierGroups.forEach((g) => {
+          if (!g || !g.name || !Array.isArray(g.options)) return;
+          g.options.forEach((o) => pushOpt(String(g.name), String(o)));
+        });
+      }
+      parts.push(
+        '<div class="k1-row">' +
+        '<div class="k1-row-head"><b>' + escapeHtml(label) + '</b>' +
+        (t.interval === true ? '<span class="k1-row-note">start/finish — no attributes</span>' : '') +
+        '<span class="k1-key-label">action</span>' +
+        '<input type="text" maxlength="1" data-k1-role="action" data-k1-label="' + escapeHtml(label) + '" value="' + escapeHtml(actionKey) + '" /></div>' +
+        (optRows.length ? '<div class="k1-opts">' + optRows.join('') + '</div>' : '') +
+        '</div>'
+      );
+    });
+    rowsEl.innerHTML = parts.join('');
+  }
+
+  // k1CollectDraft(): defaults as the base, then overlay every non-empty
+  // input (empty = unmapped — dropped at save with a visible count).
+  function k1CollectDraft() {
+    const draft = JSON.parse(JSON.stringify(window.Hotkeys.defaultMap()));
+    document.querySelectorAll('#hotkeyMapRows [data-k1-role]').forEach((inp) => {
+      const label = inp.dataset.k1Label;
+      const v = (inp.value || '').trim().toLowerCase();
+      if (!/^[a-z]$/.test(v)) return;
+      if (inp.dataset.k1Role === 'action') {
+        draft.actions[label] = v;
+      } else {
+        if (!draft.options[label]) draft.options[label] = {};
+        if (!draft.options[label][inp.dataset.k1Group]) draft.options[label][inp.dataset.k1Group] = {};
+        draft.options[label][inp.dataset.k1Group][v] = inp.dataset.k1Option;
+      }
+    });
+    return draft;
+  }
+
+  function k1ShowMsg(text) {
+    const el = document.getElementById('hotkeyMapMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.style.display = text ? 'block' : 'none';
+  }
+
+  function openHotkeyModal() {
+    const base = k1StoredMap || window.Hotkeys.defaultMap();
+    k1Draft = JSON.parse(JSON.stringify(base));
+    renderHotkeyMapRows();
+    k1ShowMsg('');
+    syncHotkeyToggleUi();
+    const modal = document.getElementById('hotkeyModal');
+    if (modal) modal.style.display = 'flex';
+  }
+  function closeHotkeyModal() {
+    const modal = document.getElementById('hotkeyModal');
+    if (modal) modal.style.display = 'none';
+    k1Draft = null;
+  }
+
+  function saveHotkeyMap() {
+    const norm = k1Normalize(k1CollectDraft());
+    if (norm.dropped > 0) {
+      // spec §6: duplicates/invalid keys are REJECTED with a visible
+      // message — nothing is saved until the owner fixes them.
+      k1ShowMsg(norm.dropped + ' key assignment(s) were empty, invalid or duplicate — nothing saved. Keys must be single letters, unique within a tag.');
+      return;
+    }
+    k1StoredMap = norm.map;
+    hotkeyEngine = window.Hotkeys.createEngine({ map: norm.map, resolvePlayer: k1ResolvePlayer });
+    try { localStorage.setItem(K1_STORAGE_KEY, JSON.stringify(norm.map)); } catch (err) { /* storage unavailable — map stays session-local */ }
+    k1ShowMsg('');
+    closeHotkeyModal();
+    renderHotkeyBuffer();
+  }
+
+  function resetHotkeyMap() {
+    k1StoredMap = null;
+    hotkeyEngine = window.Hotkeys.createEngine({ map: k1Normalize(null).map, resolvePlayer: k1ResolvePlayer });
+    try { localStorage.removeItem(K1_STORAGE_KEY); } catch (err) { /* as above */ }
+    k1Draft = JSON.parse(JSON.stringify(window.Hotkeys.defaultMap()));
+    renderHotkeyMapRows();
+    k1ShowMsg('Defaults restored.');
+    renderHotkeyBuffer();
+  }
+
+  if (typeof window.Hotkeys === 'object' && window.Hotkeys) {
+    (function k1WireDom() {
+      const btn = document.getElementById('btnHotkeys');
+      if (btn) btn.addEventListener('click', openHotkeyModal);
+      const cancelBtn = document.getElementById('btnHotkeyCancel');
+      if (cancelBtn) cancelBtn.addEventListener('click', closeHotkeyModal);
+      const saveBtn = document.getElementById('btnHotkeySave');
+      if (saveBtn) saveBtn.addEventListener('click', saveHotkeyMap);
+      const resetBtn = document.getElementById('btnHotkeyReset');
+      if (resetBtn) resetBtn.addEventListener('click', resetHotkeyMap);
+      const toggle = document.getElementById('k1ModeToggle');
+      if (toggle) toggle.addEventListener('change', () => k1SetMode(toggle.checked));
+      const overlay = document.getElementById('hotkeyModal');
+      if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHotkeyModal(); });
+    })();
+
+    syncHotkeyToggleUi();
+  }
+
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) {
-      if (e.key === 'Escape') { closeAddTagModal(); closeClipExportModal(); closeSquadModal(); closePitchMapModal(); closeMatchSetupModal(); closeSeasonModal(); closeMatchdaySquadModal(); closeMatchAnalysisModal(); settleTagConfirm(false); }
+      if (e.key === 'Escape') { hotkeyEngine.cancel(); renderHotkeyBuffer(); closeAddTagModal(); closeClipExportModal(); closeSquadModal(); closePitchMapModal(); closeMatchSetupModal(); closeSeasonModal(); closeMatchdaySquadModal(); closeMatchAnalysisModal(); settleTagConfirm(false); }
       return;
     }
 
     if (e.key === 'Escape') {
+      hotkeyEngine.cancel();
+      renderHotkeyBuffer();
       closeDetailPanel();
       closeAddTagModal();
       closeClipExportModal();
@@ -3934,6 +4266,29 @@
       const max = isFinite(getDuration()) ? getDuration() : Infinity;
       seekTo(Math.min(max, Math.max(0, getCurrentTime() + dir * step)));
       return;
+    }
+
+    // K1 (spec §2): when hotkey mode is ON, this block owns bare digits and
+    // bare letters (plus Enter/Backspace for the sequence); classic
+    // single-key tag dispatch below is skipped entirely. Modified keys
+    // (Ctrl/Alt/Meta) and every other key fall through untouched — undo,
+    // play/pause, seeks and the top-bar toggle keep working. F9 toggles the
+    // mode in BOTH states (it lives OUTSIDE the hotkeyMode gate so it can
+    // switch the mode on as well as off).
+    if (e.key === 'F9') { e.preventDefault(); toggleHotkeyMode(); return; }
+    if (hotkeyMode) {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (/^[0-9]$/.test(e.key)) { e.preventDefault(); k1Feed(e.key); return; }
+        if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); k1Feed(e.key); return; }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const r = hotkeyEngine.commitNow();
+          if (r.type === 'committed') k1ApplyCommitted(r.committed);
+          renderHotkeyBuffer();
+          return;
+        }
+        if (e.key === 'Backspace') { e.preventDefault(); hotkeyEngine.backspace(); renderHotkeyBuffer(); return; }
+      }
     }
 
     // R2-E Phase 2A: unified shortcut dispatch (spec §6/§7/§10). Reserved

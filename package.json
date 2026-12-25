@@ -1,6 +1,6 @@
 {
   "name": "matchtag",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "ETHIO ELECTRIC (MatchTag engine) - live match tactical tagging tool for EESC",
   "main": "src/main.js",
   "scripts": {

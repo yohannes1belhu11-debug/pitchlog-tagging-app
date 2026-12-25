@@ -302,6 +302,12 @@
              stop-condition report). -->
         <div class="tagpanel-header">
           <button id="btnUndo" class="btn btn-ghost btn-undo" disabled>Undo last tag <span class="key-hint">Ctrl+Z</span></button>
+          <span id="k1ModeBadge" class="k1-mode-badge" style="display:none;" title="K1 hotkey tagging is ON (F9 toggles)">K1</span>
+          <span class="tagpanel-header-spacer"></span>
+          <button id="btnHotkeys" class="btn btn-ghost" title="Assign action and attribute keys">⌨ Hotkeys <span class="key-hint">F9</span></button>
+        </div>
+        <div id="hotkeyBuffer" class="hotkey-buffer" style="display:none;" aria-live="polite">
+          <span id="hotkeyBufferText">K1 ▸</span>
         </div>
         <div id="tagButtons" class="tag-grid" role="region" aria-label="Tag buttons"></div>
       </div>
@@ -443,6 +449,27 @@
       <div class="modal-actions">
         <button id="btnAddSquadBulk" class="btn btn-ghost">Add players</button>
         <button id="btnCloseSquadModal" class="btn btn-accent">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- K1 (PitchLog-HOTKEY-TAGGING-v1.0): the keyboard-tagging settings
+       modal — mode toggle + per-tag action keys and per-option attribute
+       keys. Rows are rendered by renderer.js (renderHotkeyMapRows); the
+       stored map is normalized against the current tag library on save. -->
+  <div id="hotkeyModal" class="modal-overlay" style="display:none;">
+    <div class="modal modal-wide">
+      <h3>Keyboard tagging (K1)</h3>
+      <label class="k1-toggle-row">
+        <input type="checkbox" id="k1ModeToggle" />
+        <span>K1 mode ON — type the player number, then the action key, then attribute keys (e.g. <b>12xw</b> = #12 pressing, successful). F9 toggles too. While K1 is on, the digit keys 1–0 no longer fire tags directly.</span>
+      </label>
+      <div id="hotkeyMapRows" class="hotkey-map-rows"></div>
+      <div id="hotkeyMapMsg" class="hotkey-map-msg" style="display:none;"></div>
+      <div class="modal-actions">
+        <button id="btnHotkeyReset" class="btn btn-ghost">Reset to defaults</button>
+        <button id="btnHotkeyCancel" class="btn btn-ghost">Cancel</button>
+        <button id="btnHotkeySave" class="btn btn-accent">Save</button>
       </div>
     </div>
   </div>
@@ -789,6 +816,14 @@
        renderer through the host API at open time. Loaded AFTER the engine
        family (analytics.js) and BEFORE renderer.js. -->
   <script src="match-analysis.js"></script>
+  <!-- K1 Hotkey Tagging Engine (docs/hotkey-tagging-specification.md,
+       PitchLog-HOTKEY-TAGGING-v1.0): pure UMD module — the sequence grammar
+       (digits -> action -> attributes -> commit), map normalization against
+       the current tag library, and the roster-first shirt-number resolver.
+       No DOM, no events, no Electron. Loaded AFTER every engine module and
+       BEFORE renderer.js, whose K1 block consumes window.Hotkeys (same slot
+       law as the other host-API dependencies). -->
+  <script src="hotkey-engine.js"></script>
   <!-- B1 browser-boot shim (2026-12-17, architect delta — GitHub Pages
        deployment): installs browser-safe stand-ins for the Electron
        preload surface (window.matchtag) ONLY when the preload is absent
