@@ -1,4 +1,21 @@
 :root {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --panel-alt: #f2f3f6;
+  --border: #b7bbc2;
+  --text: #14161a;
+  --text-dim: #4a4f57;
+  --accent: #b3121f;
+  --accent-bright: #d81e2e;
+  --accent-soft: rgba(179, 18, 31, 0.10);
+  --radius: 6px;
+}
+
+/* P2 polish round: legacy dark palette — opt-in via the theme toggle
+   (data-theme="dark" on <html>; the choice persists in localStorage
+   under "matchtag-theme"). The sunlight (white & red) palette above is
+   the default: owner product call — direct-sunlight readability. */
+:root[data-theme="dark"] {
   --bg: #0d0e10;
   --panel: #17181b;
   --panel-alt: #1e2024;
@@ -8,7 +25,7 @@
   --accent: #8e0e1b;
   --accent-bright: #d81e2e;
   --accent-soft: rgba(142, 14, 27, 0.16);
-  --radius: 6px;
+}
 
   --font-ui: -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
@@ -111,8 +128,9 @@ button {
 }
 
 .btn:hover:not(:disabled) {
-  background: #26282d;
-  border-color: #383b40;
+  /* P2: theme-agnostic overlays (dark hovers were hardcoded for the dark era) */
+  background: rgba(0, 0, 0, 0.07);
+  border-color: rgba(0, 0, 0, 0.16);
 }
 
 .btn:disabled {
@@ -680,17 +698,17 @@ body.pitch-dock-dragging {
 }
 
 .tag-grid::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.04);
   border-radius: 5px;
 }
 
 .tag-grid::-webkit-scrollbar-thumb {
-  background: #3a3d42;
+  background: rgba(0, 0, 0, 0.30);
   border-radius: 5px;
 }
 
 .tag-grid::-webkit-scrollbar-thumb:hover {
-  background: #4a4e54;
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .tag-btn {
@@ -4147,4 +4165,109 @@ body.pitch-dock-dragging {
   .yt-url-row .btn {
     width: 100%;
   }
+}
+
+/* ---------- P2 polish round: brand, theme toggle, tag feedback, empty states ---------- */
+
+.brand-logo {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+
+.btn-theme-toggle {
+  white-space: nowrap;
+}
+
+/* (4) click feedback: a red ring pulse on the pressed tag button —
+   visible on both themes, driven by the accent colour */
+@keyframes tagFlashPulse {
+  0% { box-shadow: 0 0 0 0 rgba(216, 30, 46, 0.50); }
+  70% { box-shadow: 0 0 0 8px rgba(216, 30, 46, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(216, 30, 46, 0); }
+}
+.tag-btn.tag-flash {
+  animation: tagFlashPulse 0.55s ease;
+}
+
+/* (3) friendly empty state on the match analysis dashboard */
+.ma-empty {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 14px 16px;
+  margin: 0 0 14px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---------- P2 polish round: brand, theme toggle, tag feedback, empty states ---------- */
+
+.brand-logo {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+
+.btn-theme-toggle {
+  white-space: nowrap;
+}
+
+/* (4) click feedback: a red ring pulse on the pressed tag button —
+   visible on both themes, driven by the accent colour */
+@keyframes tagFlashPulse {
+  0% { box-shadow: 0 0 0 0 rgba(216, 30, 46, 0.50); }
+  70% { box-shadow: 0 0 0 8px rgba(216, 30, 46, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(216, 30, 46, 0); }
+}
+.tag-btn.tag-flash {
+  animation: tagFlashPulse 0.55s ease;
+}
+
+/* (3) friendly empty state on the match analysis dashboard */
+.ma-empty {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 14px 16px;
+  margin: 0 0 14px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---------- P2 polish round: brand, theme toggle, tag feedback, empty states ---------- */
+
+.brand-logo {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+
+.btn-theme-toggle {
+  white-space: nowrap;
+}
+
+/* (4) click feedback: a red ring pulse on the pressed tag button —
+   visible on both themes, driven by the accent colour */
+@keyframes tagFlashPulse {
+  0% { box-shadow: 0 0 0 0 rgba(216, 30, 46, 0.50); }
+  70% { box-shadow: 0 0 0 8px rgba(216, 30, 46, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(216, 30, 46, 0); }
+}
+.tag-btn.tag-flash {
+  animation: tagFlashPulse 0.55s ease;
+}
+
+/* (3) friendly empty state on the match analysis dashboard */
+.ma-empty {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 14px 16px;
+  margin: 0 0 14px 0;
+  font-size: 13px;
+  line-height: 1.5;
 }

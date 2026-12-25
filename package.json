@@ -1,7 +1,7 @@
 {
   "name": "matchtag",
   "version": "0.3.0",
-  "description": "MatchTag - live match tactical tagging tool for EESC",
+  "description": "ETHIO ELECTRIC (MatchTag engine) - live match tactical tagging tool for EESC",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "com.eesc.matchtag",
-    "productName": "MatchTag",
+    "productName": "ETHIO ELECTRIC",
     "directories": {
       "output": "release"
     },
@@ -31,7 +31,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "MatchTag"
+      "shortcutName": "ETHIO ELECTRIC"
     },
     "files": [
       "src/**/*"

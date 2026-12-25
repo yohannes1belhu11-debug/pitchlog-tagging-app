@@ -162,7 +162,7 @@ function startAppServerAndLoad(win) {
         attempt += 1;
         tryListen();
       } else {
-        dialog.showErrorBox('MatchTag', 'The app could not start its internal server (ports 8931-8940 busy). ' + (err && err.message ? err.message : ''));
+        dialog.showErrorBox('ETHIO ELECTRIC', 'The app could not start its internal server (ports 8931-8940 busy). ' + (err && err.message ? err.message : ''));
         app.quit();
       }
     });
@@ -186,9 +186,9 @@ function createWindow() {
     height: 860,
     minWidth: 1000,
     minHeight: 640,
-    backgroundColor: '#0d0e10',
+    backgroundColor: '#ffffff', /* P2: matches the default sunlight theme (no dark boot flash) */
     autoHideMenuBar: true,
-    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
+    icon: path.join(__dirname, 'assets', 'icon.png'), /* P2: packaged with src/** (build/ is not packaged) — window + taskbar icon */
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -349,8 +349,8 @@ function migrateSquadData(data) {
     const fileVersion = (typeof data.__schemaVersion === 'number') ? data.__schemaVersion : 0;
     if (fileVersion > CURRENT_SCHEMA_VERSION) {
       throw new Error(
-        'The squad file was saved by a newer version of MatchTag ' +
-        '(schema v' + fileVersion + '). Please update MatchTag.'
+        'The squad file was saved by a newer version of ETHIO ELECTRIC ' +
+        '(schema v' + fileVersion + '). Please update ETHIO ELECTRIC.'
       );
     }
     if (fileVersion === CURRENT_SCHEMA_VERSION) {
@@ -592,7 +592,7 @@ ipcMain.handle('file:loadSession', async () => {
     }
     return migrated;
   } catch (err) {
-    dialog.showErrorBox('Load failed', err && err.message ? err.message : 'That file is not a valid MatchTag session.');
+    dialog.showErrorBox('Load failed', err && err.message ? err.message : 'That file is not a valid ETHIO ELECTRIC session.');
     return null;
   }
 });
@@ -768,8 +768,8 @@ function migrateTagLibraryData(data) {
     const fileVersion = (typeof data.__schemaVersion === 'number') ? data.__schemaVersion : 0;
     if (fileVersion > TAG_LIBRARY_SCHEMA_VERSION) {
       throw new Error(
-        'The tag library was saved by a newer version of MatchTag ' +
-        '(schema v' + fileVersion + '). Please update MatchTag.'
+        'The tag library was saved by a newer version of ETHIO ELECTRIC ' +
+        '(schema v' + fileVersion + '). Please update ETHIO ELECTRIC.'
       );
     }
     if (fileVersion === TAG_LIBRARY_SCHEMA_VERSION) {
@@ -1096,7 +1096,7 @@ ipcMain.handle('video:detach', async (_event, state) => {
     title: 'MatchTag — Video',
     backgroundColor: '#000000',
     autoHideMenuBar: true,
-    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
+    icon: path.join(__dirname, 'assets', 'icon.png'), /* P2: packaged with src/** (build/ is not packaged) — window + taskbar icon */
     webPreferences: {
       preload: path.join(__dirname, 'detached-preload.js'),
       contextIsolation: true,

@@ -2623,7 +2623,7 @@
         ${tagHasDetails(tag) ? '<span class="tag-detail-dot" title="Has extra detail options"></span>' : ''}
         ${issue ? '<span class="tag-warn-dot" role="img" aria-label="Shortcut warning: ' + escapeAttr(issue.message) + '" title="' + escapeAttr(issue.message) + '"></span>' : ''}
       `;
-      btn.addEventListener('click', () => handleTagPress(tag));
+      btn.addEventListener('click', () => handleTagPress(tag, btn));
       // R2-E Phase 1: right-click opens this tag in the edit modal. A
       // visible per-button affordance is deliberately avoided — the grid is
       // hammered at match speed and an inline edit control would cause
@@ -2636,13 +2636,35 @@
     });
   }
 
-  function handleTagPress(tag) {
+  // (4) P2 polish round: click feedback — a brief red ring pulse on the
+  // pressed tag button so a registration is visible at match speed even
+  // with no video loaded. Keyboard and touchline presses fall back to the
+  // matching grid button (found by label).
+  function findTagButtonByLabel(label) {
+    if (!tagButtonsEl) return null;
+    const btns = tagButtonsEl.querySelectorAll('.tag-btn');
+    for (const b of btns) {
+      const span = b.querySelector('span');
+      if (span && span.textContent === label) return b;
+    }
+    return null;
+  }
+  function flashTagFeedback(btn) {
+    if (!btn) return;
+    btn.classList.remove('tag-flash');
+    void btn.offsetWidth; // restart the animation if one is mid-flight
+    btn.classList.add('tag-flash');
+    setTimeout(() => btn.classList.remove('tag-flash'), 650);
+  }
+
+  function handleTagPress(tag, sourceBtn) {
     // Tagging no longer requires a video. The match clock provides the timestamp.
     if (tag.interval) {
-      if (isRecordingInterval(tag)) { finishInterval(tag); }
-      else { startInterval(tag); }
+      if (isRecordingInterval(tag)) { finishInterval(tag); flashTagFeedback(sourceBtn); }
+      else { startInterval(tag); } // start: the recording pulse already gives feedback
     } else {
       logEvent(tag);
+      flashTagFeedback(sourceBtn || findTagButtonByLabel(tag.label));
     }
   }
 
@@ -8211,6 +8233,25 @@
   }
 
   if (btnTouchlineToggle) btnTouchlineToggle.addEventListener('click', toggleTouchlineMode);
+
+  // (5) P2 polish round: theme toggle — sunlight (white & red) default,
+  // legacy dark palette opt-in. The head inline script applies the persisted
+  // choice before first paint; this keeps the label in sync and persists flips.
+  const btnThemeToggle = document.getElementById('btnThemeToggle');
+  function applyTheme(theme) {
+    const t = theme === 'dark' ? 'dark' : 'sunlight';
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('matchtag-theme', t); } catch (e) { /* private mode */ }
+    if (btnThemeToggle) btnThemeToggle.innerHTML = t === 'dark' ? '&#9728; Sunlight' : '&#9790; Dark';
+  }
+  if (btnThemeToggle) btnThemeToggle.addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'sunlight' : 'dark');
+  });
+  {
+    let saved = 'sunlight';
+    try { saved = localStorage.getItem('matchtag-theme') || 'sunlight'; } catch (e) { /* private mode */ }
+    applyTheme(saved);
+  }
   if (btnExitTouchline) btnExitTouchline.addEventListener('click', exitTouchlineMode);
   const tlBtnStart=document.getElementById('tlBtnStart'),tlBtnPause=document.getElementById('tlBtnPause'),tlBtnEndHalf=document.getElementById('tlBtnEndHalf'),tlBtnNextHalf=document.getElementById('tlBtnNextHalf');
   if(tlBtnStart)tlBtnStart.addEventListener('click',()=>{startMatchClock();renderTouchlineAll();});
