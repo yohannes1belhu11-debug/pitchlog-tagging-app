@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>MatchTag</title>
+  <title>ETHIO ELECTRIC</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <script>
+    /* P2: apply the persisted theme BEFORE the stylesheet paints (no flash).
+       Default: sunlight (white & red) — owner product call. */
+    (function () {
+      try { document.documentElement.dataset.theme = localStorage.getItem('matchtag-theme') || 'sunlight'; }
+      catch (e) { document.documentElement.dataset.theme = 'sunlight'; }
+    })();
+  </script>
   <!--
     Content-Security-Policy for the main window.
 
@@ -44,8 +53,9 @@
        the always-accessible restore control; Ctrl+Shift+B also toggles. -->
   <header class="topbar" id="topbar">
     <div class="brand">
+      <img src="assets/logo.png" alt="EESC — Ethio Electric" class="brand-logo" />
+      <span class="brand-name">ETHIO ELECTRIC</span>
       <span id="tally" class="tally"></span>
-      <span class="brand-name">MATCHTAG</span>
       <span id="dirtyIndicator" class="dirty-indicator dirty-clean" title="No unsaved changes">
         <span class="dirty-dot"></span>
         <span class="dirty-label">Saved</span>
@@ -65,6 +75,9 @@
            projection of the currently tagged match (spec §9). -->
       <button id="btnMatchAnalysis" class="btn">Match analysis</button>
       <button id="btnTouchlineToggle" class="btn">Touchline Mode</button>
+        <button id="btnThemeToggle" class="btn" title="Switch between the sunlight (white & red) and dark themes">&#9790; Dark</button>
+        <button id="btnThemeToggle" class="btn" title="Switch between the sunlight (white & red) and dark themes">&#9790; Dark</button>
+        <button id="btnThemeToggle" class="btn" title="Switch between the sunlight (white & red) and dark themes">&#9790; Dark</button>
       <button id="btnExportCsv" class="btn">Export CSV</button>
       <button id="btnExportClips" class="btn btn-accent">Export clip playlist</button>
       <button id="btnHideTopbar" class="btn btn-ghost btn-topbar-hide" title="Hide the top bar (Ctrl+Shift+B)" aria-expanded="true">▾ Hide bar</button>
@@ -623,7 +636,7 @@
     <div class="modal">
       <h3>Recovered work found</h3>
       <p class="recovery-description">
-        MatchTag found unsaved work from a previous session. Would you like to recover it?
+        ETHIO ELECTRIC found unsaved work from a previous session. Would you like to recover it?
       </p>
       <div id="recoveryDetails" class="recovery-details"></div>
       <div class="modal-actions">

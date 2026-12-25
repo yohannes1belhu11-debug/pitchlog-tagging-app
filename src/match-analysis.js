@@ -1874,8 +1874,16 @@
   }
 
   function buildDashboardHtml(model, host) {
+    // (3) P2 polish round: friendly empty state — with zero tagged events
+    // every section renders honest zeros; say so in plain words up top.
+    const emptyBanner = (model.header && model.header.totalEvents === 0)
+      ? '<section class="ma-section"><div class="ma-empty"><strong>No events tagged yet.</strong>'
+        + ' Start the match clock and tap tag buttons (Goal, Shot, Pass, Foul &mdash; or keys 1&ndash;4) and this'
+        + ' dashboard fills in as you tag. Saved sessions can also be loaded and analysed here.</div></section>'
+      : '';
     // §13 section order (V1.1, authoritative).
     return buildHeaderHtml(model)
+      + emptyBanner
       + buildCardsHtml(model)
       + buildKeyListHtml(model)
       + buildTeamHtml(model)
