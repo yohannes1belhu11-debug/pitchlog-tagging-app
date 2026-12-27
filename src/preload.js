@@ -6,6 +6,11 @@ contextBridge.exposeInMainWorld('matchtag', {
   // R2-A: defaultName is the renderer's suggested file name (export kind +
   // match metadata); main sanitizes it and falls back to 'match-events.csv'.
   exportCsv: (csvString, defaultName) => ipcRenderer.invoke('file:exportCsv', csvString, defaultName),
+  // Season coach report (register P3 item 4d, phase 2 — PR #28): main shows
+  // a save dialog, writes the self-contained report HTML, and opens it in
+  // the default browser (exportDashboardPdf convention; the report's @page
+  // A4 print CSS makes the browser's Ctrl+P the PDF step).
+  exportReportHtml: (htmlString, defaultName) => ipcRenderer.invoke('file:exportReportHtml', htmlString, defaultName),
   // M4 (spec §17.2): the dashboard Export-PDF pathway — main shows a save
   // dialog, prints the open dashboard to PDF (printToPDF), writes the file,
   // and opens it in the system viewer. Payload: { suggestedName: string }.
