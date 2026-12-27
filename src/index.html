@@ -603,6 +603,15 @@
 
       <div id="seasonStatsContent" class="season-stats-content"></div>
 
+      <!-- Season shot map (register P3): the shot-map engine renders the
+           loaded sessions' tagged shots/goals on two mini-pitches (ours /
+           theirs, both attack → right under the T2 mirror). Read-only plot —
+           no new metrics; unlocated shots are counted, never plotted. -->
+      <div class="season-section-header">
+        <span class="stats-section-label">Shot map</span>
+      </div>
+      <div id="seasonShotMap" class="season-shot-map"></div>
+
       <div class="modal-actions">
         <!-- Legacy season event-dump export (one row per raw event, 19
              columns). PSD §12.3 default: kept alongside the new player×match
@@ -824,6 +833,14 @@
        button calls it; scripts/season-report.js is the CLI shim over the SAME
        module — one implementation, two surfaces). -->
   <script src="season-report.js"></script>
+  <!-- Season Shot Map engine (register P3 item "shot map on the board"):
+       gathers tagged Shot/Goal events from the loaded season sessions and
+       renders two mini-pitches (ours / theirs, both attack → right under the
+       T2 side convention; opponent dots mirror x). READ-ONLY plot — no new
+       metrics, unlocated shots counted not plotted, raw ev.playerId identity
+       resolved per session. Loaded AFTER season-report.js and BEFORE
+       renderer.js (whose season view section calls it). -->
+  <script src="shot-map.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of
        computeMatchAnalytics output into the match-analysis modal. It defines

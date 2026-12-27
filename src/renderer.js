@@ -488,6 +488,7 @@
   const btnAddSeasonMatches = document.getElementById('btnAddSeasonMatches');
   const seasonMatchListEl = document.getElementById('seasonMatchList');
   const seasonStatsContentEl = document.getElementById('seasonStatsContent');
+  const seasonShotMapEl = document.getElementById('seasonShotMap');
   const btnExportSeasonCsv = document.getElementById('btnExportSeasonCsv');
   const btnExportSeasonPlayerCsv = document.getElementById('btnExportSeasonPlayerCsv');
   const btnExportSeasonCoachReport = document.getElementById('btnExportSeasonCoachReport');
@@ -4886,6 +4887,7 @@
         seasonMatches = seasonMatches.filter((m) => m.id !== id);
         renderSeasonMatchList();
         renderSeasonStats();
+        renderSeasonShotMap();
       });
     });
   }
@@ -5741,6 +5743,7 @@
   btnSeasonView.addEventListener('click', () => {
     renderSeasonMatchList();
     renderSeasonStats();
+    renderSeasonShotMap();
     seasonModal.style.display = 'flex';
   });
 
@@ -6046,6 +6049,7 @@
 
     renderSeasonMatchList();
     renderSeasonStats();
+    renderSeasonShotMap();
   });
 
   // ---------- R2-A: CSV export hygiene ----------
@@ -6238,6 +6242,27 @@
   // ---------- Season player×match CSV export (PSD-V2, Phase E) ----------
   // Pure presentation export of the Player & Season Core output: one row per
   // player×match + one SEASON_SUMMARY row per player, exact 63-column PSD-V2
+  // Season shot map (register P3 item "shot map on the board"): the
+  // shot-map engine renders the loaded season sessions' tagged shots/goals
+  // on two mini-pitches — ours and theirs, both attack → right under the T2
+  // side convention (our dots raw, opponent dots mirrored in the engine).
+  // READ-ONLY plot: events are never mutated, no new metrics (tallies only),
+  // unlocated shots counted not plotted, identity resolved per session.
+  function renderSeasonShotMap() {
+    if (!seasonShotMapEl) return;
+    if (seasonMatches.length === 0) {
+      seasonShotMapEl.innerHTML = '<div class="event-empty">Load one or more match sessions above to see the shot map.</div>';
+      return;
+    }
+    if (!window.ShotMapEngine || typeof window.ShotMapEngine.renderShotMapBlock !== 'function') return;
+    try {
+      seasonShotMapEl.innerHTML = window.ShotMapEngine.renderShotMapBlock(window.ShotMapEngine.computeShotMap(seasonMatches));
+    } catch (err) {
+      console.error('Season shot map: engine error', err);
+      seasonShotMapEl.innerHTML = '<div class="event-empty">Shot map error: ' + escapeHtml(String(err && err.message || err)) + '</div>';
+    }
+  }
+
   // Shared season export pipeline (PR #28 — register P3 item 4d, phase 2):
   // guards → PS → per-player raw event slices → SeasonCsvEngine. ONE gathering
   // implementation feeding BOTH season surfaces — the player×match CSV button

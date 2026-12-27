@@ -1076,6 +1076,111 @@ body.pitch-dock-dragging {
   border-color: rgba(255, 255, 255, 0.25);
 }
 
+/* Season shot map (register P3): two mini-pitches side by side, stacking on
+   narrow screens; dots colored by outcome, tooltips via <title>. */
+.season-shot-map {
+  margin-bottom: 14px;
+}
+
+.shot-map-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.shot-map-card {
+  flex: 1 1 320px;
+  min-width: 260px;
+  max-width: 100%;
+}
+
+.shot-map-card-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted, #9aa4ad);
+  margin-bottom: 6px;
+}
+
+.sm-pitch {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sm-line {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.25);
+  stroke-width: 1.5;
+}
+
+.sm-fill {
+  fill: rgba(255, 255, 255, 0.4);
+}
+
+.sm-goal-frame {
+  fill: rgba(255, 255, 255, 0.35);
+}
+
+.sm-dot {
+  stroke-width: 1.5;
+}
+
+.sm-dot.sm-goal {
+  fill: #2ecc71;
+  stroke: #0b6b3a;
+}
+
+.sm-dot.sm-ontarget {
+  fill: rgba(46, 204, 113, 0.35);
+  stroke: #2ecc71;
+}
+
+.sm-dot.sm-offtarget {
+  fill: rgba(236, 112, 99, 0.3);
+  stroke: #ec7063;
+}
+
+.sm-dot.sm-blocked {
+  fill: rgba(149, 165, 166, 0.35);
+  stroke: #95a5a6;
+}
+
+.sm-dot.sm-unknown {
+  fill: rgba(255, 255, 255, 0.15);
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-dasharray: 3 2;
+}
+
+.shot-map-note {
+  font-size: 11px;
+  color: var(--text-muted, #9aa4ad);
+  margin-top: 5px;
+}
+
+.shot-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted, #9aa4ad);
+}
+
+.sm-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sm-legend-dot {
+  flex: 0 0 auto;
+}
+
 .season-match-row {
   display: flex;
   align-items: center;
