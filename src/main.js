@@ -497,6 +497,32 @@ ipcMain.handle('file:exportCsv', async (_event, csvString, defaultName) => {
   }
 });
 
+// Season coach report (register P3 item 4d, phase 2 — PR #28): save dialog →
+// fs.promises write of the self-contained report HTML → open in the system
+// browser (the browser IS the preview, and the report's @page A4 print CSS
+// makes Ctrl+P the PDF step — the exportDashboardPdf convention). Canceled ⇒
+// { canceled: true }; failures follow the exportCsv convention (error box +
+// { canceled: true, error }). The suggested name is sanitized again here with
+// its own fallback (R2-A defense in depth — never trust the renderer with a
+// path; only the base name survives).
+ipcMain.handle('file:exportReportHtml', async (_event, htmlString, defaultName) => {
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Export coach report',
+    defaultPath: sanitizeCsvDefaultName(defaultName, 'season-coach-report.html'),
+    filters: [{ name: 'HTML', extensions: ['html'] }]
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+
+  try {
+    await fs.promises.writeFile(result.filePath, (typeof htmlString === 'string') ? htmlString : '', 'utf-8');
+    await shell.openPath(result.filePath);
+    return { canceled: false, filePath: result.filePath };
+  } catch (err) {
+    dialog.showErrorBox('Export failed', err && err.message ? err.message : 'Could not write the report file.');
+    return { canceled: true, error: err && err.message ? err.message : 'Could not write the report file.' };
+  }
+});
+
 // M4 (spec §17.2): Export the OPEN dashboard as a PDF — save dialog →
 // printToPDF of the sender (the §15 print CSS applies as-is: printToPDF
 // renders print-media styles, and the renderer holds the print-mode class

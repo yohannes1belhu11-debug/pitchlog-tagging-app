@@ -490,6 +490,8 @@
   const seasonStatsContentEl = document.getElementById('seasonStatsContent');
   const btnExportSeasonCsv = document.getElementById('btnExportSeasonCsv');
   const btnExportSeasonPlayerCsv = document.getElementById('btnExportSeasonPlayerCsv');
+  const btnExportSeasonCoachReport = document.getElementById('btnExportSeasonCoachReport');
+  const seasonReportTeamNameInput = document.getElementById('seasonReportTeamName');
 
   // Recovery modal + autosave toast elements
   const recoveryModal = document.getElementById('recoveryModal');
@@ -6236,29 +6238,33 @@
   // ---------- Season player×match CSV export (PSD-V2, Phase E) ----------
   // Pure presentation export of the Player & Season Core output: one row per
   // player×match + one SEASON_SUMMARY row per player, exact 63-column PSD-V2
-  // layout (src/season-csv.js — window.SeasonCsvEngine). The PS object is
+  // Shared season export pipeline (PR #28 — register P3 item 4d, phase 2):
+  // guards → PS → per-player raw event slices → SeasonCsvEngine. ONE gathering
+  // implementation feeding BOTH season surfaces — the player×match CSV button
+  // and the coach report button (the report then runs src/season-report.js on
+  // the CSV string; never a second implementation). The PS object is
   // recomputed from the loaded seasonMatches (same deterministic engine the
   // season view renders from) and consumed READ-ONLY; nothing is recomputed
-  // here and no engine is modified. The legacy event-dump export above is
-  // intentionally untouched (PSD §12.3 default: add alongside, never replace).
-  btnExportSeasonPlayerCsv.addEventListener('click', async () => {
-    // R2-A: explicit empty-export feedback (same rationale as the event dump
-    // above; the engine-wiring guards below stay silent — they are app
-    // defects, not analyst-actionable states).
+  // here and no engine is modified. Returns { ok: true, csv, PS, rows } or
+  // { ok: false, toast?, silent? } — the caller owns the feedback (same toast
+  // texts as before the refactor, via the label).
+  async function computeSeasonExport(label) {
     if (seasonMatches.length === 0) {
-      showAutosaveToast('Nothing to export — no season matches are loaded. Add match sessions in the season view first.');
-      return;
+      return { ok: false, toast: 'Nothing to export — no season matches are loaded. Add match sessions in the season view first.' };
     }
-    if (!window.SeasonCsvEngine || typeof window.SeasonCsvEngine.buildSeasonPlayerCsv !== 'function') return;
-    if (!window.PlayerSeasonEngine || typeof window.PlayerSeasonEngine.computeSeason !== 'function') return;
+    if (!window.SeasonCsvEngine || typeof window.SeasonCsvEngine.buildSeasonPlayerCsv !== 'function') {
+      return { ok: false, silent: true }; // engine-wiring guards stay silent — app defects, not analyst-actionable
+    }
+    if (!window.PlayerSeasonEngine || typeof window.PlayerSeasonEngine.computeSeason !== 'function') {
+      return { ok: false, silent: true };
+    }
     let PS;
     try {
       PS = window.PlayerSeasonEngine.computeSeason(seasonMatches);
     } catch (err) {
-      console.error('Season player CSV export: season engine error', err);
+      console.error('Season export: season engine error', err);
       // R2-A: report the failure — the analyst previously got silence.
-      showAutosaveToast('Season player CSV export failed: ' + (err && err.message ? err.message : 'season engine error') + '.');
-      return;
+      return { ok: false, toast: label + ' failed: ' + (err && err.message ? err.message : 'season engine error') + '.' };
     }
     let csv;
     try {
@@ -6278,24 +6284,86 @@
       });
       csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer });
     } catch (err) {
-      console.error('Season player CSV export: export module error', err);
-      showAutosaveToast('Season player CSV export failed: ' + (err && err.message ? err.message : 'export module error') + '.');
-      return;
+      console.error('Season export: export module error', err);
+      return { ok: false, toast: label + ' failed: ' + (err && err.message ? err.message : 'export module error') + '.' };
     }
     if (!csv) {
-      showAutosaveToast('Season player CSV export failed: no CSV produced.');
-      return;
+      return { ok: false, toast: label + ' failed: no CSV produced.' };
     }
     // R2-A: data rows = one player×match record each + one SEASON_SUMMARY
     // row per player — the toast row count matches the CSV's data rows.
     const summaryCount = Array.isArray(PS.playerOrder) ? PS.playerOrder.length : 0;
     const recordCount = Array.isArray(PS.playerMatchRecords) ? PS.playerMatchRecords.length : 0;
-    if (recordCount + summaryCount === 0) {
-      showAutosaveToast('Nothing to export — the loaded season matches contain no players.');
+    const rows = recordCount + summaryCount;
+    if (rows === 0) {
+      return { ok: false, toast: 'Nothing to export — the loaded season matches contain no players.' };
+    }
+    return { ok: true, csv, PS, rows };
+  }
+
+  // Season player CSV export (PSD-V2, Phase E): one row per player×match plus
+  // one SEASON_SUMMARY row per player, exact column layout
+  // (src/season-csv.js — window.SeasonCsvEngine) via the shared pipeline. The
+  // legacy event-dump export above is intentionally untouched (PSD §12.3
+  // default: add alongside, never replace).
+  btnExportSeasonPlayerCsv.addEventListener('click', async () => {
+    const R = await computeSeasonExport('Season player CSV export');
+    if (!R.ok) {
+      if (R.toast) showAutosaveToast(R.toast);
       return;
     }
-    await exportCsvFile('season-player', csv, recordCount + summaryCount);
+    await exportCsvFile('season-player', R.csv, R.rows);
   });
+
+  // Season coach report (register P3 item 4d, phase 2 — PR #28): the SAME
+  // pipeline's CSV string rendered to a self-contained print-ready HTML
+  // report by src/season-report.js (window.SeasonReport — parse → aggregate
+  // → render; zero dependencies, deterministic), then saved via the
+  // exportDashboardPdf convention (main owns the save dialog, writes the
+  // file, and opens it — the default browser IS the preview). Team label
+  // from the optional input (remembered in localStorage; empty → the
+  // engine's neutral default). Canceled save stays silent; failures toast
+  // with the original error message.
+  if (btnExportSeasonCoachReport) {
+    try {
+      seasonReportTeamNameInput.value = localStorage.getItem('pitchlog-season-report-team') || '';
+    } catch (e) { /* storage unavailable — the label simply starts empty */ }
+    btnExportSeasonCoachReport.addEventListener('click', async () => {
+      const teamLabel = (seasonReportTeamNameInput.value || '').trim();
+      try { localStorage.setItem('pitchlog-season-report-team', teamLabel); } catch (e) { /* same */ }
+      const R = await computeSeasonExport('Coach report');
+      if (!R.ok) {
+        if (R.toast) showAutosaveToast(R.toast);
+        return;
+      }
+      if (!window.SeasonReport || typeof window.SeasonReport.renderReport !== 'function') return;
+      let html;
+      try {
+        const parsed = window.SeasonReport.parseSeasonCsv(R.csv);
+        html = window.SeasonReport.renderReport(window.SeasonReport.aggregate(parsed), {
+          team: teamLabel || null,
+          season: null // the engine derives the season label from the export dates
+        });
+      } catch (err) {
+        console.error('Coach report: report engine error', err);
+        showAutosaveToast('Coach report failed: ' + (err && err.message ? err.message : 'report engine error') + '.');
+        return;
+      }
+      let result = null;
+      try {
+        result = await window.matchtag.exportReportHtml(html, 'season-coach-report.html');
+      } catch (err) {
+        showAutosaveToast('Coach report failed: ' + (err && err.message ? err.message : String(err)) + '.');
+        return;
+      }
+      if (!result || result.canceled) {
+        if (result && result.error) showAutosaveToast('Coach report failed: ' + result.error + '.');
+        return; // user canceled the save dialog — no feedback, no file
+      }
+      const savedName = result.filePath ? String(result.filePath).split(/[\\/]/).pop() : 'report';
+      showAutosaveToast('Coach report saved: ' + savedName + ' (' + R.rows + ' rows in) — opened in your browser. Print to PDF from there (A4).');
+    });
+  }
 
   // ---------- Session save / load ----------
 

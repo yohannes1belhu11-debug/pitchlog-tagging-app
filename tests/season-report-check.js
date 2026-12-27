@@ -31,7 +31,10 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const PSE = require(path.join(ROOT, 'src', 'player-season.js'));
 const SeasonCsv = require(path.join(ROOT, 'src', 'season-csv.js'));
-const SR = require(path.join(ROOT, 'scripts', 'season-report.js'));
+// PR #28: the implementation moved to src/season-report.js (UMD — the same
+// module powers the in-app Season view button); scripts/season-report.js is
+// a thin CLI shim over it. Both surfaces are pinned here.
+const SR = require(path.join(ROOT, 'src', 'season-report.js'));
 
 let pass = 0, fail = 0, failures = [];
 function ok(label, cond, detail) {
@@ -349,7 +352,29 @@ ok('SRC-4k viewport meta (responsive law)', html1.indexOf('name="viewport"') !==
   const noArgs = spawnSync(process.execPath, ['scripts/season-report.js'], { cwd: ROOT, encoding: 'utf8' });
   ok('SRC-5f no input → exit 1 with usage', noArgs.status === 1 && /usage/.test(noArgs.stderr || ''));
 
+  // PR #28: the CLI default team label lives in the shim — no --team passed
+  // must still produce the owner's label in the masthead.
+  const defTeamPath = path.join(dir, 'report-default-team.html');
+  const defTeam = spawnSync(process.execPath, ['scripts/season-report.js', csvPath, '--out', defTeamPath],
+    { cwd: ROOT, encoding: 'utf8' });
+  ok('SRC-5g shim default team label', defTeam.status === 0 && fs.existsSync(defTeamPath) &&
+    fs.readFileSync(defTeamPath, 'utf8').indexOf('ETHIO ELECTRIC — Season Report') !== -1,
+    'exit=' + defTeam.status);
+
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// --- SRC-6: one implementation, two surfaces (PR #28) -------------------------
+{
+  ok('SRC-6a engine export surface',
+    typeof SR.parseCsvRow === 'function' && typeof SR.parseSeasonCsv === 'function' &&
+    typeof SR.aggregate === 'function' && typeof SR.renderReport === 'function' &&
+    typeof SR.main === 'function');
+  const shim = fs.readFileSync(path.join(ROOT, 'scripts', 'season-report.js'), 'utf8');
+  ok('SRC-6b shim requires the engine', shim.indexOf('src/season-report.js') !== -1);
+  ok('SRC-6c shim carries no report logic', shim.indexOf('function parseSeasonCsv') === -1 &&
+    shim.indexOf('function aggregate') === -1 && shim.indexOf('function renderReport') === -1);
+  ok('SRC-6d engine neutral default team', SR.renderReport(data, {}).indexOf('MatchTag — Season Report') !== -1);
 }
 
 // --- summary -----------------------------------------------------------------

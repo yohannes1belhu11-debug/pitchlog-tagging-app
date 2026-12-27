@@ -1059,6 +1059,23 @@ body.pitch-dock-dragging {
   border-radius: var(--radius);
 }
 
+/* Season coach report team label (register P3 item 4d, phase 2 — PR #28):
+   optional masthead input in the season modal's export actions row. */
+.season-report-team-input {
+  width: 180px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-primary, #e8e8e8);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+}
+
+.season-report-team-input:focus {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
 .season-match-row {
   display: flex;
   align-items: center;

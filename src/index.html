@@ -616,6 +616,13 @@
              context/participation columns are empty and the totals come from
              the season rollup (PSD §8.2). -->
         <button id="btnExportSeasonPlayerCsv" class="btn btn-ghost" title="One row per player×match plus one SEASON_SUMMARY row per player — 63 columns (PSD-V2 §8.2). Summary rows are labeled SEASON_SUMMARY in match_key and participation_status; their per-match columns are empty and totals come from the season rollup. Suggested file name: season-player.csv — written UTF-8 with BOM.">Export player×match CSV</button>
+        <!-- Season Coach Report (register P3 item 4d, phase 2 — PR #28): the
+             SAME season export pipeline, rendered to a self-contained
+             print-ready HTML report (src/season-report.js) and saved + opened
+             in the default browser. Team label from the optional input —
+             remembered for next time; empty falls back to the engine default. -->
+        <input id="seasonReportTeamName" type="text" class="season-report-team-input" placeholder="Team name (optional)" title="Team label for the report masthead — remembered for next time. Leave empty for the default." autocomplete="off">
+        <button id="btnExportSeasonCoachReport" class="btn btn-ghost" title="Coach-facing season report from the same engine pipeline as the player×match CSV: season record, match results, squad output and work-rate tables, event profile. Saves an HTML file and opens it in your browser — print to PDF from there (A4).">Coach report</button>
       </div>
     </div>
   </div>
@@ -808,6 +815,15 @@
        no engine is modified. Loaded AFTER player-season.js/recent-form.js and
        BEFORE renderer.js. -->
   <script src="season-csv.js"></script>
+  <!-- Season Coach Report engine (register P3 item 4d — PR #25 CLI, PR #28
+       UMD): self-contained print-ready coach report rendered from the season
+       CSV export STRING (parseSeasonCsv → aggregate → renderReport — no
+       second implementation of any metric). Consumes window.SeasonCsvEngine's
+       COLUMNS contract, so it can never drift from the exporter. Loaded AFTER
+       season-csv.js and BEFORE renderer.js (whose Season view "Coach report"
+       button calls it; scripts/season-report.js is the CLI shim over the SAME
+       module — one implementation, two surfaces). -->
+  <script src="season-report.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of
        computeMatchAnalytics output into the match-analysis modal. It defines
