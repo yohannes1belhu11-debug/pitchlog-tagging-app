@@ -1,20 +1,44 @@
-# MatchTag (Electron) — v1 skeleton
+# MatchTag (PitchLog) — ETHIO ELECTRIC edition, v0.4.0
 
-A from-scratch Electron rebuild of MatchTag: load a match video, tag events
-with timestamps as it plays, and export the tagged data.
+A from-scratch Electron app for football tagging: load a match video, tag
+events with timestamps as it plays, and turn the tags into per-match and
+per-season analytics — deterministically, with no AI and no guessing.
+(The working name across the specs is PitchLog; the installed product is
+branded ETHIO ELECTRIC.)
+
+**Start with `docs/ANALYST-GUIDE.md` — the practical handbook** covering
+the full workflow: install, match setup, live tagging (desktop, touchline
+and hotkey modes), post-match review, the season view, exports and the
+coach report.
 
 ## What this version can do
 
-- Open a local video file and play/pause/scrub it
-- Tag events with one click or a number-key shortcut (timestamp is stamped
-  automatically at the current video position)
-- Add your own custom tag buttons
-- See a running, sortable event log — click a row to jump the video there,
-  click the ✕ to delete it
-- Save the whole session (video path + tags + events) to a `.json` file and
-  reload it later
-- Export the event log as CSV files — every column of every export is
-  documented in `docs/export-data-dictionary.md`
+- Open a local video file and tag against it with the **match clock**
+  (Start / Pause / Next half / End half) — events carry match time, so
+  the video can change later without corrupting data
+- **19 canonical tags** with subtypes and qualifier groups (Shot
+  outcomes, Goal Body-part / Own-goal / Situation, Chance Big/Regular,
+  Pass Outcome/Pressure, Press Context…), plus your own custom tag
+  buttons
+- Three capture surfaces: the desktop tag palette, **Touchline Mode**
+  (big quick tags + floating pitch, end-location chips), and **K1
+  hotkey tagging** (digits → action → attributes → commit, roster-linked
+  by shirt number; OFF by default, F9 toggles)
+- Squad management, matchday squads, formations, starting XI; manual
+  score with an X1 mismatch flag when it disagrees with the goal chain
+- In-app **analytics** (per-match, honest-data legend `[R]/[D]/[U]`) and
+  a **match analysis** dashboard (score timeline, subs, cards,
+  sequences)
+- **Season view**: combine saved sessions into season totals, player
+  minutes with quality states, recent form, and a situation-aware
+  **shot map** (set-piece rings, penalty badges)
+- Exports: the 74-column **season CSV** (documented in
+  `docs/export-data-dictionary.md`) and the one-click **coach report**
+  (self-contained HTML, A4 print layout — Ctrl+P gives the PDF)
+- A real Windows **installer** built by CI on every release (unsigned:
+  SmartScreen → More info → Run anyway), plus a portable zip option
+- An automated **regression battery** — 62 suites, every suite green
+  before anything merges
 
 ## Requirements
 
@@ -108,7 +132,11 @@ matchtag-electron/
     ├── preload.js       — safely exposes file operations to the UI
     ├── index.html       — the interface layout
     ├── styles.css       — visual design
-    └── renderer.js      — all the tagging logic (buttons, log, export)
+    ├── renderer.js      — the tagging UI logic (buttons, log, views)
+    └── …one focused module per engine — tag-core, hotkey-engine,
+        analytics, match-analysis, player-season (minutes), season-csv,
+        season-report, shot-map, touchline-endlocation… full map in
+        docs/REPOSITORY_STRUCTURE.md
 ```
 
 `main.js` is the only file that touches your file system directly — the
@@ -118,7 +146,7 @@ That's the Electron-recommended way to keep the app secure, and it also
 means: if you want to add a new file operation later (e.g. auto-saving),
 that's the file to extend.
 
-## Known limits of v0.3.0 (by design, not bugs)
+## Known limits of v0.4.0 (by design, not bugs)
 
 - No multi-angle video sync
 - End points are capturable on the detail-panel pitch, the floating
