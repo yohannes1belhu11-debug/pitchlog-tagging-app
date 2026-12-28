@@ -395,6 +395,14 @@
       'table { border-collapse: collapse; width: 100%; font-size: 11.5px; }\n' +
       'th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #5d6d7e; border-bottom: 2px solid #aab7b8; padding: 5px 7px; white-space: nowrap; }\n' +
       'td { border-bottom: 1px solid #e5e8e8; padding: 5px 7px; white-space: nowrap; }\n' +
+      // P4 print-fit: the squad table grew to 15 columns (MP St On Off Min …)
+      // — at the default metrics that overflows the 186mm A4 sheet and the
+      // print clips the LAST column's header. The compact profile tightens
+      // typography and lets long headers wrap ("Key passes", "Big chances");
+      // cells stay nowrap so numeric columns never break mid-value.
+      '.tbl-compact { font-size: 10px; }\n' +
+      '.tbl-compact th { padding: 4px 4px; white-space: normal; }\n' +
+      '.tbl-compact td { padding: 4px 4px; }\n' +
       'td.name { font-weight: 600; }\n' +
       'td.dim, .dim { color: #7f8c8d; }\n' +
       'td.strong { font-weight: 700; }\n' +
@@ -433,7 +441,7 @@
       (matchRows || '<tr><td colspan="5" class="dim">no matches in export</td></tr>') +
       '</table></div></div>\n' +
 
-      '<div class="section"><h2>Squad — season output</h2><div class="tbl-wrap"><table>' +
+      '<div class="section"><h2>Squad — season output</h2><div class="tbl-wrap"><table class="tbl-compact">' +
       '<tr><th>#</th><th>Player</th><th>MP</th><th>St</th><th>On</th><th>Off</th><th>Min</th><th>G</th><th>Shots</th><th>SoT</th><th>Key passes</th><th>Pass %</th><th>Duels W–L</th><th>Y/R</th><th>Big chances</th></tr>' +
       squadRows + '</table></div>' +
       '<p class="dim" style="font-size:11px;margin:4px 0">MP = appearances only (St starts + On substitute entries; unused-squad matches are not appearances). Off = times subbed off. Tallied from the export&#39;s per-match participation rows.</p></div>\n' +

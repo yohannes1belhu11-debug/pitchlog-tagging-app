@@ -354,6 +354,9 @@ ok('SRC-4m participation footnote (MP = appearances only)',
   html1.indexOf('unused-squad matches are not appearances') !== -1);
 ok('SRC-4n never-played player renders MP 0 (measured, not hidden)',
   /<td>0<\/td><td>0<\/td><td>0<\/td><td>0<\/td>/.test(html1));
+ok('SRC-4o squad table is print-compact (15 columns fit the A4 sheet — P4 fix)',
+  html1.indexOf('<table class="tbl-compact">') !== -1 &&
+  html1.indexOf('.tbl-compact th { padding: 4px 4px; white-space: normal; }') !== -1);
 
 // --- SRC-5: CLI round-trip on the real CSV ----------------------------------
 {
