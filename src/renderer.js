@@ -4218,9 +4218,75 @@
     syncHotkeyToggleUi();
   }
 
+  // =========================================================================
+  // (W3-a architect hooks stage — PitchLog-HELP-REFERENCE-v1.0): the in-app
+  // Help reference. window.HelpRef (pure module, src/help-reference.js)
+  // turns the LIVE working tag array + window.TagCore + the
+  // DEFAULT_TAG_LABELS baseline into the four help sections; this block
+  // only renders them into the Help modal. Read-only: no capture-path
+  // changes, no metrics, no state. The body rebuilds from live data on
+  // every open, so custom tags appear and nothing can go stale.
+  // =========================================================================
+  function renderHelpSections() {
+    const esc = escapeHtml;
+    const data = window.HelpRef.buildHelpSections(tags, window.TagCore, { defaultLabels: DEFAULT_TAG_LABELS });
+    // The mandatory drift check — never blocks: a non-empty result means
+    // the reference and the live inputs diverged, which the battery treats
+    // as a defect. The reference still renders; the warning is the signal.
+    const drift = window.HelpRef.checkDrift(data.sections, tags, window.TagCore, { defaultLabels: DEFAULT_TAG_LABELS });
+    if (drift.length) console.warn('[HelpRef] drift detected:', drift.join(' | '));
+    const parts = [];
+    data.sections.forEach((sec) => {
+      parts.push('<h4 class="help-sec-title">' + esc(sec.title) + '</h4>');
+      if (sec.intro) parts.push('<p class="help-sec-intro">' + esc(sec.intro) + '</p>');
+      if (sec.id === 'tag-catalog') {
+        parts.push('<table class="help-table help-table-catalog"><thead><tr>' +
+          sec.headers.map((h) => '<th>' + esc(h) + '</th>').join('') +
+          '</tr></thead><tbody>');
+        sec.rows.forEach((r) => {
+          parts.push('<tr><td>' + esc(r.label) +
+            (r.custom ? ' <span class="help-custom-badge">custom</span>' : '') +
+            '</td><td>' + esc(r.key) + '</td><td>' + esc(r.subtypes) + '</td><td>' +
+            esc(r.qualifiers) + '</td><td>' +
+            r.notes.map((n) => esc(n)).join('<br>') + '</td></tr>');
+        });
+        parts.push('</tbody></table>');
+      } else if (sec.id === 'hotkey-grammar') {
+        parts.push('<ul class="help-lines">' +
+          sec.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>');
+      } else if (sec.id === 'data-legend') {
+        parts.push('<table class="help-table"><tbody>' + sec.rows.map((row) =>
+          '<tr><td class="help-legend-code">' + esc(row[0]) + '</td><td>' + esc(row[1]) + '</td></tr>').join('') +
+          '</tbody></table>');
+      } else if (sec.id === 'quick-answers') {
+        parts.push(sec.items.map((it) =>
+          '<p class="help-qa"><b>' + esc(it.q) + '</b><br>' + esc(it.a) + '</p>').join(''));
+      }
+    });
+    return parts.join('');
+  }
+  function openHelpModal() {
+    const body = document.getElementById('helpRefBody');
+    if (body) body.innerHTML = renderHelpSections();
+    const modal = document.getElementById('helpModal');
+    if (modal) modal.style.display = 'flex';
+  }
+  function closeHelpModal() {
+    const modal = document.getElementById('helpModal');
+    if (modal) modal.style.display = 'none';
+  }
+  if (typeof window.HelpRef === 'object' && window.HelpRef) {
+    const btnHelpRef = document.getElementById('btnHelpRef');
+    if (btnHelpRef) btnHelpRef.addEventListener('click', openHelpModal);
+    const btnHelpClose = document.getElementById('btnHelpClose');
+    if (btnHelpClose) btnHelpClose.addEventListener('click', closeHelpModal);
+    const helpOverlay = document.getElementById('helpModal');
+    if (helpOverlay) helpOverlay.addEventListener('click', (e) => { if (e.target === helpOverlay) closeHelpModal(); });
+  }
+
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) {
-      if (e.key === 'Escape') { hotkeyEngine.cancel(); renderHotkeyBuffer(); closeAddTagModal(); closeClipExportModal(); closeSquadModal(); closePitchMapModal(); closeMatchSetupModal(); closeSeasonModal(); closeMatchdaySquadModal(); closeMatchAnalysisModal(); settleTagConfirm(false); }
+      if (e.key === 'Escape') { hotkeyEngine.cancel(); renderHotkeyBuffer(); closeAddTagModal(); closeClipExportModal(); closeSquadModal(); closePitchMapModal(); closeMatchSetupModal(); closeSeasonModal(); closeMatchdaySquadModal(); closeMatchAnalysisModal(); closeHelpModal(); settleTagConfirm(false); }
       return;
     }
 
@@ -4236,6 +4302,7 @@
       closeSeasonModal();
       closeMatchdaySquadModal();
       closeMatchAnalysisModal();
+      closeHelpModal();
       settleTagConfirm(false);
       return;
     }

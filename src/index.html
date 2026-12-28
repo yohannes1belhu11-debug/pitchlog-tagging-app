@@ -76,6 +76,10 @@
       <button id="btnMatchAnalysis" class="btn">Match analysis</button>
       <button id="btnTouchlineToggle" class="btn">Touchline Mode</button>
         <button id="btnThemeToggle" class="btn" title="Switch between the sunlight (white & red) and dark themes">&#9790; Dark</button>
+      <!-- W3-a architect hooks stage: opens the in-app Help reference —
+           tag catalog, K1 hotkey grammar, honest-data legend, quick
+           answers; rendered live from the app's own tag set. -->
+      <button id="btnHelpRef" class="btn" title="Tag catalog, K1 hotkey grammar, the honest-data legend and quick answers — derived live from this app">Help</button>
       <button id="btnExportCsv" class="btn">Export CSV</button>
       <button id="btnExportClips" class="btn btn-accent">Export clip playlist</button>
       <button id="btnHideTopbar" class="btn btn-ghost btn-topbar-hide" title="Hide the top bar (Ctrl+Shift+B)" aria-expanded="true">▾ Hide bar</button>
@@ -474,6 +478,22 @@
     </div>
   </div>
 
+  <!-- W3-a architect hooks stage (PitchLog-HELP-REFERENCE-v1.0): the in-app
+       Help reference. The body is rendered by renderer.js from
+       window.HelpRef.buildHelpSections over the LIVE working tag array
+       (custom tags included), window.TagCore and DEFAULT_TAG_LABELS —
+       nothing hand-copied, rebuilt on every open. Reference-only: no
+       interactive elements inside the body. -->
+  <div id="helpModal" class="modal-overlay" style="display:none;">
+    <div class="modal modal-help">
+      <h3>Help — tags, hotkeys, data legend, quick answers</h3>
+      <div id="helpRefBody" class="help-ref-body"></div>
+      <div class="modal-actions">
+        <button id="btnHelpClose" class="btn btn-ghost">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div id="matchSetupModal" class="modal-overlay" style="display:none;">
     <div class="modal modal-wide modal-matchsetup">
       <h3>Match setup</h3>
@@ -857,6 +877,15 @@
        BEFORE renderer.js, whose K1 block consumes window.Hotkeys (same slot
        law as the other host-API dependencies). -->
   <script src="hotkey-engine.js"></script>
+  <!-- W3-a architect hooks stage (PitchLog-HELP-REFERENCE-v1.0,
+       2026-12-28): the analyst help-reference module — pure UMD
+       (window.HelpRef). It owns NO DOM and no renderer state: it turns the
+       caller's LIVE inputs (the working tag array, window.TagCore facts,
+       the default-label baseline) into the four help sections and
+       re-validates them with checkDrift. Loaded AFTER every engine module
+       and BEFORE renderer.js, whose Help block consumes window.HelpRef
+       (same slot law as the other host-API dependencies). -->
+  <script src="help-reference.js"></script>
   <!-- B1 browser-boot shim (2026-12-17, architect delta — GitHub Pages
        deployment): installs browser-safe stand-ins for the Electron
        preload surface (window.matchtag) ONLY when the preload is absent

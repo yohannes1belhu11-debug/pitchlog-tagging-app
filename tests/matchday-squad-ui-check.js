@@ -351,7 +351,11 @@ SESSION_OPP_EVENT_REF.events = [
       JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
 // standard slot — AFTER season-report.js and BEFORE match-analysis.js/renderer.js
 // (same slot law as the other engine modules).
-      'season-csv.js', 'season-report.js', 'shot-map.js', 'match-analysis.js', 'hotkey-engine.js', 'browser-shim.js', 'renderer.js']),
+      'season-csv.js', 'season-report.js', 'shot-map.js', 'match-analysis.js', 'hotkey-engine.js', // W3-a hooks delta (2026-12-28, register W3-a / PR #40 follow-up): help-reference.js joins the chain in the
+// standard slot — AFTER hotkey-engine.js (end of the host-API family) and BEFORE
+// browser-shim.js/renderer.js (same slot law; renderer's Help block consumes
+// window.HelpRef — the builder stage landed the module, this stage wires it).
+      'help-reference.js', 'browser-shim.js', 'renderer.js']),
       srcScripts.join(','));
     ok('MS-W2: renderer never assigns roster status directly (statuses only via matchRosterApi mutators; === comparisons allowed)',
       !/\.status\s*=(?!=)/.test(rendererSrc));
