@@ -103,6 +103,15 @@ Press Win, Turnover, Recovery, Interception, Duel, Positive Transition,
 Negative Transition, Goal, Card, Sub), a floating pitch for locations,
 and the same end-location chips. Exiting restores the desktop layout.
 
+### The in-app Help button
+
+The topbar **Help** button opens the app's own reference: the full tag
+catalog (every key, subtype and qualifier group — custom tags flagged),
+the K1 hotkey grammar, the honest-data legend and quick answers (where
+sessions save, how to export, how to print the coach report). It is
+built live from the tag set the app is running right now — so if you add
+your own tag and reopen Help, it is already in the table.
+
 ### K1 hotkey tagging (optional, OFF by default)
 
 Press **F9** (or the ⌨ button) to switch keyboard tagging on. While ON,
