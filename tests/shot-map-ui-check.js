@@ -35,7 +35,7 @@ const html = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf-8');
 const readSrc = (f) => fs.readFileSync(path.join(srcDir, f), 'utf-8');
 const sources = ['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js',
   'pass-endlocation.js', 'duel-metrics.js', 'season-csv.js', 'season-report.js', 'shot-map.js',
-  'tag-core.js', 'analytics-view.js', 'renderer.js'];
+  'opponent-scout.js', 'tag-core.js', 'analytics-view.js', 'renderer.js'];
 
 let pass = 0, fail = 0, failures = [];
 function ok(name, cond, detail) {
@@ -72,13 +72,15 @@ function baseStub(overrides) {
 
 // https origin: opaque file:// origins get no localStorage in jsdom (same
 // rationale as the season-report UI check). Nothing fetches resources.
-async function boot(loadMultiple) {
+async function boot(loadMultiple, omitSource) {
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'https://pitchlog.test/' });
   const win = dom.window;
   win.matchtag = baseStub({
     loadMultipleSessions: async () => loadMultiple ? JSON.parse(JSON.stringify(loadMultiple)) : []
   });
-  sources.forEach((f) => win.eval(readSrc(f)));
+  // omitSource: drop ONE source file (self-disabling checks — the renderer
+  // must boot and render without that engine).
+  sources.filter((f) => f !== omitSource).forEach((f) => win.eval(readSrc(f)));
   await sleep(250);
   return { dom, win, doc: win.document };
 }
@@ -233,6 +235,126 @@ function matchSession(sourceFile, date, opponent, extraEvents) {
   await sleep(100);
   ok('SUI-4a empty state actionable', /Load one or more match sessions above to see the shot map/.test(
     b2.doc.getElementById('seasonShotMap').textContent));
+
+  // ===========================================================================
+  // Opponent scout (register P3 "opponent scout / return-fixture view"):
+  // the shot map section gains an opponent filter + results strip.
+  // ===========================================================================
+
+  // --- OS-UI-1: wiring (script slot + elements) ---------------------------------------
+  const posOS = html.indexOf('<script src="opponent-scout.js"></script>');
+  const posMap2 = html.indexOf('<script src="shot-map.js"></script>');
+  const posMA = html.indexOf('<script src="match-analysis.js"></script>');
+  ok('OS-UI-1a opponent-scout.js tag exists', posOS !== -1);
+  ok('OS-UI-1b loads AFTER shot-map.js, BEFORE match-analysis.js (dependency + slot law)',
+    posOS !== -1 && posMap2 !== -1 && posMA !== -1 && posMap2 < posOS && posOS < posMA,
+    'map=' + posMap2 + ' os=' + posOS + ' ma=' + posMA);
+  ok('OS-UI-1c modal carries the filter select + summary strip',
+    html.indexOf('id="seasonShotMapOpponent"') !== -1 &&
+    html.indexOf('id="seasonShotMapSummary"') !== -1);
+
+  // --- OS-UI-2/3/4/5/6: three sessions (Riverside ×2, Northport ×1) --------------------
+  const m1b = matchSession('/ui-a2.json', '2025-09-27', 'Riverside FC');
+  m1b.matchInfo.ourScore = '2'; // manual 2–1 (W) — PS MANUAL source is the authority
+  const b3 = await boot([m1, m1b, m2]);
+  clickOn(b3.win, b3.doc.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(b3.win, b3.doc.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  const w3 = b3.win, d3 = b3.doc;
+
+  ok('OS-UI-2a engine exposed on the window', typeof w3.OpponentScoutEngine === 'object' &&
+    typeof w3.OpponentScoutEngine.renderScoutStripHtml === 'function');
+  const sel = d3.getElementById('seasonShotMapOpponent');
+  const strip = d3.getElementById('seasonShotMapSummary');
+  ok('OS-UI-2b select visible with matches loaded', sel && !sel.hidden);
+  const opts = sel ? Array.from(sel.options).map((o) => o.textContent) : [];
+  ok('OS-UI-2c options: All + opponents in first-appearance order with counts',
+    opts.length === 3 && opts[0] === 'All opponents (3 matches)' &&
+    opts[1] === 'Riverside FC (2)' && opts[2] === 'Northport (1)', JSON.stringify(opts));
+  ok('OS-UI-2d default All — strip empty, full map rendered', sel && sel.value === '' &&
+    strip && strip.innerHTML === '' &&
+    d3.querySelectorAll('.sm-pitch circle.sm-dot').length === 15);
+
+  // filter to Riverside FC
+  sel.value = 'Riverside FC';
+  sel.dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(150);
+  ok('OS-UI-3a strip names the opponent', strip.innerHTML.indexOf('vs Riverside FC') !== -1,
+    strip.innerHTML);
+  ok('OS-UI-3b strip carries match-session count', strip.textContent.indexOf('2 match sessions') !== -1);
+  ok('OS-UI-3c strip carries W/D/L from the PS results (D + W)',
+    strip.textContent.indexOf('1W 1D 0L') !== -1);
+  ok('OS-UI-3d strip carries goals', strip.textContent.indexOf('Goals 3–2') !== -1);
+  ok('OS-UI-3e map filtered to the selected opponent (dots 15 → 10)',
+    d3.querySelectorAll('.sm-pitch circle.sm-dot').length === 10);
+  ok('OS-UI-3f other opponent absent from the filtered map',
+    d3.getElementById('seasonShotMap').innerHTML.indexOf('vs Northport') === -1);
+
+  // filter to Northport
+  sel.value = 'Northport';
+  sel.dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(150);
+  ok('OS-UI-4a strip single session', strip.textContent.indexOf('1 match session') !== -1);
+  ok('OS-UI-4b strip W/D/L (manual 1–1 D)', strip.textContent.indexOf('0W 1D 0L') !== -1);
+  ok('OS-UI-4c strip goals', strip.textContent.indexOf('Goals 1–1') !== -1);
+  ok('OS-UI-4d no unique-record note when counts are equal',
+    strip.textContent.indexOf('unique match records') === -1);
+  ok('OS-UI-4e map filtered to one session (5 dots)',
+    d3.querySelectorAll('.sm-pitch circle.sm-dot').length === 5);
+
+  // back to All
+  sel.value = '';
+  sel.dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(150);
+  ok('OS-UI-5a back to All clears the strip', strip.innerHTML === '');
+  ok('OS-UI-5b back to All renders the full map',
+    d3.querySelectorAll('.sm-pitch circle.sm-dot').length === 15);
+
+  // remove the Northport match while Northport is selected → reset to All
+  sel.value = 'Northport';
+  sel.dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(150);
+  const rows3 = d3.querySelectorAll('#seasonMatchList .season-match-remove');
+  ok('OS-UI-6a three sessions listed', rows3.length === 3);
+  rows3[2].dispatchEvent(new w3.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(250);
+  ok('OS-UI-6b vanished selection resets to All', sel.value === '');
+  ok('OS-UI-6c strip cleared on reset', strip.innerHTML === '');
+  ok('OS-UI-6d map shows the remaining sessions (10 dots)',
+    d3.querySelectorAll('.sm-pitch circle.sm-dot').length === 10);
+
+  // --- OS-UI-7: escaping — opponent names are user data -------------------------------
+  const mEvil = matchSession('/ui-evil.json', '2025-10-01', '<X>&"Co"');
+  const b4 = await boot([mEvil]);
+  clickOn(b4.win, b4.doc.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(b4.win, b4.doc.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  const sel4 = b4.doc.getElementById('seasonShotMapOpponent');
+  ok('OS-UI-7a option label carries the raw name (DOM API — safe by construction)',
+    sel4.options.length === 2 && sel4.options[1].textContent.indexOf('<X>&"Co"') !== -1,
+    sel4.options[1] && sel4.options[1].textContent);
+  sel4.value = sel4.options[1].value;
+  sel4.dispatchEvent(new b4.win.Event('change', { bubbles: true }));
+  await sleep(150);
+  const strip4 = b4.doc.getElementById('seasonShotMapSummary').innerHTML;
+  ok('OS-UI-7b strip escapes the hostile name (no raw <X>)', strip4.indexOf('<X>') === -1, strip4);
+  ok('OS-UI-7c escaped entity present', strip4.indexOf('&lt;X&gt;') !== -1, strip4);
+
+  // --- OS-UI-8: self-disabling (the K1 law) — engine absent ----------------------------
+  const b5 = await boot([m1, m2], 'opponent-scout.js');
+  clickOn(b5.win, b5.doc.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(b5.win, b5.doc.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  ok('OS-UI-8a engine really absent in this boot', typeof b5.win.OpponentScoutEngine === 'undefined');
+  const sel5 = b5.doc.getElementById('seasonShotMapOpponent');
+  ok('OS-UI-8b select stays hidden with the engine absent', sel5 && sel5.hidden);
+  ok('OS-UI-8c map still renders All (no crash, no blank section)',
+    b5.doc.querySelectorAll('.sm-pitch circle.sm-dot').length === 10);
+  ok('OS-UI-8d strip stays empty with the engine absent',
+    b5.doc.getElementById('seasonShotMapSummary').innerHTML === '');
 
   // --- summary -----------------------------------------------------------------------
   console.log('\nSHOT-MAP UI CHECK: ' + pass + '/' + (pass + fail) + ' checks passed');
