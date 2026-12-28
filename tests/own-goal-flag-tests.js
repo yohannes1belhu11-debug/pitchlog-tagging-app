@@ -298,8 +298,9 @@ ok('W2C-S5.10 dictionary documents own_goals (after big_chances)',
   dictSrc.indexOf('"name": "big_chances"') !== -1 &&
   dictSrc.indexOf('"name": "big_chances"') < dictSrc.indexOf('"name": "own_goals"'));
 const psdSrc = fs.readFileSync(path.join(docsDir, 'player-season-data-specification.md'), 'utf-8');
-ok('W2C-S5.11 PSD §8.2 column list ends with big_chances, own_goals',
-  /Columns \(exact, ordered\): `[^`]*big_chances, own_goals(, counter_presses)?(, minutes)?`/.test(psdSrc));
+// P3-situation-tail amendment: later era tails may follow own_goals (era-proof regex).
+ok('W2C-S5.11 PSD §8.2 column list carries big_chances, own_goals (later era tails may follow)',
+  /Columns \(exact, ordered\): `[^`]*big_chances, own_goals(?:, [a-z_0-9]+)*`/.test(psdSrc));
 const specSrc = fs.readFileSync(path.join(docsDir, 'own-goal-flag-specification.md'), 'utf-8');
 ok('W2C-S5.12 the W2-c spec file exists with its spec id',
   specSrc.includes('PitchLog-OWN-GOAL-v1.0'));

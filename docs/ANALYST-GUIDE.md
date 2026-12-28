@@ -162,15 +162,19 @@ them:
   counts tagged set-piece shots/goals, penalties, corners — and shots
   *without* a tagged situation are reported as such, never folded into
   open play.
-- **Export CSV** — the 74-column season export (per player per match
-  plus a SEASON_SUMMARY row per player). Every column is documented in
-  `docs/export-data-dictionary.md`.
+- **Export CSV** — the 79-column season export (per player per match
+  plus a SEASON_SUMMARY row per player). The last five columns split shots
+  and goals by tagged situation — set piece, penalty, and untagged — and
+  untagged events are never folded into open play. Every column is
+  documented in `docs/export-data-dictionary.md`.
 - **Coach report** — one button renders the season report (the same
   engine the command line uses) into a self-contained HTML file and
   opens it in your browser; **Ctrl+P** there is the PDF step (the A4
   print layout is built in). The squad table reads: MP (appearances
   only — starts + sub entries, never unused-squad listings), St, On,
-  Off, Min, and the output columns.
+  Off, Min, and the output columns; a Set-piece & penalty output section
+  sums the situation columns — set-piece shots and goals with a labelled
+  conversion, penalties taken and scored, and the untagged caveat.
 
 ## 7. Data & backups
 

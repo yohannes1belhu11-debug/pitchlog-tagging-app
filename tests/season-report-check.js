@@ -408,6 +408,73 @@ ok('SRC-4o squad table is print-compact (15 columns fit the A4 sheet — P4 fix)
   ok('SRC-6d engine neutral default team', SR.renderReport(data, {}).indexOf('MatchTag — Season Report') !== -1);
 }
 
+
+// ---------------------------------------------------------------------------
+// SRC-7 — prefix-tolerant header (P3 situation tails): an older, shorter
+// export still parses; missing tail columns read as unavailable; longer or
+// wrong files are still rejected; the file's own column count is reported.
+// ---------------------------------------------------------------------------
+
+(function () {
+  const lines = csvText.split('\n');
+  const h = lines[0].split(',');
+  const cut = h.length - 5;
+  // build the legacy (5-column-shorter) file through the REAL parser + escaper
+  // — a naive split(',') would corrupt rows whose cells contain quoted commas.
+  const legacy = [h.slice(0, cut).join(',')]
+    .concat(lines.slice(1).map((l) => SR.parseCsvRow(l).slice(0, cut)
+      .map((c) => SeasonCsv.csvEscape(c)).join(','))).join('\n');
+  let lp = null;
+  try { lp = SR.parseSeasonCsv(legacy); ok('SRC-7a legacy short header parses', true); }
+  catch (e) { ok('SRC-7a legacy short header parses', false, e.message); }
+  if (lp) {
+    ok('SRC-7b file column count reported', lp.columns === cut, 'cols=' + lp.columns);
+    ok('SRC-7c missing tail indexes beyond the file', lp.idx.shots_set_piece >= lp.columns);
+    const d = SR.aggregate(lp);
+    ok('SRC-7d hasSituation false on legacy file', d.hasSituation === false);
+    const legacyHtml = SR.renderReport(d, {});
+    ok('SRC-7e legacy report shows the not-in-export note', /situation columns not in this export/.test(legacyHtml));
+    ok('SRC-7f masthead reports the file\u2019s own column count', legacyHtml.indexOf(cut + ' columns') !== -1);
+  }
+  ok('SRC-7g longer-than-contract header rejected', (() => {
+    try { SR.parseSeasonCsv(h.concat(['extra']).join(',') + '\n' + lines[1]); return false; }
+    catch (e) { return /columns/.test(e.message); }
+  })());
+  ok('SRC-7h row width must match the FILE header', (() => {
+    try { SR.parseSeasonCsv([h.slice(0, cut).join(','), lines[1]].join('\n')); return false; }
+    catch (e) { return /cells/.test(e.message); }
+  })());
+})();
+
+// ---------------------------------------------------------------------------
+// SRC-8 — set-piece & penalty output section (P3 situation tails): team sums
+// of the additive columns, conversion computed from sums and labelled, the
+// untagged caveat (never folded into open play), the per-player table.
+// ---------------------------------------------------------------------------
+
+(function () {
+  const sitEv = (id, label, sit) => ({ id: 900 + id, time: id * 10, label, team: 'our', side: 'for',
+    playerId: 'p8', subtype: null, qualifiers: sit ? { Situation: sit } : {} });
+  const csvSP = SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer: { p8: [
+    sitEv(1, 'Shot', 'Set piece'), sitEv(2, 'Shot', 'Set piece'), sitEv(3, 'Goal', 'Set piece'),
+    sitEv(4, 'Shot', 'Penalty'), sitEv(5, 'Goal', 'Penalty'), sitEv(6, 'Shot', null)
+  ] } });
+  let dSP = null;
+  try { dSP = SR.aggregate(SR.parseSeasonCsv(csvSP)); } catch (e) { dSP = null; }
+  ok('SRC-8a situation export parses + hasSituation true', !!dSP && dSP.hasSituation === true);
+  if (dSP) {
+    eq('SRC-8b team situation sums', [dSP.team.shots_set_piece, dSP.team.goals_set_piece,
+      dSP.team.shots_penalty, dSP.team.goals_penalty, dSP.team.situation_untagged], [2, 1, 1, 1, 1]);
+    const htmlSP = SR.renderReport(dSP, {});
+    ok('SRC-8c section heading present', htmlSP.indexOf('Set-piece &amp; penalty output') !== -1);
+    ok('SRC-8d team line counts', /2 set-piece shots/.test(htmlSP) &&
+      /1 goal \(50% of set-piece shots\)/.test(htmlSP) &&
+      /2 penalties taken, 1 scored/.test(htmlSP));
+    ok('SRC-8e untagged never folded into open play', /1 without situation tagged/.test(htmlSP));
+    ok('SRC-8f per-player table row (8 M. Ahmed)', /8 M\. Ahmed/.test(htmlSP) && /SP shots/.test(htmlSP));
+  }
+})();
+
 // --- summary -----------------------------------------------------------------
 console.log('\nSEASON-REPORT CHECK: ' + pass + '/' + (pass + fail) + ' checks passed');
 if (fail > 0) {

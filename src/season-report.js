@@ -1,8 +1,10 @@
 // PitchLog — Season Coach Report engine (P3 item 4d; PR #25 CLI, PR #28 UMD)
 //
-// Reads ONE season CSV export (PSD-V2 + Stage8/D3/W2 tails — the 74-column
-// file produced by the Season view export, src/season-csv.js) and renders a
-// self-contained, print-ready HTML report for the coaching staff.
+// Reads ONE season CSV export (PSD-V2 + Stage8/D3/W2/P3 tails — the season
+// CSV produced by the Season view export, src/season-csv.js) and renders a
+// self-contained, print-ready HTML report for the coaching staff. The header
+// check is prefix-tolerant: older, shorter exports still parse (tail columns
+// arrived in eras) and their missing columns read as unavailable, never 0.
 //
 // TWO SURFACES, ONE IMPLEMENTATION (the single-implementation law):
 //   - in-app: Season view → "Coach report" button (renderer.js) passes the
@@ -94,11 +96,15 @@
     const lines = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
     const header = parseCsvRow(lines[0]);
     const contract = SeasonCsv.COLUMNS;
-    if (header.length !== contract.length) {
+    if (header.length > contract.length) {
       throw new Error('season-report: header has ' + header.length +
         ' columns, expected ' + contract.length + ' — is this a season CSV export?');
     }
-    for (let i = 0; i < contract.length; i++) {
+    // P3 situation tails: prefix-tolerant — an older, shorter export still
+    // parses (the tail columns arrived in eras); every shared column name
+    // must still match exactly, and missing tail columns read as unavailable
+    // (null → '—'), never 0.
+    for (let i = 0; i < header.length; i++) {
       if (header[i] !== contract[i]) {
         throw new Error('season-report: header mismatch at column ' + (i + 1) +
           ' — got "' + header[i] + '", expected "' + contract[i] + '"');
@@ -112,9 +118,9 @@
     for (let li = 1; li < lines.length; li++) {
       if (lines[li] === '') continue; // the exporter writes no trailing newline; tolerate one anyway
       const cells = parseCsvRow(lines[li]);
-      if (cells.length !== contract.length) {
+      if (cells.length !== header.length) {
         throw new Error('season-report: line ' + (li + 1) + ' has ' + cells.length +
-          ' cells, expected ' + contract.length + ' — file truncated or corrupted');
+          ' cells, expected ' + header.length + ' — file truncated or corrupted');
       }
       if (cells[idx.match_key] === 'SEASON_SUMMARY') summaryRows.push(cells);
       else matchRows.push(cells);
@@ -122,7 +128,7 @@
     if (summaryRows.length === 0) {
       throw new Error('season-report: no SEASON_SUMMARY rows found — is this a season CSV export?');
     }
-    return { idx, matchRows, summaryRows };
+    return { idx, matchRows, summaryRows, columns: header.length };
   }
 
   // ---------------------------------------------------------------------------
@@ -160,7 +166,9 @@
     'passes_with_end_location', 'progressive_passes', 'switches_of_play',
     'final_third_entries', 'located_events', 'unlocated_events',
     'events_1h', 'events_2h', 'events_et1', 'events_et2',
-    'state_winning', 'state_drawing', 'state_losing'
+    'state_winning', 'state_drawing', 'state_losing',
+    // P3 situation tails (additive counts, summed over SEASON_SUMMARY rows)
+    'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged'
   ];
 
   const ZONE_COLUMNS = [
@@ -221,7 +229,9 @@
         'recoveries', 'turnovers', 'fouls', 'yellow_cards', 'red_cards',
         'duels_won', 'duels_lost', 'duel_success_pct', 'big_chances',
         'own_goals', 'counter_presses', 'progressive_passes',
-        'switches_of_play', 'final_third_entries']
+        'switches_of_play', 'final_third_entries',
+        // P3 situation tails
+        'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged']
         .forEach((c) => { p[c] = num(cells, idx[c]); });
       p.zones = {};
       ZONE_COLUMNS.forEach((c) => { p.zones[c] = num(cells, idx[c]) || 0; });
@@ -270,7 +280,12 @@
       return isFinite(y) ? y + '/' + String((y + 1) % 100).padStart(2, '0') : null;
     })();
 
-    return { matches, tally, players, team, seasonLabel };
+    // P3 situation tails: does THIS file carry the situation columns, and
+    // how many columns does it have (the masthead reports the file's own
+    // count, never a hardcoded era number).
+    const hasSituation = typeof idx.shots_set_piece === 'number' &&
+      idx.shots_set_piece < parsed.columns;
+    return { matches, tally, players, team, seasonLabel, columns: parsed.columns, hasSituation };
   }
 
   // ---------------------------------------------------------------------------
@@ -292,7 +307,7 @@
   }
 
   function renderReport(data, meta) {
-    const { matches, tally, players, team, seasonLabel } = data;
+    const { matches, tally, players, team, seasonLabel, columns, hasSituation } = data;
     const teamName = meta.team || 'MatchTag';
     const season = meta.season || seasonLabel || '—';
 
@@ -423,7 +438,7 @@
       '</style>\n</head>\n<body>\n<div class="sheet">\n' +
 
       '<div class="masthead"><h1>' + esc(teamName) + ' — Season Report</h1>' +
-      '<div class="sub">Season ' + esc(season) + ' · generated from the PitchLog season CSV export (PSD-V2, 74 columns) · ' +
+      '<div class="sub">Season ' + esc(season) + ' · generated from the PitchLog season CSV export (PSD-V2, ' + intCell(columns === undefined || columns === null ? null : columns) + ' columns) · ' +
       esc(matches.length) + ' matches · ' + esc(players.length) + ' players</div></div>\n' +
 
       '<div class="chips">' +
@@ -449,6 +464,38 @@
       '<div class="section"><h2>Squad — work rate &amp; progression</h2><div class="tbl-wrap"><table>' +
       '<tr><th>Player</th><th>Press wins</th><th>Interceptions</th><th>Recoveries</th><th>Turnovers</th><th>Progressive passes</th><th>Switches</th><th>Final-third entries</th></tr>' +
       workRows + '</table></div></div>\n' +
+
+      // P3 set-piece & penalty output (situation tails): sums of additive
+      // counts; conversion computed from sums and labelled; untagged never
+      // folded into open play; legacy exports (no situation columns) say so.
+      (function () {
+        const spS = team.shots_set_piece, spG = team.goals_set_piece;
+        const penS = team.shots_penalty, penG = team.goals_penalty;
+        const untag = team.situation_untagged;
+        if (hasSituation === false) {
+          return '<div class="section"><h2>Set-piece &amp; penalty output</h2>' +
+            '<p class="dim" style="font-size:11px;margin:4px 0">No set-piece or penalty data: situation columns not in this export — re-export from the Season view to include them.</p></div>\n';
+        }
+        const conv = (spS > 0) ? Math.round((100 * spG) / spS) : null;
+        const penTaken = penS + penG;
+        const spPlayers = players.filter((p) =>
+          ((p.shots_set_piece || 0) + (p.goals_set_piece || 0) +
+           (p.shots_penalty || 0) + (p.goals_penalty || 0)) > 0);
+        const spRows = spPlayers.map((p) =>
+          '<tr><td class="name">' + (p.number ? esc(p.number) + ' ' : '') + esc(p.name) + '</td>' +
+          '<td>' + intCell(p.shots_set_piece) + '</td>' +
+          '<td>' + intCell(p.goals_set_piece) + '</td>' +
+          '<td>' + intCell((p.shots_penalty === null && p.goals_penalty === null) ? null : (p.shots_penalty || 0) + (p.goals_penalty || 0)) + '</td>' +
+          '<td>' + intCell(p.goals_penalty) + '</td></tr>').join('');
+        return '<div class="section"><h2>Set-piece &amp; penalty output</h2>' +
+          '<p class="dim" style="font-size:11px;margin:4px 0">From tagged situations: ' +
+          intCell(spS) + ' set-piece shots · ' + intCell(spG) + ' goal' + (spG === 1 ? '' : 's') +
+          ' (' + (conv === null ? '—' : conv + '%') + ' of set-piece shots) · ' +
+          intCell(penTaken) + ' penalties taken, ' + intCell(penG) + ' scored · ' +
+          intCell(untag) + ' without situation tagged — never folded into open play.</p>' +
+          (spRows ? '<div class="tbl-wrap"><table><tr><th>Player</th><th>SP shots</th><th>SP goals</th><th>Pens taken</th><th>Pens scored</th></tr>' + spRows + '</table></div>' : '') +
+          '</div>\n';
+      })() +
 
       '<div class="section"><h2>Team event profile — where the tagged events happened</h2>' +
       '<p class="dim" style="font-size:11px;margin:4px 0">Shares are of located tagged events (' + intCell(locatedTotal) + ' located · ' + intCell(team.unlocated_events) + ' unlocated in total).</p>' +

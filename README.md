@@ -32,7 +32,8 @@ coach report.
 - **Season view**: combine saved sessions into season totals, player
   minutes with quality states, recent form, and a situation-aware
   **shot map** (set-piece rings, penalty badges)
-- Exports: the 74-column **season CSV** (documented in
+- Exports: the 79-column **season CSV** (the last five columns split shots and
+  goals by tagged situation — set piece, penalty, untagged; documented in
   `docs/export-data-dictionary.md`) and the one-click **coach report**
   (self-contained HTML, A4 print layout — Ctrl+P gives the PDF)
 - A real Windows **installer** built by CI on every release (unsigned:

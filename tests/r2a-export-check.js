@@ -561,12 +561,13 @@ console.log('\n== Boot V1 — empty guards, match metadata names, toasts ==');
   const spLines = sp ? sp.split('\n') : [];
   const spHeaderCells = spLines[0] ? parseCsvLine(spLines[0]) : [];
   const SC = win.SeasonCsvEngine;
-  ok('F9b: header is the exact PSD-V2 63-column list + the 4 Stage 8 tail columns + the 3 D3 duel tail columns + the W2-a big-chance tail column + the W2-c own-goal tail column + the W2-b counter-press tail column + the W2-d minutes tail column (74, contract intact)',
-    spHeaderCells.length === 74 && SC && spLines[0] === SC.COLUMNS.join(','),
+  // P3-situation-tail amendment: 74 → 79 — the five situation tail columns append.
+ok('F9b: header is the exact PSD-V2 63-column list + the 4 Stage 8 tail columns + the 3 D3 duel tail columns + the W2-a big-chance tail column + the W2-c own-goal tail column + the W2-b counter-press tail column + the W2-d minutes tail column + the P3 situation tail columns (79, contract intact)',
+    spHeaderCells.length === 79 && SC && spLines[0] === SC.COLUMNS.join(','),
     'cols=' + spHeaderCells.length);
   const spData = spLines.slice(1);
-  ok('F9c: 6 data rows (4 player×match + 2 SEASON_SUMMARY), every row 74 cells',
-    spData.length === 6 && spData.every((l) => parseCsvLine(l).length === 74),
+  ok('F9c: 6 data rows (4 player×match + 2 SEASON_SUMMARY), every row 79 cells',
+    spData.length === 6 && spData.every((l) => parseCsvLine(l).length === 79),
     'rows=' + spData.length);
   const summaryRows = spData.filter((l) => parseCsvLine(l)[0] === 'SEASON_SUMMARY');
   ok('F9d: SEASON_SUMMARY rows still carry both sentinels (match_key + participation_status)',

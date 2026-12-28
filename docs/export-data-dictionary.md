@@ -55,7 +55,7 @@ from raw events without reading that spec.
 | 1 | match-events | "Export CSV" click | `match-events_<date>_vs_<opponent>.csv` | event (current match) | 19 |
 | 2 | match-events-full-analysis | "Export CSV" **Shift+Click** | `match-events-full-analysis_<date>_vs_<opponent>.csv` | event (current match) | 36 |
 | 3 | season-events | Season view → "Export season CSV" (`index.html:430`) | `season-events.csv` | event (all loaded season matches) | 20 |
-| 4 | season-player | Season view → "Export player×match CSV" (`index.html:438`) | `season-player.csv` | player×match, plus one SEASON_SUMMARY row per player | 70 |
+| 4 | season-player | Season view → "Export player×match CSV" (`index.html:438`) | `season-player.csv` | player×match, plus one SEASON_SUMMARY row per player | 79 |
 | 5 | clip_playlist | "Export clip playlist" (`index.html:61`) → confirm | `clip_playlist.csv` (+ companion `cut_clips.bat`) | event (current match, as video clips) | 7 |
 
 Filenames are suggestions in the native save dialog — the user picks the real
@@ -247,7 +247,7 @@ when they contain a comma — they never do — so they appear raw.
 
 ---
 
-## 6. season-player — player×match season sheet (70 columns)
+## 6. season-player — player×match season sheet (79 columns)
 
 Full specification: `docs/player-season-data-specification.md` §8.2
 (PSD-V2). One row per player×match (match rows first, in season order) plus
@@ -340,16 +340,20 @@ percentages. `minutes_est` is the season estimated-minutes rollup.
     { "name": "big_chances", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-a — Chance events whose Size qualifier is exactly 'Big' (schema v6); historical events without a Size value are UNKNOWN and never counted" },
     { "name": "own_goals", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-c \u2014 Goal events whose 'Own goal' qualifier is exactly 'Yes' (schema v7); protocol T3 scoring semantics unchanged \u2014 the flag is metadata" },
     { "name": "counter_presses", "type": "int", "empty": "engine unavailable (never fabricated)", "notes": "W2-b \u2014 Press events whose Context qualifier is exactly 'Counter-press' (schema v8); historical presses without a Context value are UNKNOWN and never counted" },
-    { "name": "minutes", "type": "number (1-dp)", "empty": "minutes UNAVAILABLE (never fabricated)", "notes": "W2-d \u2014 per-match tracked minutes from the PSD computeMinutes derivation (value, 1-dp); the season summary cell pools reliable + estimated seconds / 60. The tiered derivation (RELIABLE/ESTIMATED/UNAVAILABLE, reason codes, on-pitch intervals) is documented in the PSD \u2014 this column only exports it" }
+    { "name": "minutes", "type": "number (1-dp)", "empty": "minutes UNAVAILABLE (never fabricated)", "notes": "W2-d \u2014 per-match tracked minutes from the PSD computeMinutes derivation (value, 1-dp); the season summary cell pools reliable + estimated seconds / 60. The tiered derivation (RELIABLE/ESTIMATED/UNAVAILABLE, reason codes, on-pitch intervals) is documented in the PSD \u2014 this column only exports it" },
+    { "name": "shots_set_piece", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Shot-label events with qualifiers.Situation = 'Set piece' for this player's season slice, counted by the shot map's own computeSituationCounts; season-pooled on every row (Stage 8 precedent)" },
+    { "name": "goals_set_piece", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Goal-label events with Situation = 'Set piece' (legacy GOAL/goal spellings count as goals)" },
+    { "name": "shots_penalty", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Shot-label events with Situation = 'Penalty' (a missed or saved penalty)" },
+    { "name": "goals_penalty", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Goal-label events with Situation = 'Penalty' (a scored penalty); penalties taken = shots_penalty + goals_penalty" },
+    { "name": "situation_untagged", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Shot- AND Goal-label events WITHOUT a tagged Situation (mixed, exactly like the shot map's unclassified tally) \u2014 never folded into open play; open play is shots \u2212 set piece \u2212 penalty \u2212 untagged by subtraction" }
 
   ]
 }
 ```
 
-Metric definitions, the null discipline, and the exact 70-column contract
-(now 67 with the four Stage 8 tail columns, spec §10 amendment, plus the
-three D3 duel-outcome tail columns — §6 heading and the width table above
-are authoritative) are
+Metric definitions, the null discipline, and the exact column contract
+(the §8.2 list plus the four Stage 8, three D3, four W2 and five P3 situation
+tail columns — the §6 heading and the width table above are authoritative) are
 pinned by `docs/player-season-data-specification.md` and
 `tests/season-csv-check.js`; this section mirrors the column list for
 completeness. `state_winning/drawing/losing` columns hold **event counts**

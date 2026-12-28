@@ -265,6 +265,43 @@ console.log('== Season shot map engine tests ==\n');
   eq('SMT-12b sessions untouched', JSON.stringify(sessions), before);
 }
 
+
+// --- SMT-13: per-player situation counts (P3 situation tail — ONE implementation
+// with the map's own situation read; the CSV's situation columns and the coach
+// report's set-piece section consume exactly this counter) --------------------
+
+(function () {
+  ok('SMT-13a computeSituationCounts exported', typeof SM.computeSituationCounts === 'function');
+  if (typeof SM.computeSituationCounts !== 'function') return;
+  const sitSlice = [
+    { label: 'Shot', qualifiers: { Situation: 'Set piece' } },
+    { label: 'Shot', qualifiers: { Situation: 'Penalty' } },
+    { label: 'Goal', qualifiers: { Situation: 'Penalty' } },
+    { label: 'Shot', qualifiers: { Situation: 'Open play' } },
+    { label: 'Goal', qualifiers: { Situation: 'Open play' } },
+    { label: 'Shot' },
+    { label: 'Goal' },
+    { label: 'GOAL' },                                        // legacy spelling
+    { label: 'Goal', qualifiers: { Situation: 'Free kick' } }, // non-canonical → untagged
+    { label: 'Goal', qualifiers: { Situation: 7 } },          // wrong type → untagged
+    { label: 'Pass', qualifiers: { Situation: 'Set piece' } }, // not a shot event → ignored
+    { label: 'Shot', qualifiers: {} }
+  ];
+  const c = SM.computeSituationCounts(sitSlice);
+  eq('SMT-13b set-piece buckets', [c.setPieceShots, c.setPieceGoals, c.penaltyShots, c.penaltyGoals], [1, 0, 1, 1]);
+  eq('SMT-13c open-play buckets', [c.openPlayShots, c.openPlayGoals], [1, 1]);
+  eq('SMT-13d untagged buckets (incl. legacy + non-canonical)', [c.untaggedShots, c.untaggedGoals], [2, 4]);
+  ok('SMT-13e determinism', JSON.stringify(SM.computeSituationCounts(sitSlice)) === JSON.stringify(c));
+  const z = SM.computeSituationCounts([]);
+  eq('SMT-13f empty slice → honest zeros',
+    [z.setPieceShots, z.setPieceGoals, z.penaltyShots, z.penaltyGoals, z.openPlayShots, z.openPlayGoals, z.untaggedShots, z.untaggedGoals],
+    [0, 0, 0, 0, 0, 0, 0, 0]);
+  eq('SMT-13g non-array input → zeros', SM.computeSituationCounts(null), SM.computeSituationCounts([]));
+  const before = JSON.stringify(sitSlice);
+  SM.computeSituationCounts(sitSlice);
+  ok('SMT-13h read-only (slice untouched)', JSON.stringify(sitSlice) === before);
+})();
+
 // --- summary ---------------------------------------------------------------------------------
 console.log('\nSHOT-MAP TESTS: ' + pass + '/' + (pass + fail) + ' checks passed');
 if (fail > 0) {

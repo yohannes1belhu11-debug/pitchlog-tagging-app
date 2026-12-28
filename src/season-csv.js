@@ -17,6 +17,19 @@
 // discipline); a player with a slice and no both-located events is an
 // honest measured 0.
 //
+// P3 situation tail (register P3, set-piece surfaces — spec §8.2 list): FIVE
+// tail columns appended after 'minutes' (79 total) — shots_set_piece,
+// goals_set_piece, shots_penalty, goals_penalty, situation_untagged —
+// computed by REUSING window.ShotMapEngine.computeSituationCounts on the
+// player's raw slice (the same situation read the shot map draws from; never
+// a second implementation). Cells are SEASON-POOLED counts on every row of
+// the player, the Stage 8 precedent: the raw slice carries no match identity,
+// so a per-match split would be fabricated. situation_untagged mixes Shot- and
+// Goal-label events without a tagged Situation — never folded into open play
+// (the map's unclassified law). Without the engine or the slice option the
+// five cells are EMPTY — never 0-filled (null discipline); with a slice they
+// are measured integers (0 is honest).
+//
 // Spec: docs/player-season-data-specification.md (PitchLog-PLAYER-SEASON-SPEC-v1.0-draft, §8.2/§8.4/§8.5)
 //
 // ARCHITECTURE (spec §8.2/§8.3):
@@ -92,7 +105,9 @@
     'zone_al', 'zone_ac', 'zone_ar', 'zone_unlocated',
     'passes_with_end_location', 'progressive_passes', 'switches_of_play',
     'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct',
-    'big_chances', 'own_goals', 'counter_presses', 'minutes'
+    'big_chances', 'own_goals', 'counter_presses', 'minutes',
+    'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty',
+    'situation_untagged'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -211,7 +226,7 @@
   // One player×match row (cells in the exact §8.2 order + the Stage 8 tail;
   // not yet escaped). peCells is the Stage 8 four-cell closure for the row's
   // player (engine-derived; see buildSeasonPlayerCsv).
-  function matchRowCells(rec, match, peCells) {
+  function matchRowCells(rec, match, peCells, smCells) {
     var r = match && match.result ? match.result : null;
     var cells = [];
     // match context (1–7)
@@ -269,12 +284,15 @@
     // 1-dp; UNAVAILABLE → empty, never fabricated — spec
     // PitchLog-MINUTES-EXPORT-v1.0 §2.1).
     cells.push(fmt1(rec.minutes && rec.minutes.value !== null ? rec.minutes.value : null));
+    // P3 situation tail (75–79) — season-pooled situation counts via the
+    // shot map's own counter (see buildSeasonPlayerCsv).
+    (smCells || ['', '', '', '', '']).forEach(function (c) { cells.push(c); });
     return cells;
   }
 
   // One SEASON_SUMMARY row per player (cells in the exact §8.2 order + the
   // Stage 8 tail — the season POOLED counts from the player's full slice).
-  function summaryRowCells(p, ps, peCells) {
+  function summaryRowCells(p, ps, peCells, smCells) {
     var cells = [];
     // match context: sentinel + empty per-match context columns
     cells.push('SEASON_SUMMARY');
@@ -335,6 +353,10 @@
     // UNAVAILABLE matches contribute nothing — spec
     // PitchLog-MINUTES-EXPORT-v1.0 §2.2).
     cells.push(fmt1(p.minutes ? (p.minutes.reliableSeconds + p.minutes.estimatedSeconds) / 60 : null));
+    // P3 situation tail (75–79) — SEASON POOLED situation counts (the same
+    // per-player slice the map reads from; untagged never folded into open
+    // play).
+    (smCells || ['', '', '', '', '']).forEach(function (c) { cells.push(c); });
     return cells;
   }
 
@@ -357,6 +379,27 @@
     var PE = (typeof window !== 'undefined' && window.PassEndEngine && typeof window.PassEndEngine.computePassEndMetrics === 'function')
       ? window.PassEndEngine
       : (function () { try { return require('./pass-endlocation.js'); } catch (e) { return null; } })();
+
+    // P3 situation tail: window.ShotMapEngine.computeSituationCounts — the
+    // same situation read the shot map draws from (never a second
+    // implementation). Season-pooled cells (Stage 8 precedent).
+    var SM = (typeof window !== 'undefined' && window.ShotMapEngine && typeof window.ShotMapEngine.computeSituationCounts === 'function')
+      ? window.ShotMapEngine
+      : (function () { try { return require('./shot-map.js'); } catch (e) { return null; } })();
+
+    // P3 five-cell closure for one player (empty only when the engine or the
+    // slice option is genuinely unavailable — never 0-filled).
+    function smCellsFor(pid) {
+      if (!SM || !eventsByPlayer) return ['', '', '', '', ''];
+      var c = SM.computeSituationCounts(eventsByPlayer[pid] || []);
+      return [
+        fmtInt(c.setPieceShots),
+        fmtInt(c.setPieceGoals),
+        fmtInt(c.penaltyShots),
+        fmtInt(c.penaltyGoals),
+        fmtInt(c.untaggedShots + c.untaggedGoals)
+      ];
+    }
 
     // Stage 8 four-cell closure for one player (engine-derived counts; empty
     // cells only when the engine or the slice is genuinely unavailable).
@@ -383,16 +426,17 @@
       var p = PS.players[pid];
       if (!p) return;
       var peCells = peCellsFor(pid);
+      var smCells = smCellsFor(pid);
       (p.matchRecordIndexes || []).forEach(function (mi) {
         var recs = byMatch[mi] || [];
         for (var i = 0; i < recs.length; i++) {
           if (recs[i].playerId === pid) {
-            rows.push(matchRowCells(recs[i], matches[mi], peCells).map(csvEscape).join(','));
+            rows.push(matchRowCells(recs[i], matches[mi], peCells, smCells).map(csvEscape).join(','));
             return;
           }
         }
       });
-      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells).map(csvEscape).join(','));
+      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells, smCells).map(csvEscape).join(','));
     });
 
     return [COLUMNS.join(',')].concat(rows).join('\n');

@@ -156,6 +156,29 @@
       q.Situation === 'Penalty') ? q.Situation : null;
   }
 
+  // P3 situation tail (register P3, set-piece surfaces): per-player
+  // situation counts over a raw event slice — ONE implementation with the
+  // map's own reads (isShotEvent + situationOf; the season CSV's situation
+  // columns and the coach report's set-piece section consume exactly this
+  // counter). Shots are Shot-label events, goals Goal-label (legacy
+  // GOAL/goal spellings count as goals). Read-only; deterministic; untagged
+  // counts both labels exactly like the map's 'unclassified' tally — never
+  // folded into open play.
+  function computeSituationCounts(events) {
+    var c = { openPlayShots: 0, openPlayGoals: 0, setPieceShots: 0, setPieceGoals: 0,
+      penaltyShots: 0, penaltyGoals: 0, untaggedShots: 0, untaggedGoals: 0 };
+    (Array.isArray(events) ? events : []).forEach(function (ev) {
+      if (!isShotEvent(ev)) return;
+      var sit = situationOf(ev);
+      var isGoal = ev.label === 'Goal' || ev.label === 'GOAL' || ev.label === 'goal';
+      if (sit === 'Set piece') { if (isGoal) c.setPieceGoals++; else c.setPieceShots++; }
+      else if (sit === 'Penalty') { if (isGoal) c.penaltyGoals++; else c.penaltyShots++; }
+      else if (sit === 'Open play') { if (isGoal) c.openPlayGoals++; else c.openPlayShots++; }
+      else { if (isGoal) c.untaggedGoals++; else c.untaggedShots++; }
+    });
+    return c;
+  }
+
   function pointState(p) {
     if (p === null || p === undefined || typeof p !== 'object' || Array.isArray(p)) return 'missing';
     if (typeof p.x !== 'number' || !isFinite(p.x) || typeof p.y !== 'number' || !isFinite(p.y)) return 'invalid';
@@ -332,6 +355,7 @@
 
   return {
     computeShotMap: computeShotMap,
+    computeSituationCounts: computeSituationCounts,
     renderPitchSvg: renderPitchSvg,
     renderShotMapBlock: renderShotMapBlock,
     _internal: { pitchMarkup: pitchMarkup, mirroredDots: mirroredDots, sortDots: sortDots, pointState: pointState, clamp01: clamp01, situationOf: situationOf }
