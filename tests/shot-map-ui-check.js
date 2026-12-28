@@ -85,30 +85,43 @@ async function boot(loadMultiple) {
 
 // ---- fixtures -----------------------------------------------------------------
 
-function shot(id, time, minute, team, playerId, subtype, location) {
+function shot(id, time, minute, team, playerId, subtype, location, situation) {
   return { id, time, videoTime: time, matchTime: time, matchSeconds: time,
     officialMinute: minute, second: Math.floor(time) % 60, period: time < 2700 ? '1H' : '2H',
-    label: 'Shot', subtype, qualifiers: {}, location,
+    label: 'Shot', subtype, qualifiers: situation ? { Situation: situation } : {}, location,
     playerId: playerId || null, playerOffId: null, playerOnId: null,
     side: team === 'our' ? 'for' : (team === 'opponent' ? 'against' : null),
     team, sequenceId: null, scoreForBefore: 0, scoreAgainstBefore: 0,
     scoreForAfter: null, scoreAgainstAfter: null, isInterval: false, startTime: null, endTime: null, outcome: null };
 }
 
-function goal(id, time, minute, team, playerId, location) {
-  const s = shot(id, time, minute, team, playerId, null, location);
+function goal(id, time, minute, team, playerId, location, situation) {
+  const s = shot(id, time, minute, team, playerId, null, location, situation);
   s.label = 'Goal';
   return s;
 }
 
+function corner(id, time, team, location) {
+  return { id, time, videoTime: time, matchTime: time, matchSeconds: time,
+    officialMinute: Math.floor(time / 60), second: Math.floor(time) % 60, period: time < 2700 ? '1H' : '2H',
+    label: 'Corner', subtype: null, qualifiers: {}, location: location || null,
+    playerId: null, playerOffId: null, playerOnId: null,
+    side: team === 'our' ? 'for' : 'against', team,
+    sequenceId: null, scoreForBefore: 0, scoreAgainstBefore: 0,
+    scoreForAfter: null, scoreAgainstAfter: null, isInterval: false, startTime: null, endTime: null, outcome: null };
+}
+
 function matchSession(sourceFile, date, opponent, extraEvents) {
   const events = [
-    shot(1, 600, 10, 'our', 'p8', 'On target', { x: 0.85, y: 0.5 }),
-    shot(2, 900, 15, 'our', 'p8', 'Off target', { x: 0.7, y: 0.3 }),
-    shot(3, 1200, 20, 'our', 'p9', null, null), // unlocated + unknown outcome
-    goal(4, 1800, 30, 'our', 'p8', { x: 0.92, y: 0.48 }),
-    shot(5, 2100, 35, 'opponent', null, 'Blocked', { x: 0.15, y: 0.6 }),
-    goal(6, 3000, 50, 'opponent', null, { x: 0.08, y: 0.52 })
+    shot(1, 600, 10, 'our', 'p8', 'On target', { x: 0.85, y: 0.5 }, 'Open play'),
+    shot(2, 900, 15, 'our', 'p8', 'Off target', { x: 0.7, y: 0.3 }, 'Set piece'),
+    shot(3, 1200, 20, 'our', 'p9', null, null), // unlocated + unknown outcome + unclassified situation
+    goal(4, 1800, 30, 'our', 'p8', { x: 0.92, y: 0.48 }, 'Set piece'),
+    shot(5, 2100, 35, 'opponent', null, 'Blocked', { x: 0.15, y: 0.6 }, 'Penalty'),
+    goal(6, 3000, 50, 'opponent', null, { x: 0.08, y: 0.52 }, 'Penalty'),
+    corner(7, 700, 'our', { x: 0.9, y: 0.08 }),
+    corner(8, 1300, 'our', null), // unlocated corner still tallies
+    corner(9, 2200, 'opponent', { x: 0.1, y: 0.9 })
   ].concat(extraEvents || []);
   return {
     sourceFile,
@@ -185,6 +198,23 @@ function matchSession(sourceFile, date, opponent, extraEvents) {
   clickOn(win, doc.getElementById('btnSeasonView'));
   await sleep(50);
   ok('SUI-2l deterministic re-render', doc.getElementById('seasonShotMap').innerHTML === first);
+
+  // --- SUI-5: set-piece situation (P3 era) --------------------------------------
+  // per session: our = 1 set-piece shot (ring) + 1 set-piece goal (ring);
+  // opp = 1 penalty shot (P) + 1 penalty goal (P); shot1 Open play = plain.
+  ok('SUI-5a set-piece rings (2 per session on our pitch)', section.querySelectorAll('.sm-pitch .sm-ring').length === 4);
+  ok('SUI-5b penalty P badges (2 per session on opp pitch)', section.querySelectorAll('.sm-pitch .sm-penalty-badge').length === 4);
+  ok('SUI-5c open-play dots stay plain (10 dots − 4 ringed − 4 badged)',
+    pitchDots.length === 10 && section.querySelectorAll('.sm-pitch .sm-ring').length === 4 &&
+    section.querySelectorAll('.sm-pitch .sm-penalty-badge').length === 4);
+  ok('SUI-5d set-piece tally lines', section.textContent.indexOf('set piece: 2 shots · 2 goals (ringed)') !== -1 &&
+    section.textContent.indexOf('penalty: 2 shots · 2 goals (P)') !== -1 &&
+    section.textContent.indexOf('4 corners') !== -1 &&
+    section.textContent.indexOf('2 without situation tagged') !== -1);
+  ok('SUI-5e tooltips carry situation', section.innerHTML.indexOf('On target (Open play)') !== -1 &&
+    section.innerHTML.indexOf('Goal (Set piece)') !== -1);
+  ok('SUI-5f legend carries set-piece markers', section.textContent.indexOf('Set piece (ringed)') !== -1 &&
+    section.textContent.indexOf('Penalty') !== -1);
 
   // --- SUI-3: removing a session re-renders the map -------------------------------
   const removeBtn = section; // no-op reference guard

@@ -35,7 +35,17 @@
         // group — absence means a regular attributed goal; `Yes` flags an
         // own goal. Protocol T3 scoring semantics UNCHANGED (own goals stay
         // logged for the benefiting team; the flag is metadata only).
-        { name: 'Own goal', options: ['Yes'] }
+        { name: 'Own goal', options: ['Yes'] },
+        // P3 set-piece era (register P3, "corner/set-piece tagging"): Goal
+        // gains the SAME Situation group the Shot tag already carries —
+        // METADATA-ONLY, exactly the W2-c NC-14 own-goal law: protocol T3
+        // scoring semantics UNCHANGED (the flag records only whether the
+        // goal came from open play, a set piece, or a penalty; it never
+        // touches the scoreboard, the score-state engine, or the minutes
+        // ladder). Before this, a converted chance's situation was untaggable
+        // — the Shot tag carried Situation but the Goal that followed never
+        // could, so set-piece goals were invisible to every read-side view.
+        { name: 'Situation', options: ['Open play', 'Set piece', 'Penalty'] }
       ]
     },
     {

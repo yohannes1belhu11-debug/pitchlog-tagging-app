@@ -81,6 +81,8 @@
     var who = (dot.number ? dot.number + ' ' : '') + (dot.name || 'player');
     var minute = dot.minute === null ? '—' : dot.minute + "'";
     var what = dot.label === 'Goal' ? 'Goal' : (dot.outcome || 'unknown outcome');
+    // Set-piece situation (P3): appended only when tagged — never guessed.
+    if (dot.situation) what += ' (' + dot.situation + ')';
     return who + ' · ' + minute + ' · ' + what + ' · ' + dot.match;
   }
 
@@ -93,9 +95,20 @@
     var body = dots.map(function (d) {
       if (d.x === null || d.y === null) return ''; // unlocated — counted, never plotted
       var cx = clamp01(d.x) * W, cy = clamp01(d.y) * H;
-      return '<circle class="sm-dot ' + outcomeClass(d) + '" cx="' + (Math.round(cx * 10) / 10) +
-        '" cy="' + (Math.round(cy * 10) / 10) + '" r="' + (d.label === 'Goal' ? R_GOAL : R_SHOT) +
-        '"><title>' + esc(dotTitle(d)) + '</title></circle>';
+      var rx = Math.round(cx * 10) / 10, ry = Math.round(cy * 10) / 10;
+      var r = d.label === 'Goal' ? R_GOAL : R_SHOT;
+      var mark = '<circle class="sm-dot ' + outcomeClass(d) + '" cx="' + rx +
+        '" cy="' + ry + '" r="' + r + '"><title>' + esc(dotTitle(d)) + '</title></circle>';
+      // Set-piece situation (P3): a ring around the dot; Penalty: a white
+      // 'P' badge on top. Both are renders of TAGGED metadata — no derivation.
+      if (d.situation === 'Set piece') {
+        mark += '<circle class="sm-ring" cx="' + rx + '" cy="' + ry + '" r="' + (r + 4.5) +
+          '"><title>' + esc(dotTitle(d)) + '</title></circle>';
+      } else if (d.situation === 'Penalty') {
+        mark += '<text class="sm-penalty-badge" x="' + rx + '" y="' + (ry + 3.2) +
+          '" text-anchor="middle">P</text>';
+      }
+      return mark;
     }).join('');
     return '<svg class="sm-pitch" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="shot map pitch">' +
       pitchMarkup() + body + '</svg>';
@@ -128,6 +141,19 @@
   function isShotEvent(ev) {
     return !!ev && (ev.label === 'Shot' || ev.label === 'GOAL' ||
       ev.label === 'Goal' || ev.label === 'goal');
+  }
+
+  // Set-piece situation (P3): reads ev.qualifiers.Situation — present when
+  // the analyst tagged the Situation chip (the Shot tag has carried it since
+  // the start; the Goal tag gained the SAME group in the P3 set-piece era,
+  // metadata-only under the W2-c own-goal law). Absent / wrong type /
+  // non-canonical value → null ('unclassified'), counted honestly, never
+  // guessed and never defaulted.
+  function situationOf(ev) {
+    var q = ev && ev.qualifiers ? ev.qualifiers : null;
+    if (!q || typeof q.Situation !== 'string' || !q.Situation) return null;
+    return (q.Situation === 'Open play' || q.Situation === 'Set piece' ||
+      q.Situation === 'Penalty') ? q.Situation : null;
   }
 
   function pointState(p) {
@@ -168,6 +194,7 @@
           outcome: (ev.label !== 'Goal' && ev.label !== 'GOAL' && ev.label !== 'goal')
             ? (typeof ev.subtype === 'string' && ev.subtype ? ev.subtype : null)
             : null,
+          situation: situationOf(ev),
           playerId: ev.playerId || null,
           number: player.number,
           name: player.name,
@@ -182,14 +209,30 @@
         var bucket = out[team];
         bucket.dots.push(dot);
         var s = bucket.summary;
-        if (dot.label === 'Goal') s.goals++;
-        else s.shots++;
+        if (dot.label === 'Goal') {
+          s.goals++;
+          if (dot.situation === 'Set piece') s.setPieceGoals++;
+          else if (dot.situation === 'Penalty') s.penaltyGoals++;
+          else if (dot.situation === null) s.unclassified++;
+        } else {
+          s.shots++;
+          if (dot.situation === 'Set piece') s.setPieceShots++;
+          else if (dot.situation === 'Penalty') s.penaltyShots++;
+          else if (dot.situation === null) s.unclassified++;
+        }
         if (!dot.located) s.unlocated++;
         if (dot.label === 'Shot') {
           if (dot.outcome === 'On target') s.onTarget++;
           else if (dot.outcome === 'Off target') s.offTarget++;
           else if (dot.outcome === 'Blocked') s.blocked++;
           else s.unknownOutcome++;
+        }
+      });
+      // Corners (P3 set-piece tally): the flat Corner tag (default catalog
+      // key '6') — a tally of tagged restart events, read-only, per team.
+      events.forEach(function (ev) {
+        if (ev && ev.label === 'Corner' && teamOf(ev) !== null) {
+          out[teamOf(ev)].summary.corners++;
         }
       });
     });
@@ -209,7 +252,9 @@
   }
 
   function emptySummary() {
-    return { shots: 0, goals: 0, onTarget: 0, offTarget: 0, blocked: 0, unknownOutcome: 0, unlocated: 0 };
+    return { shots: 0, goals: 0, onTarget: 0, offTarget: 0, blocked: 0, unknownOutcome: 0,
+      unlocated: 0, setPieceShots: 0, setPieceGoals: 0, penaltyShots: 0, penaltyGoals: 0,
+      unclassified: 0, corners: 0 };
   }
 
   // --- rendering ------------------------------------------------------------------
@@ -219,7 +264,7 @@
   function mirroredDots(dots) {
     return dots.map(function (d) {
       return d.x === null ? d : { x: 1 - d.x, y: d.y, label: d.label, outcome: d.outcome,
-        playerId: d.playerId, number: d.number, name: d.name, minute: d.minute,
+        situation: d.situation, playerId: d.playerId, number: d.number, name: d.name, minute: d.minute,
         time: d.time, id: d.id, match: d.match, matchKey: d.matchKey, team: d.team };
     });
   }
@@ -232,22 +277,48 @@
     return parts.join(' · ');
   }
 
+  // Set-piece tallies (P3): counts of TAGGED data only — no rates, no
+  // derivation. Each part appears only when non-zero; shots/goals without a
+  // tagged Situation are counted as 'without situation tagged', never folded
+  // into open play.
+  function setPieceNote(summary) {
+    var parts = [];
+    if (summary.setPieceShots > 0 || summary.setPieceGoals > 0) {
+      parts.push('set piece: ' + summary.setPieceShots + ' shots · ' + summary.setPieceGoals + ' goals (ringed)');
+    }
+    if (summary.penaltyShots > 0 || summary.penaltyGoals > 0) {
+      parts.push('penalty: ' + summary.penaltyShots + ' shots · ' + summary.penaltyGoals + ' goals (P)');
+    }
+    if (summary.corners > 0) parts.push(summary.corners + (summary.corners === 1 ? ' corner' : ' corners'));
+    if (summary.unclassified > 0) parts.push(summary.unclassified + ' without situation tagged');
+    return parts.join(' · ');
+  }
+
   function legendSvg() {
     var mk = function (cls, label) {
       return '<span class="sm-legend-item"><svg class="sm-legend-dot" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
         '<circle cx="8" cy="8" r="6" class="sm-dot ' + cls + '"/></svg>' + esc(label) + '</span>';
     };
+    var ring = '<span class="sm-legend-item"><svg class="sm-legend-dot" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">' +
+      '<circle cx="10" cy="10" r="5" class="sm-dot sm-ontarget"/><circle cx="10" cy="10" r="8.5" class="sm-ring"/></svg>' +
+      esc('Set piece (ringed)') + '</span>';
+    var pen = '<span class="sm-legend-item"><svg class="sm-legend-dot" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">' +
+      '<circle cx="10" cy="10" r="5" class="sm-dot sm-ontarget"/><text class="sm-penalty-badge" x="10" y="13.2" text-anchor="middle">P</text></svg>' +
+      esc('Penalty') + '</span>';
     return mk('sm-goal', 'Goal') + mk('sm-ontarget', 'On target') +
       mk('sm-offtarget', 'Off target') + mk('sm-blocked', 'Blocked') +
-      mk('sm-unknown', 'Unknown outcome');
+      mk('sm-unknown', 'Unknown outcome') + ring + pen;
   }
 
   function renderShotMapBlock(map) {
     if (!map || !map.our || !map.opponent) return '';
     var card = function (title, dots, summary) {
+      var sp = setPieceNote(summary);
       return '<div class="shot-map-card"><div class="shot-map-card-title">' + esc(title) + '</div>' +
         renderPitchSvg(dots) +
-        '<div class="shot-map-note">' + esc(summaryNote(summary)) + '</div></div>';
+        '<div class="shot-map-note">' + esc(summaryNote(summary)) + '</div>' +
+        (sp ? '<div class="shot-map-note shot-map-setpiece">' + esc(sp) + '</div>' : '') +
+        '</div>';
     };
     return '<div class="shot-map-cards">' +
       card('Our shots (attack →)', map.our.dots, map.our.summary) +
@@ -263,6 +334,6 @@
     computeShotMap: computeShotMap,
     renderPitchSvg: renderPitchSvg,
     renderShotMapBlock: renderShotMapBlock,
-    _internal: { pitchMarkup: pitchMarkup, mirroredDots: mirroredDots, sortDots: sortDots, pointState: pointState, clamp01: clamp01 }
+    _internal: { pitchMarkup: pitchMarkup, mirroredDots: mirroredDots, sortDots: sortDots, pointState: pointState, clamp01: clamp01, situationOf: situationOf }
   };
 });
