@@ -191,7 +191,7 @@ console.log('== Season shot map engine tests ==\n');
     shot(1, 600, 10, 'our', 'p8', 'On target', { x: 0.85, y: 0.5 })
   ])]));
   ok('SMT-9a no external references', !/https?:\/\/|@import|<script/i.test(block));
-  ok('SMT-9b legend present with 5 buckets', (block.match(/sm-legend-item/g) || []).length === 5);
+  ok('SMT-9b legend present with 7 buckets (5 outcome + set-piece ring + penalty)', (block.match(/sm-legend-item/g) || []).length === 7);
   ok('SMT-9c tooltips carry player/minute/match', block.indexOf('M. Ahmed') !== -1 &&
     block.indexOf("10'") !== -1 && block.indexOf('2025-09-13 vs R') !== -1);
   ok('SMT-9d svg titles escaped', SM.renderShotMapBlock(SM.computeShotMap([
@@ -199,6 +199,70 @@ console.log('== Season shot map engine tests ==\n');
       Object.assign(shot(1, 600, 10, 'our', 'p8', null, { x: 0.5, y: 0.5 }), { playerId: 'p8' })
     ], [{ id: 'p8', number: '8', name: '<b>&inj</b>' }])
   ])).indexOf('&lt;b&gt;&amp;inj&lt;/b&gt;') !== -1);
+}
+
+// --- SMT-10: set-piece situation extraction (P3 era) ---------------------------
+{
+  const so = SM._internal.situationOf;
+  eq('SMT-10a Shot Situation qualifier', so({ qualifiers: { Situation: 'Set piece' } }), 'Set piece');
+  eq('SMT-10b Goal Situation qualifier', so({ qualifiers: { Situation: 'Penalty' } }), 'Penalty');
+  eq('SMT-10c Open play passes through', so({ qualifiers: { Situation: 'Open play' } }), 'Open play');
+  eq('SMT-10d absent qualifiers → null', so({}), null);
+  eq('SMT-10e non-string value → null', so({ qualifiers: { Situation: 42 } }), null);
+  eq('SMT-10f empty string → null', so({ qualifiers: { Situation: '' } }), null);
+  eq('SMT-10g non-canonical value → null (never guessed)', so({ qualifiers: { Situation: 'From a corner' } }), null);
+  eq('SMT-10h null event tolerated', so(null), null);
+}
+
+// --- SMT-11: situation markers + set-piece tallies ------------------------------
+{
+  const mk = (id, team, label, sub, loc, sit) => ({
+    id, time: id * 100, officialMinute: id, label, team,
+    side: team === 'our' ? 'for' : 'against', playerId: null,
+    subtype: sub || null, qualifiers: sit ? { Situation: sit } : {}, location: loc
+  });
+  const sessions = [session('/sp.json', '2025-09-13', 'R', [
+    mk(1, 'our', 'Shot', 'On target', { x: 0.85, y: 0.5 }, 'Set piece'),
+    mk(2, 'our', 'Goal', null, { x: 0.92, y: 0.48 }, 'Set piece'),
+    mk(3, 'our', 'Shot', 'Off target', { x: 0.7, y: 0.3 }, 'Penalty'),
+    mk(4, 'our', 'Shot', null, { x: 0.6, y: 0.6 }),                    // unclassified
+    mk(5, 'our', 'Shot', null, { x: 0.55, y: 0.55 }, 'Open play'),    // plain dot
+    { id: 6, time: 500, label: 'Corner', team: 'our', qualifiers: {} },
+    { id: 7, time: 600, label: 'Corner', team: 'opponent', qualifiers: {} }
+  ])];
+  const map = SM.computeShotMap(sessions);
+  const s = map.our.summary;
+  eq('SMT-11a our set-piece tallies', [s.setPieceShots, s.setPieceGoals], [1, 1]);
+  eq('SMT-11b our penalty tallies', [s.penaltyShots, s.penaltyGoals], [1, 0]);
+  eq('SMT-11c our unclassified tallied (open play NOT unclassified)', s.unclassified, 1);
+  eq('SMT-11d corners tallied per team', [map.our.summary.corners, map.opponent.summary.corners], [1, 1]);
+  const ourSvg = SM.renderPitchSvg(map.our.dots);
+  eq('SMT-11e set-piece dots ringed (shot + goal)', (ourSvg.match(/class="sm-ring"/g) || []).length, 2);
+  eq('SMT-11f penalty dots badged', (ourSvg.match(/sm-penalty-badge/g) || []).length, 1);
+  ok('SMT-11g open-play dot renders plain (no ring/badge)', ourSvg.indexOf('cx="385"') !== -1 &&
+    (ourSvg.match(/class="sm-dot /g) || []).length === 5); // 5 dots; only 2 ringed + 1 badged
+  const block = SM.renderShotMapBlock(map);
+  ok('SMT-11h set-piece tally line', block.indexOf('set piece: 1 shots · 1 goals (ringed)') !== -1);
+  ok('SMT-11i penalty tally line', block.indexOf('penalty: 1 shots · 0 goals (P)') !== -1);
+  ok('SMT-11j corners in tally', block.indexOf('1 corner') !== -1);
+  ok('SMT-11k unclassified note', block.indexOf('1 without situation tagged') !== -1);
+  ok('SMT-11l legend carries set-piece markers', block.indexOf('Set piece (ringed)') !== -1 &&
+    block.indexOf('Penalty') !== -1);
+}
+
+// --- SMT-12: situation determinism + read-only ------------------------------------
+{
+  const mk = (id, label, sit) => ({ id, time: id * 100, officialMinute: id, label, team: 'our',
+    side: 'for', playerId: null, subtype: null, qualifiers: sit ? { Situation: sit } : {},
+    location: { x: 0.5, y: 0.5 } });
+  const sessions = [session('/sd.json', '2025-09-13', 'R', [
+    mk(1, 'Shot', 'Set piece'), mk(2, 'Goal', 'Set piece'), mk(3, 'Shot', null)
+  ])];
+  const before = JSON.stringify(sessions);
+  const a = SM.renderShotMapBlock(SM.computeShotMap(sessions));
+  const b = SM.renderShotMapBlock(SM.computeShotMap(sessions));
+  ok('SMT-12a deterministic with situations', a === b);
+  eq('SMT-12b sessions untouched', JSON.stringify(sessions), before);
 }
 
 // --- summary ---------------------------------------------------------------------------------

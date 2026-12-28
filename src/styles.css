@@ -1156,6 +1156,25 @@ body.pitch-dock-dragging {
   stroke-dasharray: 3 2;
 }
 
+/* P3 set-piece era: a ring marks dots tagged Situation=Set piece; a white
+   'P' badge marks Penalty situations. Renders of tagged metadata only. */
+.sm-ring {
+  fill: none;
+  stroke: #f1c40f;
+  stroke-width: 2;
+}
+
+.sm-penalty-badge {
+  fill: #0f1214;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: inherit;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 2.5px;
+  pointer-events: none;
+}
+
 .shot-map-note {
   font-size: 11px;
   color: var(--text-muted, #9aa4ad);
