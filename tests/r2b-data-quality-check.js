@@ -490,9 +490,10 @@ let seasonCsv = '', seasonPlayerCsv = '', stdCsv = '', fullCsv = '', clipCsv = '
   // Stage 8 V1.1 delta (spec §19): season-player 63→67, full-analysis
   // 36→41 — the end-location tail columns append; prefix/contract pins stay.
   const SC = win.SeasonCsvEngine;
-  ok('F14: season player export: exact PSD-V2 header + Stage 8 tail + D3 duel tail + W2-a big-chance tail + W2-c own-goal tail + W2-b counter-press tail + W2-d minutes tail (74 columns, contract intact) + well-formed rows',
+  // P3-situation-tail amendment: 74 → 79 — the five situation tail columns append.
+ok('F14: season player export: exact PSD-V2 header + Stage 8 tail + D3 duel tail + W2-a big-chance tail + W2-c own-goal tail + W2-b counter-press tail + W2-d minutes tail + P3 situation tail (79 columns, contract intact) + well-formed rows',
     spLines[0] === (SC ? SC.COLUMNS.join(',') : '') &&
-      spLines.slice(1).every((l) => parseCsvLine(l).length === 74),
+      spLines.slice(1).every((l) => parseCsvLine(l).length === 79),
     'header ok=' + (spLines[0] === (SC ? SC.COLUMNS.join(',') : '')) + ' rows=' + (spLines.length - 1));
 
   // --- Standard export keeps LIVE-squad resolution (behavior unchanged) ---

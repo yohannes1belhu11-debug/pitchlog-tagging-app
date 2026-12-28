@@ -84,8 +84,9 @@ ok('W2D-S2.1 dictionary documents minutes (after counter_presses, provenance = P
   dictSrc.indexOf('"name": "counter_presses"') < dictSrc.indexOf('"name": "minutes"') &&
   /computeMinutes/.test(dictSrc));
 const psdSrc = fs.readFileSync(path.join(docsDir, 'player-season-data-specification.md'), 'utf-8');
-ok('W2D-S2.2 PSD §8.2 column list ends with counter_presses, minutes',
-  /Columns \(exact, ordered\): `[^`]*counter_presses, minutes`/.test(psdSrc));
+// P3-situation-tail amendment: later era tails may follow minutes (era-proof regex).
+ok('W2D-S2.2 PSD §8.2 column list carries counter_presses, minutes (later era tails may follow)',
+  /Columns \(exact, ordered\): `[^`]*counter_presses, minutes(?:, [a-z_0-9]+)*`/.test(psdSrc));
 const metricSrc = fs.readFileSync(path.join(docsDir, 'metric-specification.md'), 'utf-8');
 ok('W2D-S2.3 metric-specification carries the dated NC-13 amendments (all three sites)',
   (metricSrc.match(/AMENDMENT \(W2-d, 2026-12-20/g) || []).length === 3);

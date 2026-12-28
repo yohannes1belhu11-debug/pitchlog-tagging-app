@@ -402,6 +402,8 @@ section('CS — season-player CSV header contract (67→70 tail order)');
     const W2C_TAIL = ['own_goals'];
     const W2B_TAIL = ['counter_presses'];
     const W2D_TAIL = ['minutes'];
+    // P3-situation-tail amendment (register P3, situation surfaces): the 79-column state.
+    const P3_TAIL = ['shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged'];
     const cols = SC.COLUMNS;
     const headOk = JSON.stringify(cols.slice(0, 63)) === JSON.stringify(SPEC63);
     const isPreHook = cols.length === 67 && headOk &&
@@ -425,8 +427,13 @@ section('CS — season-player CSV header contract (67→70 tail order)');
       JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL) &&
       JSON.stringify(cols.slice(67, 70)) === JSON.stringify(D3_TAIL) &&
       JSON.stringify(cols.slice(70)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL, W2B_TAIL, W2D_TAIL));
-    ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state OR the exact 71-column W2-a state OR the exact 72-column W2-c state OR the exact 73-column W2-b state OR the exact 74-column W2-d state',
-      isPreHook || isPostHook || isW2aHook || isW2cHook || isW2bHook || isW2dHook,
+    const isP3Hook = cols.length === 79 && headOk &&
+      JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL) &&
+      JSON.stringify(cols.slice(67, 70)) === JSON.stringify(D3_TAIL) &&
+      JSON.stringify(cols.slice(70, 74)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL, W2B_TAIL, W2D_TAIL)) &&
+      JSON.stringify(cols.slice(74)) === JSON.stringify(P3_TAIL);
+    ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state OR the exact 71-column W2-a state OR the exact 72-column W2-c state OR the exact 73-column W2-b state OR the exact 74-column W2-d state OR the exact 79-column P3 situation-tail state',
+      isPreHook || isPostHook || isW2aHook || isW2cHook || isW2bHook || isW2dHook || isP3Hook,
       'width=' + cols.length + ' tail=' + JSON.stringify(cols.slice(-5)));
     if (isPreHook) {
       console.log('CS-NOTE: pre-hook state live (67 cols) — D3 CSV delta PENDING the architect hook ' +

@@ -320,8 +320,9 @@ section('CX — CSV tail-append columns (executed via boot + real export builder
       namesOf(byExport['match-events-full-analysis']) === fullHead, '');
     ok('CX10 dictionary season-events block ends with the same three tail columns',
       namesOf(byExport['season-events']).endsWith(',end_location_zone,end_location_x,end_location_y'), '');
-    ok('CX11 dictionary season-player block ends with the Stage 8 + D3 tail columns',
-      namesOf(byExport['season-player']).endsWith(',final_third_entries,duels_won,duels_lost,duel_success_pct,big_chances,own_goals,counter_presses,minutes'), '');
+    // P3-situation-tail amendment: the block now ends with the P3 situation tail columns.
+ok('CX11 dictionary season-player block ends with the Stage 8 + D3 + W2 + P3 tail columns',
+      namesOf(byExport['season-player']).endsWith(',final_third_entries,duels_won,duels_lost,duel_success_pct,big_chances,own_goals,counter_presses,minutes,shots_set_piece,goals_set_piece,shots_penalty,goals_penalty,situation_untagged'), '');
   })().catch((e) => { ok('CX-boot', false, String(e && e.message)); }));
 }
 
