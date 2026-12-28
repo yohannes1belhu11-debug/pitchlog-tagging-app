@@ -626,10 +626,23 @@
       <!-- Season shot map (register P3): the shot-map engine renders the
            loaded sessions' tagged shots/goals on two mini-pitches (ours /
            theirs, both attack → right under the T2 mirror). Read-only plot —
-           no new metrics; unlocated shots are counted, never plotted. -->
+           no new metrics; unlocated shots are counted, never plotted.
+           Opponent scout filter (register P3 item "opponent scout /
+           return-fixture view"): the select groups the loaded sessions by
+           their recorded opponent name (built by the renderer from
+           window.OpponentScoutEngine.listOpponents — '(no opponent)' is an
+           honest bucket, never a hidden one); picking one re-renders the
+           map from ONLY that opponent's matches and shows the results strip
+           (W/D/L + goals from the same Player & Season Core output the
+           season view renders from). Default = All (today's behavior).
+           Self-disabling wiring (the K1 law): engine absent → the select
+           stays hidden and the map renders All. -->
       <div class="season-section-header">
         <span class="stats-section-label">Shot map</span>
+        <select id="seasonShotMapOpponent" class="season-opponent-select" hidden
+          title="Filter the shot map by opponent — every entry groups the loaded match sessions by their recorded opponent name."></select>
       </div>
+      <div id="seasonShotMapSummary" class="season-shot-map-summary"></div>
       <div id="seasonShotMap" class="season-shot-map"></div>
 
       <div class="modal-actions">
@@ -861,6 +874,17 @@
        resolved per session. Loaded AFTER season-report.js and BEFORE
        renderer.js (whose season view section calls it). -->
   <script src="shot-map.js"></script>
+  <!-- Opponent Scout engine (register P3 item "opponent scout /
+       return-fixture view", docs/opponent-scout-specification.md): pure UMD
+       — groups the loaded season sessions by opponent (trimmed
+       matchInfo.opponent; '(no opponent)' honest bucket), computes
+       per-opponent W/D/L + goals from the SAME Player & Season Core output
+       the season view renders from (PS.matches[].result — never re-derived),
+       and feeds ShotMapEngine.computeShotMap / computeSituationCounts the
+       FILTERED session list (one-implementation law). Loaded AFTER
+       shot-map.js (its dependency) and BEFORE renderer.js (whose Season view
+       filter consumes it). -->
+  <script src="opponent-scout.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of
        computeMatchAnalytics output into the match-analysis modal. It defines

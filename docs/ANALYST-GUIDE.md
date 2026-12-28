@@ -170,7 +170,13 @@ them:
   set-piece shot, a white **P** badge is a penalty; the tally line
   counts tagged set-piece shots/goals, penalties, corners — and shots
   *without* a tagged situation are reported as such, never folded into
-  open play.
+  open play. The **opponent filter** in the section header is the
+  return-fixture view: pick a club and both pitches plus a results
+  strip (match sessions, W/D/L, goals for/against) re-scope to that
+  opponent's loaded matches only. Results come from the same season
+  engine that renders the season totals — a session whose opponent
+  name was never filled in groups under "(no opponent)", never hidden.
+  Switch back to "All opponents" for the full picture.
 - **Export CSV** — the 79-column season export (per player per match
   plus a SEASON_SUMMARY row per player). The last five columns split shots
   and goals by tagged situation — set piece, penalty, and untagged — and

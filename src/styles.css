@@ -1082,6 +1082,50 @@ body.pitch-dock-dragging {
   margin-bottom: 14px;
 }
 
+/* Opponent scout (register P3 "opponent scout / return-fixture view"): the
+   filter select rides in the shot map section header; the results strip sits
+   between the header and the pitches. Separators are CSS-generated so the
+   engine's HTML carries facts only. */
+.season-opponent-select {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: var(--font-ui);
+  max-width: 260px;
+  margin-left: auto;
+}
+
+.season-shot-map-summary:empty {
+  display: none;
+}
+
+.scout-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+
+.scout-strip-name {
+  font-weight: 600;
+}
+
+.scout-strip-fact + .scout-strip-fact::before,
+.scout-strip-name + .scout-strip-fact::before {
+  content: '·';
+  margin-right: 10px;
+  opacity: 0.55;
+}
+
 .shot-map-cards {
   display: flex;
   flex-wrap: wrap;

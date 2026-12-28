@@ -499,6 +499,8 @@
   const seasonMatchListEl = document.getElementById('seasonMatchList');
   const seasonStatsContentEl = document.getElementById('seasonStatsContent');
   const seasonShotMapEl = document.getElementById('seasonShotMap');
+  const seasonShotMapOpponentSel = document.getElementById('seasonShotMapOpponent');
+  const seasonShotMapSummaryEl = document.getElementById('seasonShotMapSummary');
   const btnExportSeasonCsv = document.getElementById('btnExportSeasonCsv');
   const btnExportSeasonPlayerCsv = document.getElementById('btnExportSeasonPlayerCsv');
   const btnExportSeasonCoachReport = document.getElementById('btnExportSeasonCoachReport');
@@ -4928,6 +4930,15 @@
   // never modified.
 
   let seasonMatches = []; // { id, sourceFile, savedAt, matchInfo, events, tags, squad, matchClock }
+  // Opponent scout (register P3 "opponent scout"): the selected opponent
+  // for the Season view shot-map filter ('' = All opponents). Persists
+  // across re-renders while that opponent is still loaded; resets when not.
+  let seasonShotMapOpponentFilter = '';
+  // PS cache (opponent scout): the results strip consumes the SAME Player &
+  // Season Core output the season view renders from. renderSeasonStats
+  // already computes it per render — the cache shares it with the strip
+  // instead of computing twice. Invalidated whenever the match list changes.
+  let seasonPSCache = null;
   let nextSeasonMatchId = 1;
 
   function seasonMatchLabel(m) {
@@ -4945,6 +4956,7 @@
   }
 
   function renderSeasonMatchList() {
+    seasonPSCache = null; // the match list changed — the PS cache is stale
     if (seasonMatches.length === 0) {
       seasonMatchListEl.innerHTML = '<div class="detail-empty-note" style="padding:10px;">No matches loaded yet — click "+ Add match session(s)" and pick one or more saved .json sessions.</div>';
       return;
@@ -4978,6 +4990,7 @@
   // here, and neither PS nor RF is ever mutated.
   function renderSeasonStats() {
     seasonRecentForm = null;
+    seasonPSCache = null;
     if (seasonMatches.length === 0) {
       seasonStatsContentEl.innerHTML = '<div class="event-empty">Load one or more match sessions above to see combined totals.</div>';
       return;
@@ -4993,6 +5006,7 @@
       seasonStatsContentEl.innerHTML = `<div class="event-empty">Season engine error: ${escapeHtml(String(err && err.message || err))}</div>`;
       return;
     }
+    seasonPSCache = PS; // the opponent-scout strip shares this PS (read-only)
     let rfError = null;
     if (window.RecentFormEngine && typeof window.RecentFormEngine.computeRecentForm === 'function') {
       try {
@@ -5824,6 +5838,17 @@
     seasonModal.style.display = 'flex';
   });
 
+  // Opponent scout filter (register P3 "opponent scout"): changing the
+  // select re-renders the shot map section only (the filter state survives
+  // in seasonShotMapOpponentFilter; renderSeasonShotMapFilter keeps or
+  // resets it when the match list changes).
+  if (seasonShotMapOpponentSel) {
+    seasonShotMapOpponentSel.addEventListener('change', () => {
+      seasonShotMapOpponentFilter = seasonShotMapOpponentSel.value;
+      renderSeasonShotMap();
+    });
+  }
+
   function closeSeasonModal() {
     seasonModal.style.display = 'none';
   }
@@ -6325,15 +6350,90 @@
   // side convention (our dots raw, opponent dots mirrored in the engine).
   // READ-ONLY plot: events are never mutated, no new metrics (tallies only),
   // unlocated shots counted not plotted, identity resolved per session.
+  // seasonPSCacheGet(): PS for the opponent-scout strip — the cache
+  // (renderSeasonStats) when fresh, else one deterministic recompute (the
+  // strip can render before stats ran, e.g. a filter change alone). Returns
+  // null when the season engine is absent or fails — the strip then says
+  // 'no result data' (honest), the map is unaffected.
+  function seasonPSCacheGet() {
+    if (seasonPSCache) return seasonPSCache;
+    if (window.PlayerSeasonEngine && typeof window.PlayerSeasonEngine.computeSeason === 'function') {
+      try {
+        seasonPSCache = window.PlayerSeasonEngine.computeSeason(seasonMatches);
+      } catch (err) {
+        console.error('Season opponent scout: season engine error', err);
+        seasonPSCache = null;
+      }
+    }
+    return seasonPSCache;
+  }
+
+  // renderSeasonShotMapFilter(): (re)builds the opponent filter select from
+  // the engine's grouping (one implementation — the engine owns grouping).
+  // Options are built through the DOM API (textContent — safe by
+  // construction for user-named opponents). Self-disabling (the K1 law):
+  // engine absent or no matches → the select is cleared + hidden and the
+  // filter state resets to All.
+  function renderSeasonShotMapFilter() {
+    if (!seasonShotMapOpponentSel) return;
+    const hasEngine = !!(window.OpponentScoutEngine &&
+      typeof window.OpponentScoutEngine.listOpponents === 'function' &&
+      typeof window.OpponentScoutEngine.computeOpponentBlock === 'function' &&
+      typeof window.OpponentScoutEngine.renderScoutStripHtml === 'function');
+    if (!hasEngine || seasonMatches.length === 0) {
+      seasonShotMapOpponentFilter = '';
+      seasonShotMapOpponentSel.innerHTML = '';
+      seasonShotMapOpponentSel.hidden = true;
+      return;
+    }
+    const groups = window.OpponentScoutEngine.listOpponents(seasonMatches);
+    if (!groups.some((g) => g.name === seasonShotMapOpponentFilter)) {
+      seasonShotMapOpponentFilter = ''; // that opponent is no longer loaded
+    }
+    seasonShotMapOpponentSel.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'All opponents (' + seasonMatches.length + ' match' + (seasonMatches.length === 1 ? '' : 'es') + ')';
+    seasonShotMapOpponentSel.appendChild(all);
+    groups.forEach((g) => {
+      const opt = document.createElement('option');
+      opt.value = g.name;
+      opt.textContent = g.name + ' (' + g.sessionCount + ')';
+      seasonShotMapOpponentSel.appendChild(opt);
+    });
+    seasonShotMapOpponentSel.value = seasonShotMapOpponentFilter;
+    seasonShotMapOpponentSel.hidden = false;
+  }
+
   function renderSeasonShotMap() {
     if (!seasonShotMapEl) return;
+    renderSeasonShotMapFilter();
     if (seasonMatches.length === 0) {
+      if (seasonShotMapSummaryEl) seasonShotMapSummaryEl.innerHTML = '';
       seasonShotMapEl.innerHTML = '<div class="event-empty">Load one or more match sessions above to see the shot map.</div>';
       return;
     }
     if (!window.ShotMapEngine || typeof window.ShotMapEngine.renderShotMapBlock !== 'function') return;
     try {
-      seasonShotMapEl.innerHTML = window.ShotMapEngine.renderShotMapBlock(window.ShotMapEngine.computeShotMap(seasonMatches));
+      if (seasonShotMapOpponentFilter === '') {
+        if (seasonShotMapSummaryEl) seasonShotMapSummaryEl.innerHTML = '';
+        seasonShotMapEl.innerHTML = window.ShotMapEngine.renderShotMapBlock(window.ShotMapEngine.computeShotMap(seasonMatches));
+      } else {
+        const groups = window.OpponentScoutEngine.listOpponents(seasonMatches);
+        const group = groups.find((g) => g.name === seasonShotMapOpponentFilter);
+        if (!group) { // vanished between renders — fall back to All, honestly
+          seasonShotMapOpponentFilter = '';
+          if (seasonShotMapOpponentSel) seasonShotMapOpponentSel.value = '';
+          if (seasonShotMapSummaryEl) seasonShotMapSummaryEl.innerHTML = '';
+          seasonShotMapEl.innerHTML = window.ShotMapEngine.renderShotMapBlock(window.ShotMapEngine.computeShotMap(seasonMatches));
+          return;
+        }
+        const block = window.OpponentScoutEngine.computeOpponentBlock(seasonMatches, group.sessionIndexes, seasonPSCacheGet());
+        if (seasonShotMapSummaryEl) seasonShotMapSummaryEl.innerHTML = window.OpponentScoutEngine.renderScoutStripHtml(block);
+        seasonShotMapEl.innerHTML = block.shotMap
+          ? window.ShotMapEngine.renderShotMapBlock(block.shotMap)
+          : '<div class="event-empty">Shot map engine not loaded (src/shot-map.js).</div>';
+      }
     } catch (err) {
       console.error('Season shot map: engine error', err);
       seasonShotMapEl.innerHTML = '<div class="event-empty">Shot map error: ' + escapeHtml(String(err && err.message || err)) + '</div>';

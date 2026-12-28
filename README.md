@@ -37,15 +37,18 @@ tag set, so it always matches what you are tagging with.
   a **match analysis** dashboard (score timeline, subs, cards,
   sequences)
 - **Season view**: combine saved sessions into season totals, player
-  minutes with quality states, recent form, and a situation-aware
-  **shot map** (set-piece rings, penalty badges)
+  minutes with quality states, recent form, a situation-aware
+  **shot map** (set-piece rings, penalty badges), and an **opponent filter**
+  on the shot map — pick a club and the pitches + a results strip
+  (W/D/L, goals for/against) re-scope to that opponent's loaded matches
+  (the return-fixture view)
 - Exports: the 79-column **season CSV** (the last five columns split shots and
   goals by tagged situation — set piece, penalty, untagged; documented in
   `docs/export-data-dictionary.md`) and the one-click **coach report**
   (self-contained HTML, A4 print layout — Ctrl+P gives the PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 62 suites, every suite green
+- An automated **regression battery** — 65 suites, every suite green
   before anything merges
 
 ## Requirements
