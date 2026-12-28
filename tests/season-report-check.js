@@ -309,6 +309,27 @@ ok('SRC-3m no-pass player: pass % null (never 0)',
   data.players.some((p) => p.minutes !== null && p.pass_success_pct === null),
   'pass % values: ' + data.players.map((p) => p.pass_success_pct).join(','));
 
+// participation (P4 — substitution tracking surface + MP correctness fix):
+// MP counts APPEARANCES ONLY. p13 is squad-listed in ALL THREE matches but
+// never entered — under the old row-count MP it showed 3 matches "played".
+// p12 is the bench case (sub on in A and C, never starts). p7 starts all
+// three and is subbed off once (match A).
+const p12r = data.players.find((p) => p.id === 'p12');
+const p13r = data.players.find((p) => p.id === 'p13');
+const p7r = data.players.find((p) => p.id === 'p7');
+eq('SRC-3n never-played squad player: MP 0 (unused rows not counted)',
+  p13r && [p13r.matchesPlayed, p13r.starts, p13r.subOns, p13r.subOffs],
+  [0, 0, 0, 0]);
+eq('SRC-3o bench player tallied from match rows (2 sub-ons, no starts)',
+  p12r && [p12r.matchesPlayed, p12r.starts, p12r.subOns, p12r.subOffs],
+  [2, 0, 2, 0]);
+eq('SRC-3p starter subbed off once: starts 3, off 1, MP 3',
+  p7r && [p7r.matchesPlayed, p7r.starts, p7r.subOns, p7r.subOffs],
+  [3, 3, 0, 1]);
+ok('SRC-3q invariant: MP = St + On for every player',
+  data.players.every((p) => p.matchesPlayed === p.starts + p.subOns),
+  data.players.map((p) => p.id + ':' + p.matchesPlayed + '=' + p.starts + '+' + p.subOns).join(' '));
+
 // --- SRC-4: rendering — self-contained, honest, deterministic ----------------
 const html1 = SR.renderReport(data, { team: 'Test FC', season: '2025/26' });
 const html2 = SR.renderReport(data, { team: 'Test FC', season: '2025/26' });
@@ -326,6 +347,13 @@ ok('SRC-4h team name rendered', html1.indexOf('Test FC — Season Report') !== -
 ok('SRC-4i season label rendered', html1.indexOf('2025/26') !== -1);
 ok('SRC-4j html document shape', html1.slice(0, 15) === '<!DOCTYPE html>' && /<\/html>\n$/.test(html1));
 ok('SRC-4k viewport meta (responsive law)', html1.indexOf('name="viewport"') !== -1);
+ok('SRC-4l squad table carries participation columns (MP St On Off before Min)',
+  html1.indexOf('<th>MP</th><th>St</th><th>On</th><th>Off</th><th>Min</th>') !== -1);
+ok('SRC-4m participation footnote (MP = appearances only)',
+  html1.indexOf('MP = appearances only') !== -1 &&
+  html1.indexOf('unused-squad matches are not appearances') !== -1);
+ok('SRC-4n never-played player renders MP 0 (measured, not hidden)',
+  /<td>0<\/td><td>0<\/td><td>0<\/td><td>0<\/td>/.test(html1));
 
 // --- SRC-5: CLI round-trip on the real CSV ----------------------------------
 {

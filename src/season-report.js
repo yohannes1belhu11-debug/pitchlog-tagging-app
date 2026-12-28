@@ -226,8 +226,19 @@
       p.zones = {};
       ZONE_COLUMNS.forEach((c) => { p.zones[c] = num(cells, idx[c]) || 0; });
       p.zoneUnlocated = num(cells, idx.zone_unlocated) || 0;
-      // matches played: this player's match rows in the file
-      p.matchesPlayed = matchRows.filter((c) => txt(c, idx.player_id) === p.id).length;
+      // participation (P4 — substitution tracking's last surface, plus an MP
+      // correctness fix). The export contract leaves the participation cells
+      // EMPTY on SEASON_SUMMARY rows (spec §8.2), so St/On/Off are tallied
+      // here from the player's MATCH rows, where the engine's flags are
+      // written as 'TRUE'/'FALSE'/'' (fmtBool). MP counts APPEARANCES ONLY
+      // (started or subbed on): before this, MP counted every match row for
+      // the player — including UNUSED_SUB rows for matches where they were
+      // squad-listed but never entered — overstating matches played.
+      const rows = matchRows.filter((c) => txt(c, idx.player_id) === p.id);
+      p.starts = rows.filter((c) => txt(c, idx.started) === 'TRUE').length;
+      p.subOns = rows.filter((c) => txt(c, idx.subbed_on) === 'TRUE').length;
+      p.subOffs = rows.filter((c) => txt(c, idx.subbed_off) === 'TRUE').length;
+      p.matchesPlayed = p.starts + p.subOns;
       return p;
     }).sort((a, b) => {
       const am = a.minutes === null ? -1 : a.minutes;
@@ -303,6 +314,9 @@
         '<td class="dim">' + intCell(i + 1) + '</td>' +
         '<td class="name">' + (p.number ? esc(p.number) + ' ' : '') + esc(p.name) + '</td>' +
         '<td>' + intCell(p.matchesPlayed) + '</td>' +
+        '<td>' + intCell(p.starts) + '</td>' +
+        '<td>' + intCell(p.subOns) + '</td>' +
+        '<td>' + intCell(p.subOffs) + '</td>' +
         '<td>' + cell(p.minutes === null ? null : Math.round(p.minutes)) + '</td>' +
         '<td class="strong">' + intCell(p.goals) + '</td>' +
         '<td>' + intCell(p.shots) + '</td>' +
@@ -420,8 +434,9 @@
       '</table></div></div>\n' +
 
       '<div class="section"><h2>Squad — season output</h2><div class="tbl-wrap"><table>' +
-      '<tr><th>#</th><th>Player</th><th>MP</th><th>Min</th><th>G</th><th>Shots</th><th>SoT</th><th>Key passes</th><th>Pass %</th><th>Duels W–L</th><th>Y/R</th><th>Big chances</th></tr>' +
-      squadRows + '</table></div></div>\n' +
+      '<tr><th>#</th><th>Player</th><th>MP</th><th>St</th><th>On</th><th>Off</th><th>Min</th><th>G</th><th>Shots</th><th>SoT</th><th>Key passes</th><th>Pass %</th><th>Duels W–L</th><th>Y/R</th><th>Big chances</th></tr>' +
+      squadRows + '</table></div>' +
+      '<p class="dim" style="font-size:11px;margin:4px 0">MP = appearances only (St starts + On substitute entries; unused-squad matches are not appearances). Off = times subbed off. Tallied from the export&#39;s per-match participation rows.</p></div>\n' +
 
       '<div class="section"><h2>Squad — work rate &amp; progression</h2><div class="tbl-wrap"><table>' +
       '<tr><th>Player</th><th>Press wins</th><th>Interceptions</th><th>Recoveries</th><th>Turnovers</th><th>Progressive passes</th><th>Switches</th><th>Final-third entries</th></tr>' +
