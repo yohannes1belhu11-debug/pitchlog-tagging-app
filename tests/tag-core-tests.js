@@ -235,7 +235,11 @@ ok('W2F2.24 matchAnalysis buildEventBase retained (stateful, renderer-owned)', r
 // window.TagCore delegates (k1TagIndex outcome words, k1ApplyCommitted canonical
 // lookup, renderHotkeyMapRows outcome words). Named pin amendment, recorded in the
 // register K1 row + worklog.
-eq('W2F2.25 exactly seventeen window.TagCore references in renderer (K1 delta 14+3)', (rendererSrc.match(/window\.TagCore/g) || []).length, 17);
+// W3-a hooks delta (2026-12-28, register W3-a): 17 -> 20 — the Help block adds 3
+// window.TagCore occurrences (buildHelpSections live input, checkDrift live input, and
+// the block's own comment naming its inputs). The Help reference consumes TagCore
+// facts at runtime through exactly the same window.TagCore surface as every other law.
+eq('W2F2.25 exactly twenty window.TagCore references in renderer (K1 delta 14+3, W3-a hooks delta +3)', (rendererSrc.match(/window\.TagCore/g) || []).length, 20);
 
 const idxTC = indexSrc.indexOf('src="tag-core.js"');
 const idxRO = indexSrc.indexOf('src="roster.js"');

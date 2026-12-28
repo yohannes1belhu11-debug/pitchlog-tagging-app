@@ -361,8 +361,11 @@ SESSION_OPP_EVENT_REF.events = [
       !/\.status\s*=(?!=)/.test(rendererSrc));
     ok('MS-W3: R3-W4 shape preserved — exactly 2 direct normalizeMatchRoster assignments (load + recovery)',
       (rendererSrc.match(/matchRoster = window\.Roster\.normalizeMatchRoster\(/g) || []).length === 2);
-    ok('MS-W4: BOTH Escape branches (focus-in-form and focus-elsewhere) close the matchday squad modal',
-      (rendererSrc.match(/closeSeasonModal\(\);\s*closeMatchdaySquadModal\(\);\s*closeMatchAnalysisModal\(\);\s*settleTagConfirm\(false\)/g) || []).length === 2);
+    // W3-a hooks delta (2026-12-28, register W3-a): BOTH Escape cascades gained
+    // closeHelpModal() between closeMatchAnalysisModal() and settleTagConfirm(false)
+    // — the Help modal closes on Escape like every other reference surface.
+    ok('MS-W4: BOTH Escape branches (focus-in-form and focus-elsewhere) close the matchday squad modal (W3-a hooks delta: cascade also carries closeHelpModal)',
+      (rendererSrc.match(/closeSeasonModal\(\);\s*closeMatchdaySquadModal\(\);\s*closeMatchAnalysisModal\(\);\s*closeHelpModal\(\);\s*settleTagConfirm\(false\)/g) || []).length === 2);
     const APPROVED = [
       // Stage 1 our-team surface (9 ids)
       'btnMatchdaySquad', 'matchdaySquadModal', 'matchdaySquadCounts', 'matchdaySquadXiHint',
