@@ -9,7 +9,10 @@ branded ETHIO ELECTRIC.)
 **Start with `docs/ANALYST-GUIDE.md` — the practical handbook** covering
 the full workflow: install, match setup, live tagging (desktop, touchline
 and hotkey modes), post-match review, the season view, exports and the
-coach report.
+coach report. The same reference also lives **inside the app**: the topbar
+**Help** button shows the live tag catalog, the K1 hotkey grammar, the
+honest-data legend and quick answers — built from the app's own current
+tag set, so it always matches what you are tagging with.
 
 ## What this version can do
 
@@ -24,6 +27,10 @@ coach report.
   (big quick tags + floating pitch, end-location chips), and **K1
   hotkey tagging** (digits → action → attributes → commit, roster-linked
   by shirt number; OFF by default, F9 toggles)
+- An in-app **Help** reference (topbar button): the tag catalog (with keys,
+  subtypes and qualifier groups, custom tags flagged), the K1 hotkey
+  grammar, the honest-data legend and quick answers — derived live from
+  the current tag set, never a hand-copied list
 - Squad management, matchday squads, formations, starting XI; manual
   score with an X1 mismatch flag when it disagrees with the goal chain
 - In-app **analytics** (per-match, honest-data legend `[R]/[D]/[U]`) and
