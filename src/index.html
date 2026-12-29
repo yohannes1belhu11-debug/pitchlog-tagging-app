@@ -866,6 +866,18 @@
        button calls it; scripts/season-report.js is the CLI shim over the SAME
        module — one implementation, two surfaces). -->
   <script src="season-report.js"></script>
+  <!-- Event-linkage engine (DM-1a, docs/deferred-metrics-specification.md
+       §2, PitchLog-EVENT-LINKAGE-v1.0): pure UMD — resolveAutoLink is the
+       ONLY capture-side offer (a Press/Press Win/Recovery/Interception
+       draft links to the most recent own-team Turnover in the same period
+       within the session's linkWindowSec) and computePressLinks is the
+       read-side truth over the STORED relatedEventId (never re-derived —
+       the spec prohibition 1). The module has NO src dependencies and no
+       DOM access; consumers arrive at DM-1b (renderer auto-fill, detail
+       panel, analytics rows, CSV, coach report). Loaded in the standard
+       engine slot — AFTER season-report.js and BEFORE shot-map.js (DM-1a
+       slot amendment; same chain law as the other engine modules). -->
+  <script src="event-link.js"></script>
   <!-- Season Shot Map engine (register P3 item "shot map on the board"):
        gathers tagged Shot/Goal events from the loaded season sessions and
        renders two mini-pitches (ours / theirs, both attack → right under the

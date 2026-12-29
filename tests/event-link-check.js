@@ -88,7 +88,13 @@ function ev(spec) {
   if (spec.rid !== undefined) out.relatedEventId = spec.rid;
   return out;
 }
-const turnover = (id, ms, team, period) => ev({ id, ms, label: 'Turnover', team: team || 'our', period });
+const turnover = (id, ms, team, period) => ev({
+  id, ms, label: 'Turnover',
+  // team passes through RAW (null stays null — the team-null oracle needs
+  // it); only an unspecified team defaults to 'our'.
+  team: team === undefined ? 'our' : team,
+  period
+});
 const press = (id, ms, opts) => ev(Object.assign({ id, ms, label: 'Press', team: 'our' }, opts || {}));
 
 // deepFreeze: the no-mutation oracle (Object.freeze at every level).
@@ -300,9 +306,9 @@ section('ELM-2 — computePressLinks read-side truth (spec §2.3)');
     // to the drafts, then read the merged session back through the counter.
     const session = [turnover(1, 100, 'our')];
     const drafts = [
-      { id: 11, ms: 104, label: 'Press', team: 'our', period: '1H' },
-      { id: 12, ms: 106, label: 'Press Win', team: 'our', period: '1H' },
-      { id: 13, ms: 250, label: 'Recovery', team: 'our', period: '1H' } // τ=150 → no offer
+      { id: 11, ms: 104, matchSeconds: 104, label: 'Press', team: 'our', period: '1H' },
+      { id: 12, ms: 106, matchSeconds: 106, label: 'Press Win', team: 'our', period: '1H' },
+      { id: 13, ms: 250, matchSeconds: 250, label: 'Recovery', team: 'our', period: '1H' } // τ=150 → no offer
     ];
     drafts.forEach((d) => {
       const rid = HAS ? EL.resolveAutoLink(session, d, 10) : null;
