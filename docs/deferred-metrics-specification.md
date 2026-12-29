@@ -68,7 +68,7 @@ Envelope per match (P4, on every output): passes with both points; passes missin
 
 | Stage | Owner | Content |
 |---|---|---|
-| DM-1a | Builder | `src/event-link.js` pure module (resolver + counter) + schema v9 ladder + session-option plumbing in the pure layer + RED-first `tests/event-link-check.js` |
+| DM-1a | Builder | `src/event-link.js` pure module (resolver + counter) + schema v9 ladder + RED-first `tests/event-link-check.js` (session-option plumbing moved to DM-1b by the dispatch — ratification note 7 below) |
 | DM-1b | Architect | Renderer auto-fill wiring at event creation (the four labels) + detail-panel link display/unlink + `linkWindowSec` option UI + analytics rows + CSV columns (79 → 81) + coach-report press section + dictionary/metric-spec/README/ANALYST-GUIDE notes + sample artifacts |
 | DM-2a | Builder | `opponentLines` session object + the pure line-break counter (reusing the ONE pass classifier) + RED-first `tests/line-break-check.js` |
 | DM-2b | Architect | Match-setup capture UI + analytics row + CSV column (81 → 82) + coach-report team lines + README known-limits rewording ("line-breaking passes are measured against the recorded opponent line; per-period capture, envelope-stated coverage") + docs + sample artifacts |
@@ -89,3 +89,18 @@ Envelope per match (P4, on every output): passes with both points; passes missin
 1. DM-1a / DM-2a: RED-first suites failing on the missing module before the engine lands (oracles over the resolver table — same period, own-team only, τ boundary inclusive, window 0, no loss to link, later-loss-wins; counter oracles through real event fixtures, envelope arithmetic, determinism, no-mutation, UMD guards). Battery 65 → 66 → 67.
 2. Pin deltas expected (all NAMED, dated in-suite): MS-W1 chain (event-link.js slot), ladder version assertions, CSV width 79 → 81 → 82, the standard era pins (duel CS1, minutes W2D-S2.2, r2a F9b/F9c, r2b F14, CX11).
 3. DM-1b / DM-2b: live-app QA shortlist (auto-link offered on a Press after a Turnover; unlink works; ratio rows carry their universe; the line inputs record; the line-break row + envelope render).
+
+
+## 7. DM-1a ratification record (2026-12-29 — builder stage landed, battery 66/66)
+
+The builder flagged seven interpretations while landing DM-1a (branch tip `99deff3`, patch applied by the architect as `5a7c98f`/`45ccd21`/`a583b03` — `git am` re-stamps, content byte-identical). All seven are RATIFIED and binding:
+
+1. **Tie-break (§2.2):** "most recent" is by `matchSeconds`; two losses at the same second break to the LATER ARRAY POSITION (the session's canonical order) — pinned ELM-1.11.
+2. **The counter reads stored links team-agnostic (§2.3):** liveness is defined purely by target resolution (a live own-team-Turnover id); the counter does not filter press-side events by their own team. §2.2's "never fires for the opponent" is a WRITER law and is enforced at the DM-1b call site — the renderer offers auto-fill only on our-team events; the only writer therefore never creates an opponent-side link.
+3. **Strict id semantics:** a stored `relatedEventId` that is not an integer (e.g. the string `'3'`) is dangling, never coerced.
+4. **Same-period comparison is raw strict equality:** two events both lacking a `period` compare equal — the resolver never invents a period.
+5. **Non-numeric `windowSec` disables** (null, never coerced) — identical to `windowSec <= 0`.
+6. **The v8 → v9 "identity" is value-identity, not shape-identity:** every bump re-runs the v0 → v1 coalescer on sub-current files (pre-existing ladder behavior at every bump, W2-b included); the r1-outcome A8 field-wise preservation convention governs the oracle.
+7. **`linkWindowSec` plumbing is DM-1b** (the dispatch overrode the staging table; the table above is corrected). A top-level `linkWindowSec` already survives the ladder through the existing unknown-field preservation — DM-1b needs NO schema change.
+
+Also ratified: the ladder-version pin family moved to **ride-the-constant** style (the exact-value pin centralized in `tests/event-link-check.js` ELM-3.1; refusal probes at current + 1) — the amendment class the DM-1a dispatch authorized, and the right one: the literal-8 style would have re-broken twelve suites at v10.
