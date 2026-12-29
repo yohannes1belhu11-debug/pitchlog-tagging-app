@@ -1,0 +1,91 @@
+# Deferred-Metrics Era Specification (DM-1 + DM-2 — schema v9)
+
+Spec id: **PitchLog-DEFERRED-METRICS-v1.0**. Status: era opened under the register rows `DM-1` / `DM-2` by the owner's pick from the P3 menu (owner, 2026-12-29, verbatim: "lets go with Deferred-metrics era"). The data-capture decisions below are the architect's, made under the owner's standing delegation ("choose yourself", 2026-12-29) — every decision is vetoable by the owner before its implementation stage starts; until a stage lands, the shipped product and its README known-limits are unchanged.
+
+This era closes the two metric deferrals the project's own docs have carried since the metric specification was written:
+
+- **DM-1 (PitchLog-EVENT-LINKAGE-v1.0):** the press-success ratio family — blocked because "the opportunity denominator … still does not exist, and per P10 a heuristic proxy would silently miss counter-presses after untagged losses while looking exact" (W2-b amendment note, NC-9).
+- **DM-2 (PitchLog-OPPONENT-LINE-v1.0):** line-breaking passes — blocked because "line-breaks additionally need opponent structure data (hard)" (NC-8 second half; README known-limits).
+
+## 1. The honest-denominator ruling (why these two designs and no others)
+
+P10 (no fabricated precision) rules out the τ-second heuristic as a METRIC: "press within 10s of our Turnover" is complete only if every relevant loss is tagged, and a ratio computed from it would look exact while silently missing counter-presses after untagged losses. NC-12's true denominator (opponent receptions under pressable conditions) needs exhaustive opponent possession-receipt data — the metric spec's own ruling: "not realistically within manual event tagging." That rejection is RE-AFFIRMED, unchanged, forever for this product class (dated note in the metric spec at DM-1b).
+
+What CAN be made honest is a smaller, labeled universe: a **structural link** between a press-side event and a **tagged** loss. The link is stored data (never re-derived at read time); every ratio states its universe ("of presses linked to a tagged loss"); everything outside the universe is excluded and counted in an envelope — never zero-filled. The same law governs DM-2: a **recorded** opponent line (analyst-stamped once per period) makes the crossing measurable against a stated reference instead of fabricating opponent positions.
+
+## 2. DM-1 — event linkage (schema v9, part 1)
+
+### 2.1 Data model
+
+- Optional event field **`relatedEventId`** (integer; the `id` of another event in the SAME session; at most one per event). v8 → v9 is additive-only: existing events simply lack the field; no existing field, tag, or behavior changes.
+- Schema ladder: `SESSION_SCHEMA_VERSION` 8 → **9**; the v8 → v9 step is the identity on tags (no qualifier group is added this era) plus pass-through coalescing of the two new optional fields (§2.1, §3.1). Preservation of unknown fields; purity; idempotence; newer-than-current (`> 9`) still throws — the standing ladder laws.
+- **Auto-fill on tag** (capture UX, §2.2) is the ONLY writer; manual typing of `relatedEventId` is forbidden in v1 (no fabricated links). An auto-filled link may be **unlinked** (removed) in the detail panel — one click, recorded as absence.
+
+### 2.2 The resolver (one implementation — `src/event-link.js`, new pure UMD)
+
+`resolveAutoLink(events, draft, windowSec) → relatedEventId | null` — for a draft event with label **Press, Press Win, Recovery, or Interception**, scan the session's event list for the most recent event that is ALL of: label exactly `Turnover`; `team === 'our'`; same `period`; `matchSeconds <= draft.matchSeconds`; and `draft.matchSeconds − turnover.matchSeconds <= windowSec`. Return its `id`, else `null`. Deterministic; no state; no dependence on wall-clock time (τ is measured in match seconds).
+
+- `linkWindowSec` is a session option (default **10**; **0 disables auto-fill** entirely). Stored in session data next to the other session options; absent = default.
+- Linkage never fires for the opponent team's events (a counter-press is BY US after OUR loss — protocol T1 semantics preserved).
+- The reader NEVER re-derives links: read side consumes the stored `relatedEventId` only. This is the difference between this spec and the rejected X6-style heuristic — the heuristic computed a different, unverifiable thing at read time; here τ only shapes what the analyst is offered at capture, and the stored link is the truth.
+
+### 2.3 The metrics (tagged/linked universe + envelopes — one implementation, `computePressLinks(events)`)
+
+All four are computed by the same pure counter in `src/event-link.js`, consumed by analytics, season CSV, and the coach report; no second implementation anywhere.
+
+| Metric | Definition | Universe / envelope |
+|---|---|---|
+| Press opportunities (M-C5 restated) | count of own-team `Turnover` events | tagged losses; protocol T8 (below) |
+| **Press success — linked** (M-L2-C3) | Press Wins with `relatedEventId` ÷ Presses with `relatedEventId` | linked universe; envelope: unlinked presses (no tagged loss in window / auto-fill off / unlinked by analyst), linked presses, linked wins |
+| **Counter-press engagement — linked** (M-L2-C4) | Presses with `relatedEventId` ÷ own-team Turnovers | tagged losses; envelope: unlinked presses + unlinked losses (losses no press linked to) |
+| **Regain-after-loss — linked** (M-L2-C5) | Recovery/Interception EVENTS with `relatedEventId` ÷ own-team Turnovers | labelled events, not possession episodes: two linked ball-winning events after one loss count as two (§8.3 law extended here); envelope carries the event counts |
+
+- Existing M-L2-C2 (Press Win Ratio = Press Wins ÷ Press attempts, tagged universe) is UNCHANGED and shown beside these — each metric names its universe; none replaces another. The Context=Counter-press qualifier count stays beside the LINKED press count as the judgment/measured pair — both surfaces, never merged (the §8.3 independence law).
+- Percentages are computed only from the sums on display; the CSV carries ADDITIVE COUNTS ONLY (`presses_linked`, `press_wins_linked` — 79 → 81 columns); ratios are derived at render time from sums (the §8.2 law; percentages never averaged, never exported as raw cells).
+
+### 2.4 Protocol T8 (new — exhaustive loss tagging)
+
+"Tag every loss of possession as Turnover (one tap — it is on QUICK_TAGS). Press-opportunity denominators are TAGGED losses; their completeness is a tagging-discipline claim, not a data implication. Every surface showing a T8-denominated ratio displays the tagged-loss count it rests on." T7 (press-win ratio protocol) is unchanged. The dated NC-9 amendment note (ratio no longer deferred for the linked universe; heuristic read-side derivation remains forbidden) and the NC-12 re-affirmation land in the metric spec at DM-1b.
+
+## 3. DM-2 — the recorded opponent line (schema v9, part 2)
+
+### 3.1 Data model
+
+- New optional top-level session object **`opponentLines`**: `{ '1H': 0.66, '2H': 0.71, 'ET1': …, 'ET2': … }` — at most one recorded line per period (last write wins), values are x-fractions in the SAME point space as `location` / `endLocation` (0 = our goal line, 1 = opponent goal line, T2 attack → right). **No second spatial methodology** — the existing point space and T2 semantics are reused verbatim. Absent object / absent period = no coverage (honest degradation, the W2-b unknown-bucket pattern). `PRE_MATCH` can never carry a line.
+- It is **session data, not an event**: no timestamp honesty is claimed; the record states "the opponent's defensive line depth as recorded for the whole period" — passes are measured against the line AS RECORDED, not as it moved within the period. That sentence appears wherever the metric surfaces.
+
+### 3.2 Capture (v1 minimal — the pre-match/match-setup panel)
+
+Two labeled inputs beside the opponent name: "Opponent line — 1st half" / "Opponent line — 2nd half" (x-fraction, shown as 0–100 with the hint "how deep their last line sat: 0 = our goal, 100 = their goal"). Editable any time; extra-time periods appear only if the period model carries them. No per-pass capture in v1 (that would be a different product decision — explicitly deferred).
+
+### 3.3 The metric (measured — one classifier, one counter)
+
+A pass **breaks the line** iff ALL of: the event is a pass under the ONE classifier reused from the pass-endlocation implementation (never a second classifier); `location` AND `endLocation` both present; `opponentLines[period]` exists; `location.x <= lineX` AND `endLocation.x > lineX`. Team: OUR passes against THEIR recorded line only in v1 (we record no line of our own) — team-partitioned display shows one team by construction, labelled as such.
+
+Envelope per match (P4, on every output): passes with both points; passes missing a point; passes in a period without a recorded line; passes whose start was already beyond the line (excluded, counted — they did not cross it); recorded lines per period. **Counts only — no ratios, means, or averages of displacement in v1** (the standing pass-endlocation law). CSV: `line_breaking_passes` per player, season-pooled on every row (the Stage 8 precedent) — 81 → 82 columns. Coach report: team-level lines in the team event profile section + the envelope note; **NO new squad-table column** (the tbl-compact print-fit ceiling stands).
+
+## 4. Staging (serialized builder; architect hooks follow — the W3-a pattern)
+
+| Stage | Owner | Content |
+|---|---|---|
+| DM-1a | Builder | `src/event-link.js` pure module (resolver + counter) + schema v9 ladder + session-option plumbing in the pure layer + RED-first `tests/event-link-check.js` |
+| DM-1b | Architect | Renderer auto-fill wiring at event creation (the four labels) + detail-panel link display/unlink + `linkWindowSec` option UI + analytics rows + CSV columns (79 → 81) + coach-report press section + dictionary/metric-spec/README/ANALYST-GUIDE notes + sample artifacts |
+| DM-2a | Builder | `opponentLines` session object + the pure line-break counter (reusing the ONE pass classifier) + RED-first `tests/line-break-check.js` |
+| DM-2b | Architect | Match-setup capture UI + analytics row + CSV column (81 → 82) + coach-report team lines + README known-limits rewording ("line-breaking passes are measured against the recorded opponent line; per-period capture, envelope-stated coverage") + docs + sample artifacts |
+
+## 5. Prohibitions
+
+1. No read-side derivation or re-derivation of links — the stored `relatedEventId` is the only truth (§2.2).
+2. No manual `relatedEventId` entry in v1 (auto-fill + unlink only).
+3. No NC-12 denominator (opponent receipts under pressable conditions) — re-affirmed rejected.
+4. No second pass classifier for DM-2; no second spatial methodology — the T2 point space is reused.
+5. No ratios/means/averages of displacement; counts only in v1.
+6. No scoring-protocol changes (T1/T2/T3 semantics untouched); no tag-library qualifier changes this era.
+7. No zero-fill of missing universes — envelopes only (P4); percentages label their universe (§2.3).
+8. No per-match splits in the CSV (season-pooled, Stage 8 precedent); no squad-table column for DM-2.
+
+## 6. Acceptance
+
+1. DM-1a / DM-2a: RED-first suites failing on the missing module before the engine lands (oracles over the resolver table — same period, own-team only, τ boundary inclusive, window 0, no loss to link, later-loss-wins; counter oracles through real event fixtures, envelope arithmetic, determinism, no-mutation, UMD guards). Battery 65 → 66 → 67.
+2. Pin deltas expected (all NAMED, dated in-suite): MS-W1 chain (event-link.js slot), ladder version assertions, CSV width 79 → 81 → 82, the standard era pins (duel CS1, minutes W2D-S2.2, r2a F9b/F9c, r2b F14, CX11).
+3. DM-1b / DM-2b: live-app QA shortlist (auto-link offered on a Press after a Turnover; unlink works; ratio rows carry their universe; the line inputs record; the line-break row + envelope render).
