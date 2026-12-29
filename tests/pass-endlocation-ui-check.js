@@ -144,9 +144,15 @@ section('SB — static schema checks (renderer buildEventBase + main.js v5)');
   ok('SB1 buildEventBase declares endLocation: null immediately after location: null (spec §4)',
     /location:\s*null,\s*\n\s*endLocation:\s*null,/.test(rendererSrc), '');
   // §4: main.js schema v5
-  ok('SB2 CURRENT_SCHEMA_VERSION aliases the shared constant at v6 (W2-a moved the ladder — PitchLog-SESSION-SCHEMA-v1.0 §5.2)',
+  // DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+  // ladder moved v8 → v9; the literal left the assertion — it now RIDES THE
+  // CONSTANT (dynamic regex built from the module export; the current-value
+  // pin lives in tests/event-link-check.js ELM-3.1). NAMED and dated
+  // in-suite per the house law; nothing else about this check changes.
+  const SSC = require(path.join(srcDir, 'session-schema.js'));
+  ok('SB2 CURRENT_SCHEMA_VERSION aliases the shared constant (rides the ladder constant since DM-1a; W2-a moved the ladder — PitchLog-SESSION-SCHEMA-v1.0 §5.2)',
     /const CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION;/.test(mainSrc) &&
-    /SESSION_SCHEMA_VERSION = 8;/.test(sessionSchemaSrc),
+    new RegExp('SESSION_SCHEMA_VERSION\\s*=\\s*' + SSC.SESSION_SCHEMA_VERSION + ';').test(sessionSchemaSrc),
     (mainSrc.match(/const CURRENT_SCHEMA_VERSION = ([^;]+);/) || [])[1] || 'not found');
   ok('SB3 migration chain comment documents "v4 → v5 (Stage 8)" with the endLocation rule (comment lives in session-schema.js since the W2-a verbatim move)',
     /v4 → v5 \(Stage 8\)/.test(sessionSchemaSrc) && /endLocation/.test(sessionSchemaSrc), '');
@@ -157,9 +163,13 @@ section('SB — static schema checks (renderer buildEventBase + main.js v5)');
 // ---------------------------------------------------------------------------
 section('MG — migration EXECUTED via the shared module (W2-a moved the ladder verbatim to session-schema.js)');
 {
+  // DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+  // ladder moved v8 → v9; the MG assertions ride the constant now (the
+  // current-value pin lives in tests/event-link-check.js ELM-3.1).
+  const SSM = require(path.join(srcDir, 'session-schema.js'));
   let migrate = null;
   try {
-    const SS = require(path.join(srcDir, 'session-schema.js'));
+    const SS = SSM;
     migrate = SS ? SS.migrateSessionData : null;
   } catch (e) { migrate = null; }
   ok('MG1 migrateSessionData extracted and callable (shared-module home)', typeof migrate === 'function', '');
@@ -177,7 +187,7 @@ section('MG — migration EXECUTED via the shared module (W2-a moved the ladder 
       tags: [], squad: []
     };
     const m = migrate(JSON.parse(JSON.stringify(v4)));
-    ok('MG2 v4 payload migrates through the full ladder to __schemaVersion 8 (W2-a + W2-c + W2-b)', m && m.__schemaVersion === 8, String(m && m.__schemaVersion));
+    ok('MG2 v4 payload migrates through the full ladder to the current version (rides the constant since DM-1a; W2-a + W2-c + W2-b)', m && m.__schemaVersion === SSM.SESSION_SCHEMA_VERSION, String(m && m.__schemaVersion));
     eq('MG3 every migrated event carries endLocation (valid one preserved, garbage → null)',
       m.events.map((e) => JSON.stringify(e.endLocation)),
       ['{"x":0.6,"y":0.5}', 'null', 'null', 'null', 'null']);
@@ -187,13 +197,13 @@ section('MG — migration EXECUTED via the shared module (W2-a moved the ladder 
     const noEnd = migrate({ __schemaVersion: 4, events: [{ id: 9, time: 1, label: 'Pass', location: { x: 0.9, y: 0.9 } }], tags: [], squad: [] });
     ok('MG6 migration NEVER infers an end location (located start, missing end → null)',
       noEnd.events[0].endLocation === null, JSON.stringify(noEnd.events[0].endLocation));
-    const v5 = { __schemaVersion: 8, events: [{ id: 1, endLocation: { x: 0.3, y: 0.3 } }], tags: [], squad: [] }; // current version since W2-b
+    const v5 = { __schemaVersion: SSM.SESSION_SCHEMA_VERSION, events: [{ id: 1, endLocation: { x: 0.3, y: 0.3 } }], tags: [], squad: [] }; // current version (rides the constant since DM-1a)
     let m5identity = false;
     try { m5identity = migrate(v5) === v5; } catch (e) { m5identity = false; }
     ok('MG7 a current-version file round-trips untouched (early return identity)',
       m5identity, '');
     let threw = false;
-    try { migrate({ __schemaVersion: 9, events: [], tags: [], squad: [] }); } catch (e) { threw = true; }
+    try { migrate({ __schemaVersion: SSM.SESSION_SCHEMA_VERSION + 1, events: [], tags: [], squad: [] }); } catch (e) { threw = true; } // rides the constant since DM-1a
     ok('MG8 newer-version file still throws the existing error', threw, '');
   }
 }

@@ -68,7 +68,13 @@ const SIZE_GROUP = { name: 'Size', options: ['Big', 'Regular'] };
 // ---------------------------------------------------------------------------
 section('S0 — module surface contract');
 ok('W2A-S0.1 SessionSchema.SPEC is the task spec id', SS.SPEC === 'PitchLog-SESSION-SCHEMA-v1.0');
-eq('W2A-S0.2 SESSION_SCHEMA_VERSION is 8 (W2-b rode the same constant — PitchLog-PRESS-CONTEXT-v1.0)', SS.SESSION_SCHEMA_VERSION, 8);
+// DM-1a amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the ladder
+// moved v8 → v9; the literal left this suite — the constant is checked
+// against the W2-a floor and the current-value pin lives in
+// tests/event-link-check.js ELM-3.1.
+ok('W2A-S0.2 SESSION_SCHEMA_VERSION rides the ladder constant (DM-1a amendment 2026-12-29: v9; integer at least at the W2-a floor v8)',
+  typeof SS.SESSION_SCHEMA_VERSION === 'number' && SS.SESSION_SCHEMA_VERSION >= 8,
+  'V=' + SS.SESSION_SCHEMA_VERSION);
 ok('W2A-S0.3 migrateSessionData is a function', typeof SS.migrateSessionData === 'function');
 ok('W2A-S0.4 upgradeTagsV6 is a function', typeof SS.upgradeTagsV6 === 'function');
 
@@ -149,12 +155,12 @@ ok('W2A-S1.12 non-object entries survive untouched (filter upstream owns sanitat
 
 // ---------------------------------------------------------------------------
 section('S2 — migrateSessionData: the moved ladder + the v5→v6 step');
-ok('W2A-S2.1 v5 payload with flat Chance walks the ladder to v8, tag upgraded',
+ok('W2A-S2.1 v5 payload with flat Chance walks the ladder to current, tag upgraded (rides the constant since DM-1a 2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1)',
   (() => {
     const v5 = { __schemaVersion: 5, tags: [{ label: 'Chance', key: '' }],
       events: [], squad: [], matchInfo: {}, matchClock: { period: '2H' } };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 8 &&
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION &&
       out.tags[0].qualifierGroups.length === 1 &&
       out.tags[0].qualifierGroups[0].name === 'Size';
   })());
@@ -168,7 +174,7 @@ ok('W2A-S2.2 v0 payload walks the whole ladder: version, event defaults, clock, 
     };
     const out = SS.migrateSessionData(v0);
     const ev = out.events[0];
-    return out.__schemaVersion === 8 &&
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION &&
       Array.isArray(out.events) && Array.isArray(out.squad) &&
       ev.playerId === 'p1' && ev.player === undefined &&
       ev.videoTime === null && ev.matchTime === 90 && ev.matchSeconds === 90 &&
@@ -180,17 +186,17 @@ ok('W2A-S2.2 v0 payload walks the whole ladder: version, event defaults, clock, 
       out.matchInfo && typeof out.matchInfo === 'object' &&
       out.tags[0].qualifierGroups[0].name === 'Size';
   })());
-ok('W2A-S2.3 already-v8 payload returned without re-migration (no duplicate groups)',
+ok('W2A-S2.3 already-current payload returned without re-migration (no duplicate groups; rides the constant since DM-1a)',
   (() => {
-    const v8 = { __schemaVersion: 8, tags: [{ label: 'Chance', key: '', qualifierGroups: [SIZE_GROUP] }],
+    const cur = { __schemaVersion: SS.SESSION_SCHEMA_VERSION, tags: [{ label: 'Chance', key: '', qualifierGroups: [SIZE_GROUP] }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
-    const out = SS.migrateSessionData(v8);
-    return out === v8 && out.tags[0].qualifierGroups.length === 1;
+    const out = SS.migrateSessionData(cur);
+    return out === cur && out.tags[0].qualifierGroups.length === 1;
   })());
-ok('W2A-S2.4 newer-than-current file throws (v9 — W2-b bumped the ceiling)',
+ok('W2A-S2.4 newer-than-current file throws (rides the constant since DM-1a: current + 1)',
   (() => {
-    try { SS.migrateSessionData({ __schemaVersion: 9, tags: [], events: [] }); return false; }
-    catch (e) { return /schema v9/.test(e.message); }
+    try { SS.migrateSessionData({ __schemaVersion: SS.SESSION_SCHEMA_VERSION + 1, tags: [], events: [] }); return false; }
+    catch (e) { return /newer version/.test(e.message); }
   })());
 ok('W2A-S2.5 non-object payload throws',
   (() => {
@@ -225,11 +231,11 @@ ok('W2A-S2.7 historical Chance events gain NO outcome/inference (R1 law holds th
     const out = SS.migrateSessionData(v5);
     return out.events[0].outcome === null;
   })());
-ok('W2A-S2.8 payload without tags array survives (v5 → v8)',
+ok('W2A-S2.8 payload without tags array survives (v5 → current; rides the constant since DM-1a)',
   (() => {
     const v5 = { __schemaVersion: 5, events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 8;
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION;
   })());
 ok('W2A-S2.9 determinism: same input twice → deep-equal outputs',
   (() => {

@@ -24,6 +24,7 @@ const fs = require('fs');
 
 const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer.js'), 'utf-8');
 const schemaSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'session-schema.js'), 'utf-8');
+const SSCH = require(path.join(__dirname, '..', 'src', 'session-schema.js'));
 const SM = require(path.join(__dirname, '..', 'src', 'shot-map.js'));
 
 let pass = 0, fail = 0, failures = [];
@@ -56,8 +57,13 @@ ok('SP-2a QUICK_TAGS bar unchanged (16 entries — deliberate; no touchline chan
   /const QUICK_TAGS = \['Possession','Shot','Chance','Cross','Key Pass','Press','Press Win','Turnover','Recovery','Interception','Duel','Positive Transition','Negative Transition','Goal','Card','Sub'\];/.test(rendererSrc));
 ok('SP-2b Corner stays a default flat tag (key 6, no subtypes)',
   /label: 'Corner', key: '6' \}/.test(rendererSrc));
-ok('SP-2c schema version stays v8 (qualifiers are dynamic session data — no bump)',
-  /SESSION_SCHEMA_VERSION\s*=\s*8/.test(schemaSrc));
+// DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+// ladder moved v8 → v9 (the set-piece stage itself still adds NO bump — the
+// version pin rides the constant; the current-value pin lives in
+// tests/event-link-check.js ELM-3.1). NAMED and dated in-suite per the
+// house law.
+ok('SP-2c schema version rides the ladder constant (set-piece qualifiers stay dynamic session data — no set-piece bump; DM-1a moved the ladder to v9)',
+  new RegExp('SESSION_SCHEMA_VERSION\\s*=\\s*' + SSCH.SESSION_SCHEMA_VERSION).test(schemaSrc));
 
 // --- SP-3: the engine law the catalog feeds ----------------------------------------
 ok('SP-3a engine exposes situationOf (canonical values only, never guessed)',

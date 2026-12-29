@@ -122,12 +122,22 @@ function upgradeTagsV8(tags) {
 //     qualifier group `Own goal: {Yes}` in every embedded tag library
 //     (see upgradeTagsV7 below). Tags only — events are never touched;
 //     protocol T3 semantics unchanged (the flag is metadata).
+//   - v8 → v9 (DM-1a / PitchLog-EVENT-LINKAGE-v1.0): the event-linkage
+//     step — the IDENTITY on tags. The only new data surface is the
+//     OPTIONAL per-event field `relatedEventId` (int | absent, the id of
+//     another event in the same session), and it is NEVER touched here:
+//     no default is injected (a v9 event may simply lack the field),
+//     nothing is validated or coerced (semantic validation is the read
+//     side's job — dangling ids count as unlinked there), and nothing is
+//     dropped: the v0→v1 coalescer's unknown-field preservation already
+//     carries the field verbatim through every lower-version step. No
+//     existing field, tag, or behavior changes (spec §2.1 additive-only).
 //
 // Migration runs in the main process (the file-reading layer) so the
 // renderer always receives data at the current schema version and never
 // has to worry about legacy formats.
 
-const SESSION_SCHEMA_VERSION = 8;
+const SESSION_SCHEMA_VERSION = 9;
 
 // Migrate a session object (from file:loadSession, file:loadMultipleSessions,
 // or autosave:read) to CURRENT_SCHEMA_VERSION. Returns the migrated object
@@ -388,6 +398,25 @@ function migrateSessionData(data) {
   if (migrated.__schemaVersion < 8) {
     migrated.tags = upgradeTagsV8(migrated.tags);
     migrated.__schemaVersion = 8;
+  }
+
+  // --- v8 → v9 migration (DM-1a / PitchLog-EVENT-LINKAGE-v1.0): the event-linkage step ---
+  //
+  // The IDENTITY on tags (no qualifier group is added this era) plus the
+  // pass-through of the optional event field `relatedEventId` (int |
+  // absent — spec §2.1 additive-only). The step touches NOTHING else:
+  //   - never defaulted: an event without the field stays without it
+  //     (contrast the outcome/endLocation steps that null-defaulted — the
+  //     link is stored data, and absence IS the honest unlinked state);
+  //   - never validated or coerced: a non-integer stored value passes
+  //     through untouched (the read-side counter treats it as dangling);
+  //   - never dropped: the v0→v1 coalescer's unknown-field preservation
+  //     (Object.keys carry-through) already carries the field verbatim on
+  //     every lower-version path, so this step only stamps the version.
+  // Idempotent (the early return above guards already-current files);
+  // purity-preserving; > 9 still throws (the standing ladder law).
+  if (migrated.__schemaVersion < 9) {
+    migrated.__schemaVersion = 9;
   }
 
   return migrated;

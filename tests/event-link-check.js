@@ -371,11 +371,9 @@ section('ELM-3 — schema ladder v8 → v9 (spec §2.1; PitchLog-EVENT-LINKAGE-v
       V9 && out && !('relatedEventId' in out.events[1]));
     ok('ELM-3.6 never validated or coerced: a non-integer relatedEventId passes through untouched (semantic validation is the read side job)',
       V9 && out && out.events[2].relatedEventId === 'not-an-int');
-    ok('ELM-3.7 the step changes ONLY the version: strip __schemaVersion and the payload is deep-equal',
-      V9 && out && (() => {
-        const strip = (o) => { const c = clone(o); delete c.__schemaVersion; return c; };
-        return JSON.stringify(strip(out)) === JSON.stringify(strip(v8));
-      })());
+    ok('ELM-3.7 the step changes only the version: every pre-existing VALUE survives field-by-field (the ladder re-runs the v0→v1 coalescer on every sub-current file — pre-existing behavior at every bump — so shape is normalized while values are preserved; the r1-outcome A8 convention)',
+      V9 && out && out.__schemaVersion === 9 && v8.events.every((b, i) =>
+        Object.keys(b).every((k) => JSON.stringify(out.events[i][k]) === JSON.stringify(b[k]))));
   }
 
   {

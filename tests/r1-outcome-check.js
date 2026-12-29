@@ -43,6 +43,11 @@
 const path = require('path');
 const fs = require('fs');
 const Module = require('module');
+// DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+// ladder moved v8 → v9; the A-series version assertions now RIDE THE
+// CONSTANT (main.CURRENT_SCHEMA_VERSION is the same alias); the
+// current-value pin lives in tests/event-link-check.js ELM-3.1.
+const SSCHEMA = require(path.join(__dirname, '..', 'src', 'session-schema.js'));
 
 const results = [];
 let SECTION = '(pre)';
@@ -101,7 +106,7 @@ function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 if (main) {
   // Stage 8 V1.1 delta (spec §19): the version pin tracks the authorized
   // bump chain (R1 → 4, Stage 8 endLocation → 5).
-  ok('A1: schema version is now 8 (R1, Stage 8, W2-a, W2-c, then the W2-b Press Context bump — ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)', main.CURRENT_SCHEMA_VERSION === 8, 'version=' + main.CURRENT_SCHEMA_VERSION);
+  ok('A1: schema version rides the ladder constant (DM-1a amendment 2026-12-29: v9 per PitchLog-EVENT-LINKAGE-v1.0 §2.1; the alias chain R1 → Stage 8 → W2-a → W2-c → W2-b → DM-1a is unchanged)', main.CURRENT_SCHEMA_VERSION === SSCHEMA.SESSION_SCHEMA_VERSION, 'version=' + main.CURRENT_SCHEMA_VERSION);
 
   // A v3 session exactly like one the previous app would save: mixed labels,
   // a Pass with the QUALIFIER-based outcome (which must stay a qualifier),
@@ -123,7 +128,7 @@ if (main) {
   let m = null, threw = false;
   try { m = main.migrateSessionData(clone(v3Session)); } catch (e) { threw = true; console.log('  threw: ' + e.message); }
   ok('A2 (test 1): v3 → v4 migration succeeds without throwing', !threw && !!m);
-  ok('A3 (test 1): migrated file is stamped schema v8 (outcome null + endLocation null added; W2-a/W2-c/W2-b tags steps)', m && m.__schemaVersion === 8 && m.events.every((e) => e.outcome === null && e.endLocation === null), 'version=' + (m && m.__schemaVersion));
+  ok('A3 (test 1): migrated file is stamped the current schema version (rides the constant since DM-1a; outcome null + endLocation null added; W2-a/W2-c/W2-b tags steps)', m && m.__schemaVersion === SSCHEMA.SESSION_SCHEMA_VERSION && m.events.every((e) => e.outcome === null && e.endLocation === null), 'version=' + (m && m.__schemaVersion));
   ok('A4 (test 2): every existing event receives outcome=null',
     m && m.events.length === 4 && m.events.every((e) => e.outcome === null),
     m && m.events.map((e) => String(e.outcome)).join(','));
@@ -162,24 +167,24 @@ if (main) {
       JSON.stringify(m.matchInfo) === JSON.stringify(v3Session.matchInfo) &&
       m.matchClock.period === '2H' && m.matchClock.scoreFor === 1 && m.matchClock.activeSequenceId === 'SEQ-001');
 
-  // Forward-version refusal must still work (the probe is now v9 — v8 is
-  // the current version since W2-b; spec §19 delta).
+  // Forward-version refusal must still work (the probe rides the constant
+  // since DM-1a — current + 1, whatever current is).
   let refused = false;
-  try { main.migrateSessionData({ __schemaVersion: 9, events: [] }); } catch (e) { refused = /newer version/.test(String(e.message)); }
-  ok('A10 (test 4): forward-version refusal still throws for schema v9', refused);
+  try { main.migrateSessionData({ __schemaVersion: SSCHEMA.SESSION_SCHEMA_VERSION + 1, events: [] }); } catch (e) { refused = /newer version/.test(String(e.message)); }
+  ok('A10 (test 4): forward-version refusal still throws for a newer schema (rides the constant since DM-1a: current + 1)', refused);
 
   // The whole chain still works from v0 (pre-versioning) files.
   let m0 = null;
   try { m0 = main.migrateSessionData({ events: [{ id: 1, time: 5, label: 'Duel', side: 'for' }], tags: [], squad: [], matchInfo: {} }); } catch (e) { m0 = null; }
-  ok('A11: v0 legacy file migrates through the full chain to v8 with outcome=null and endLocation=null',
-    m0 && m0.__schemaVersion === 8 && m0.events.length === 1 && m0.events[0].outcome === null && m0.events[0].endLocation === null);
+  ok('A11: v0 legacy file migrates through the full chain to the current version with outcome=null and endLocation=null (rides the constant since DM-1a)',
+    m0 && m0.__schemaVersion === SSCHEMA.SESSION_SCHEMA_VERSION && m0.events.length === 1 && m0.events[0].outcome === null && m0.events[0].endLocation === null);
 
   // v4 is idempotent: current files come back unchanged (no re-migration).
   const v4Session = clone(m);
   let m4 = null;
   try { m4 = main.migrateSessionData(v4Session); } catch (e) { m4 = null; }
   ok('A12: current-version file loads idempotently (no re-migration, values preserved)',
-    m4 && m4.__schemaVersion === 8 && m4.events.every((e) => e.outcome === null && e.endLocation === null));
+    m4 && m4.__schemaVersion === SSCHEMA.SESSION_SCHEMA_VERSION && m4.events.every((e) => e.outcome === null && e.endLocation === null));
 
   // v4 files with real outcome values round-trip through the loader as-is.
   const v4WithOutcomes = {

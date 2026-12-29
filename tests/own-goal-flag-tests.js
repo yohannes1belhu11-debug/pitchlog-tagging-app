@@ -69,7 +69,13 @@ const SIZE_GROUP = { name: 'Size', options: ['Big', 'Regular'] };
 section('S0 — module surface contract');
 ok('W2C-S0.1 SessionSchema.SPEC unchanged (the v7 step rides the W2-a spec id)',
   SS.SPEC === 'PitchLog-SESSION-SCHEMA-v1.0');
-eq('W2C-S0.2 SESSION_SCHEMA_VERSION is 8 (W2-b rode the same constant — PitchLog-PRESS-CONTEXT-v1.0)', SS.SESSION_SCHEMA_VERSION, 8);
+// DM-1a amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the ladder
+// moved v8 → v9; the literal left this suite — the constant is checked
+// against the W2-c floor and the current-value pin lives in
+// tests/event-link-check.js ELM-3.1.
+ok('W2C-S0.2 SESSION_SCHEMA_VERSION rides the ladder constant (DM-1a amendment 2026-12-29: v9; integer at least at the W2-c floor v8)',
+  typeof SS.SESSION_SCHEMA_VERSION === 'number' && SS.SESSION_SCHEMA_VERSION >= 8,
+  'V=' + SS.SESSION_SCHEMA_VERSION);
 ok('W2C-S0.3 upgradeTagsV7 is a function', typeof SS.upgradeTagsV7 === 'function');
 ok('W2C-S0.4 upgradeTagsV6 is still exported (W2-a surface contract intact)',
   typeof SS.upgradeTagsV6 === 'function');
@@ -173,29 +179,29 @@ ok('W2C-S3.1 v6 payload → v8, Goal upgraded, Chance Size untouched',
       tags: [{ label: 'Chance', key: '', qualifierGroups: [SIZE_GROUP] }, { label: 'Goal', key: '1' }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v6);
-    return out.__schemaVersion === 8 &&
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION &&
       JSON.stringify(out.tags[0].qualifierGroups) === JSON.stringify([SIZE_GROUP]) &&
       JSON.stringify(out.tags[1].qualifierGroups) === JSON.stringify([OG_GROUP]);
   })());
-ok('W2C-S3.2 v5 payload walks the full ladder to v8 (all taxonomy rules applied)',
+ok('W2C-S3.2 v5 payload walks the full ladder to current (rides the constant since DM-1a)',
   (() => {
     const v5 = { __schemaVersion: 5, tags: [{ label: 'Chance', key: '' }, { label: 'Goal', key: '1' }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 8 &&
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION &&
       JSON.stringify(out.tags[0].qualifierGroups) === JSON.stringify([SIZE_GROUP]) &&
       JSON.stringify(out.tags[1].qualifierGroups) === JSON.stringify([OG_GROUP]);
   })());
-ok('W2C-S3.3 already-v8 payload returned as-is (no re-migration)',
+ok('W2C-S3.3 already-current payload returned as-is (no re-migration; rides the constant since DM-1a)',
   (() => {
-    const v8 = { __schemaVersion: 8, tags: [{ label: 'Goal', key: '1', qualifierGroups: [OG_GROUP] }],
+    const cur = { __schemaVersion: SS.SESSION_SCHEMA_VERSION, tags: [{ label: 'Goal', key: '1', qualifierGroups: [OG_GROUP] }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
-    return SS.migrateSessionData(v8) === v8;
+    return SS.migrateSessionData(cur) === cur;
   })());
-ok('W2C-S3.4 newer-than-current file throws (v9)',
+ok('W2C-S3.4 newer-than-current file throws (rides the constant since DM-1a: current + 1)',
   (() => {
-    try { SS.migrateSessionData({ __schemaVersion: 9, tags: [], events: [] }); return false; }
-    catch (e) { return /schema v9/.test(e.message); }
+    try { SS.migrateSessionData({ __schemaVersion: SS.SESSION_SCHEMA_VERSION + 1, tags: [], events: [] }); return false; }
+    catch (e) { return /newer version/.test(e.message); }
   })());
 ok('W2C-S3.5 events.qualifiers NEVER gain Own goal from the v7 step',
   (() => {
@@ -214,10 +220,10 @@ ok('W2C-S3.6 determinism: same input twice → deep-equal outputs',
       events: [], squad: [], matchInfo: {}, matchClock: {} });
     return JSON.stringify(SS.migrateSessionData(mk())) === JSON.stringify(SS.migrateSessionData(mk()));
   })());
-ok('W2C-S3.7 payload without tags survives (v6 → v8)',
+ok('W2C-S3.7 payload without tags survives (v6 → current; rides the constant since DM-1a)',
   (() => {
     const out = SS.migrateSessionData({ __schemaVersion: 6, events: [], squad: [], matchInfo: {}, matchClock: {} });
-    return out.__schemaVersion === 8;
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION;
   })());
 
 // ---------------------------------------------------------------------------

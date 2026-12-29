@@ -86,6 +86,12 @@ Module._load = function (request, parent, isMain) {
   if (request === 'electron') return electronStub;
   return originalLoad.apply(this, arguments);
 };
+// DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+// ladder moved v8 → v9; every schema-version assertion in this suite now
+// RIDES THE CONSTANT (SSCH.SESSION_SCHEMA_VERSION — main.CURRENT_SCHEMA_VERSION
+// is the same alias; the current-value pin lives in tests/event-link-check.js
+// ELM-3.1). NAMED and dated in-suite per the house law.
+const SSCH = require(path.join(__dirname, '..', 'src', 'session-schema.js'));
 const main = require(path.join(__dirname, '..', 'src', 'main.js'));
 const handlers = electronStub.ipcMain.handlers;
 const listeners = electronStub.ipcMain.listeners;
@@ -161,9 +167,9 @@ section('R3-14d — schema version (static; tracks the authorized bumps)');
   // bump chain (R3-A rode v4; Stage 8 endLocation → v5) — the roster still
   // rides the existing opaque payloads, unchanged.
   const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf-8');
-  ok('R3-14d1: CURRENT_SCHEMA_VERSION is exactly 8 (R3-A rode v4; Stage 8 → v5; W2-a → v6; W2-c → v7; W2-b Press Context → v8, ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+  ok('R3-14d1: CURRENT_SCHEMA_VERSION rides the shared constant (DM-1a amendment 2026-12-29: v9 per PitchLog-EVENT-LINKAGE-v1.0 §2.1; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
     /const CURRENT_SCHEMA_VERSION = SessionSchema.SESSION_SCHEMA_VERSION;/.test(mainSrc) &&
-    /SESSION_SCHEMA_VERSION = 8;/.test(fs.readFileSync(require('path').join(__dirname, '..', 'src', 'session-schema.js'), 'utf-8')));
+    new RegExp('SESSION_SCHEMA_VERSION\\s*=\\s*' + SSCH.SESSION_SCHEMA_VERSION + ';').test(fs.readFileSync(require('path').join(__dirname, '..', 'src', 'session-schema.js'), 'utf-8')));
   const preloadSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload.js'), 'utf-8');
   ok('R3-14d2: NO new roster IPC channel — the roster rides the existing opaque session/autosave payloads',
     !/roster:/.test(preloadSrc));
@@ -178,7 +184,7 @@ section('R3-13a — file:saveSession → file:loadSession round-trip');
   ok('R3-13a1: save returns success + path', !!(res && res.canceled === false && res.filePath === SESSION_FILE), JSON.stringify(res));
 
   const onDisk = exists(SESSION_FILE) ? readJson(SESSION_FILE) : null;
-  ok('R3-13a2: written file stamps __schemaVersion 8 (current version)', onDisk && onDisk.__schemaVersion === 8);
+  ok('R3-13a2: written file stamps the current __schemaVersion (rides the constant since DM-1a)', onDisk && onDisk.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION);
   ok('R3-13a3: written file carries matchRoster verbatim (six-field entries both sides)',
     onDisk && JSON.stringify(onDisk.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-13a4: all classic fields still present (events/squad/matchInfo/matchClock/startingXI)',
@@ -189,7 +195,7 @@ section('R3-13a — file:saveSession → file:loadSession round-trip');
   dialogState.openPaths = [SESSION_FILE];
   const loaded = await handlers['file:loadSession'](fakeEvent);
   ok('R3-13a5: loadSession returns the migrated (current-version) data with matchRoster intact',
-    loaded && loaded.__schemaVersion === 8 && JSON.stringify(loaded.matchRoster) === JSON.stringify(MATCH_ROSTER));
+    loaded && loaded.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION && JSON.stringify(loaded.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-13a6: round-trip preserves every status value (starter/bench/on/substituted all survive)',
     loaded && loaded.matchRoster.our.map((p) => p.status).join(',') === 'starter,on,substituted,bench');
   ok('R3-13a7: opponent ids stay in the match_opp_* namespace after the round-trip',
@@ -203,7 +209,7 @@ section('R3-13b — autosave:write → autosave:read round-trip');
   ok('R3-13b1: autosave:write reports ok', !!(res && res.ok === true));
   const readBack = await handlers['autosave:read'](fakeEvent);
   ok('R3-13b2: autosave:read returns the roster verbatim (current-version file)',
-    readBack && readBack.__schemaVersion === 8 && JSON.stringify(readBack.matchRoster) === JSON.stringify(MATCH_ROSTER));
+    readBack && readBack.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION && JSON.stringify(readBack.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-13b3: classic autosave fields intact alongside the roster',
     readBack && readBack.events.length === 2 && readBack.__savedAt);
 }
@@ -234,7 +240,7 @@ section('R3-14a — LEGACY v4 file (no matchRoster): load + re-save');
   dialogState.openPaths = [LEGACY_V4_FILE];
   const loaded = await handlers['file:loadSession'](fakeEvent);
   ok('R3-14a1: legacy v4 session loads (migrated to v6, no error, no roster field)',
-    loaded && loaded.__schemaVersion === 8 && !('matchRoster' in loaded));
+    loaded && loaded.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION && !('matchRoster' in loaded));
   ok('R3-14a2: every legacy field is intact (events/squad/matchInfo/startingXI/matchClock)',
     loaded && loaded.events.length === 2 && loaded.squad.length === 4 &&
       JSON.stringify(loaded.matchInfo.startingXI) === JSON.stringify(BASE_SESSION.matchInfo.startingXI) &&
@@ -248,7 +254,7 @@ section('R3-14a — LEGACY v4 file (no matchRoster): load + re-save');
   ok('R3-14a3: re-save succeeds', !!(res && res.canceled === false));
   const onDisk = readJson(LEGACY_V4_FILE);
   ok('R3-14a4: re-saved file stamps the current schema version (v8 — legacy content migrated on load)',
-    onDisk.__schemaVersion === 8);
+    onDisk.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION);
   ok('R3-14a5: re-saved file preserves every legacy field byte-for-byte in value',
     onDisk.events.length === 2 && onDisk.squad.length === 4 &&
       JSON.stringify(onDisk.matchInfo.startingXI) === JSON.stringify(BASE_SESSION.matchInfo.startingXI) &&
@@ -260,7 +266,7 @@ section('R3-14a — LEGACY v4 file (no matchRoster): load + re-save');
   dialogState.openPaths = [LEGACY_V4_FILE];
   const reloaded = await handlers['file:loadSession'](fakeEvent);
   ok('R3-14a7: the re-saved legacy file loads cleanly again (v8, empty roster present)',
-    reloaded && reloaded.__schemaVersion === 8 && reloaded.matchRoster.our.length === 0);
+    reloaded && reloaded.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION && reloaded.matchRoster.our.length === 0);
 }
 
 // ===========================================================================
@@ -273,7 +279,7 @@ section('R3-14b/c — legacy v3 migration (with and without a forward-added rost
   writeJson(LEGACY_V3_FILE, v3);
   dialogState.openPaths = [LEGACY_V3_FILE];
   const migrated = await handlers['file:loadSession'](fakeEvent);
-  ok('R3-14c1: v3 file migrates to v8 (through the full chain)', migrated && migrated.__schemaVersion === 8);
+  ok('R3-14c1: v3 file migrates to the current version (through the full chain; rides the constant since DM-1a)', migrated && migrated.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION);
   ok('R3-14c2: migrated v3 has NO matchRoster (nothing manufactured)',
     migrated && !('matchRoster' in migrated));
   ok('R3-14c3: migration still adds outcome:null to events (v3→v4 step untouched)',
@@ -287,7 +293,7 @@ section('R3-14b/c — legacy v3 migration (with and without a forward-added rost
   dialogState.openPaths = [LEGACY_V3_ROSTER_FILE];
   const migratedR = await handlers['file:loadSession'](fakeEvent);
   ok('R3-14b1: v3 + matchRoster migrates to v8 AND PRESERVES the roster',
-    migratedR && migratedR.__schemaVersion === 8 && JSON.stringify(migratedR.matchRoster) === JSON.stringify(MATCH_ROSTER));
+    migratedR && migratedR.__schemaVersion === SSCH.SESSION_SCHEMA_VERSION && JSON.stringify(migratedR.matchRoster) === JSON.stringify(MATCH_ROSTER));
   ok('R3-14b2: the roster survived alongside the normal v3→v4 event migration',
     migratedR && migratedR.events.length === 2 && migratedR.events.every((ev) => ev.outcome === null));
 }

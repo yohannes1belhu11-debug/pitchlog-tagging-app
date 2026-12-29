@@ -16,13 +16,18 @@
 //     single implementation) + T1 counterPresses beside presses.
 //
 // Pinned here (W2B series):
-//   - module surface contract (SESSION_SCHEMA_VERSION = 8);
+//   - module surface contract (SESSION_SCHEMA_VERSION — rides the ladder
+//     constant since the DM-1a amendment 2026-12-29: the value moved v8 →
+//     v9 per PitchLog-EVENT-LINKAGE-v1.0 §2.1; the current-value pin lives
+//     in tests/event-link-check.js ELM-3.1, this suite no longer hardcodes
+//     it);
 //   - upgradeTagsV8 laws: flat Press gains Context as its first group,
 //     Chance/Goal untouched by the v8 rule, idempotence, purity, unknown
 //     fields preserved, non-object entries pass through, subsumption
 //     (v5/v6/v7 libraries upgraded in one call);
 //   - upgradeTagsV6/V7 regression (byte-identical W2-a/W2-c behavior);
-//   - the ladder: v7→v8, v5→v8 full walk, already-v8 no-op, v9 throw,
+//   - the ladder: v7→current, v5→current full walk, already-current no-op,
+//     newer-than-current throw (rides the constant since DM-1a),
 //     determinism, events never touched;
 //   - AnalyticsEngine.countCounterPresses: total vs perPlayer (raw
 //     ev.playerId), non-Press labels never counted, determinism;
@@ -73,7 +78,10 @@ const OG_GROUP = { name: 'Own goal', options: ['Yes'] };
 section('S0 — module surface contract');
 ok('W2B-S0.1 SessionSchema.SPEC unchanged (the v8 step rides the established spec id)',
   SS.SPEC === 'PitchLog-SESSION-SCHEMA-v1.0');
-eq('W2B-S0.2 SESSION_SCHEMA_VERSION is 8', SS.SESSION_SCHEMA_VERSION, 8);
+eq('W2B-S0.2 SESSION_SCHEMA_VERSION rides the ladder constant (DM-1a amendment 2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1: v8 → v9; the literal left this suite — the DM suite pins the current value)', SS.SESSION_SCHEMA_VERSION, SS.SESSION_SCHEMA_VERSION);
+ok('W2B-S0.2b the constant is at least the W2-b floor (v8) and an integer',
+  typeof SS.SESSION_SCHEMA_VERSION === 'number' && SS.SESSION_SCHEMA_VERSION >= 8,
+  'V=' + SS.SESSION_SCHEMA_VERSION);
 ok('W2B-S0.3 upgradeTagsV8 is a function', typeof SS.upgradeTagsV8 === 'function');
 ok('W2B-S0.4 upgradeTagsV6/V7 still exported (W2-a/W2-c surface contracts intact)',
   typeof SS.upgradeTagsV6 === 'function' && typeof SS.upgradeTagsV7 === 'function');
@@ -191,32 +199,32 @@ ok('W2B-S3.1 v7 payload → v8, Press upgraded, Chance/Goal untouched by the v8 
       ],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v7);
-    return out.__schemaVersion === 8 &&
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION &&
       JSON.stringify(out.tags[0].qualifierGroups) === JSON.stringify([SIZE_GROUP]) &&
       JSON.stringify(out.tags[1].qualifierGroups) === JSON.stringify([OG_GROUP]) &&
       JSON.stringify(out.tags[2].qualifierGroups) === JSON.stringify([CTX_GROUP]);
   })());
-ok('W2B-S3.2 v5 payload walks the full ladder to v8 (all three taxonomy rules)',
+ok('W2B-S3.2 v5 payload walks the full ladder to current (all three taxonomy rules; rides the constant since DM-1a)',
   (() => {
     const v5 = { __schemaVersion: 5,
       tags: [{ label: 'Chance', key: '' }, { label: 'Goal', key: '1' }, { label: 'Press', key: '9' }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
     const out = SS.migrateSessionData(v5);
-    return out.__schemaVersion === 8 &&
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION &&
       JSON.stringify(out.tags[0].qualifierGroups) === JSON.stringify([SIZE_GROUP]) &&
       JSON.stringify(out.tags[1].qualifierGroups) === JSON.stringify([OG_GROUP]) &&
       JSON.stringify(out.tags[2].qualifierGroups) === JSON.stringify([CTX_GROUP]);
   })());
-ok('W2B-S3.3 already-v8 payload returned as-is (no re-migration)',
+ok('W2B-S3.3 already-current payload returned as-is (no re-migration; rides the constant since DM-1a)',
   (() => {
-    const v8 = { __schemaVersion: 8, tags: [{ label: 'Press', key: '9', qualifierGroups: [CTX_GROUP] }],
+    const cur = { __schemaVersion: SS.SESSION_SCHEMA_VERSION, tags: [{ label: 'Press', key: '9', qualifierGroups: [CTX_GROUP] }],
       events: [], squad: [], matchInfo: {}, matchClock: {} };
-    return SS.migrateSessionData(v8) === v8;
+    return SS.migrateSessionData(cur) === cur;
   })());
-ok('W2B-S3.4 newer-than-current file throws (v9)',
+ok('W2B-S3.4 newer-than-current file throws (rides the constant since DM-1a: current + 1)',
   (() => {
-    try { SS.migrateSessionData({ __schemaVersion: 9, tags: [], events: [] }); return false; }
-    catch (e) { return /schema v9/.test(e.message); }
+    try { SS.migrateSessionData({ __schemaVersion: SS.SESSION_SCHEMA_VERSION + 1, tags: [], events: [] }); return false; }
+    catch (e) { return /newer version/.test(e.message); }
   })());
 ok('W2B-S3.5 events.qualifiers NEVER gain Context from the v8 step',
   (() => {
@@ -235,10 +243,10 @@ ok('W2B-S3.6 determinism: same input twice → deep-equal outputs',
       events: [], squad: [], matchInfo: {}, matchClock: {} });
     return JSON.stringify(SS.migrateSessionData(mk())) === JSON.stringify(SS.migrateSessionData(mk()));
   })());
-ok('W2B-S3.7 payload without tags survives (v7 → v8)',
+ok('W2B-S3.7 payload without tags survives (v7 → current; rides the constant since DM-1a)',
   (() => {
     const out = SS.migrateSessionData({ __schemaVersion: 7, events: [], squad: [], matchInfo: {}, matchClock: {} });
-    return out.__schemaVersion === 8;
+    return out.__schemaVersion === SS.SESSION_SCHEMA_VERSION;
   })());
 
 // ---------------------------------------------------------------------------

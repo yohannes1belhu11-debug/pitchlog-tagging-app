@@ -254,9 +254,14 @@ section('P — preservation pins (green before AND after the architect applies t
     /<svg id="touchlinePitchSvg" class="pitch-svg touchline-pitch-svg" viewBox="0 0 700 450"><\/svg>/.test(html));
   ok('P6 renderTouchlineAll keeps its feed block (F2.2 freeze law — correction suites pin it)',
     /events\.slice\(-10\)\.reverse\(\)/.test(rendererSrc));
-  ok('P7 schema at v8 (D2 added NO schema change — endLocation exists since Stage 8; the v5→v6 / v6→v7 / v7→v8 bumps are W2-a / W2-c / W2-b, PitchLog-SESSION-SCHEMA-v1.0 + PitchLog-OWN-GOAL-v1.0 + PitchLog-PRESS-CONTEXT-v1.0; ladder aliased from session-schema.js)',
+  // DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+  // ladder moved v8 → v9 (D2 still added NO schema change; endLocation exists
+  // since Stage 8); the literal left the assertion — it RIDES THE CONSTANT now
+  // (the current-value pin lives in tests/event-link-check.js ELM-3.1).
+  // NAMED and dated in-suite per the house law.
+  ok('P7 schema rides the ladder constant (DM-1a amendment 2026-12-29: v9; the v5→v6 / v6→v7 / v7→v8 bumps are W2-a / W2-c / W2-b, PitchLog-SESSION-SCHEMA-v1.0 + PitchLog-OWN-GOAL-v1.0 + PitchLog-PRESS-CONTEXT-v1.0; ladder aliased from session-schema.js)',
     /const CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION;/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf-8')) &&
-    /SESSION_SCHEMA_VERSION = 8;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf-8')));
+    new RegExp('SESSION_SCHEMA_VERSION\\s*=\\s*' + require(path.join(srcDir, 'session-schema.js')).SESSION_SCHEMA_VERSION + ';').test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf-8')));
 }
 
 // ---------------------------------------------------------------------------

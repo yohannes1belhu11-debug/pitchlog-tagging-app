@@ -233,7 +233,13 @@ section('TL-M5 — migrateTagLibraryData: shapes, tolerance, and rejection');
   try { m.migrateTagLibraryData('garbage'); } catch (e) { threw++; }
   try { m.migrateTagLibraryData(null); } catch (e) { threw++; }
   ok('TL-M5e: newer version / non-array tags / non-object / null all throw (→ corrupt)', threw === 4);
-  ok('TL-M5f: session schema version is at the current authorized version (v8 — W2-b Press Context; R1/Stage 8/W2-a/W2-c chain before it; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)', m.CURRENT_SCHEMA_VERSION === 8);
+  // DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+  // ladder moved v8 → v9; the literal left the assertion — it RIDES THE
+  // CONSTANT now (main.CURRENT_SCHEMA_VERSION is the same alias; the
+  // current-value pin lives in tests/event-link-check.js ELM-3.1). NAMED and
+  // dated in-suite per the house law.
+  const SSCH = require(path.join(__dirname, '..', 'src', 'session-schema.js'));
+  ok('TL-M5f: session schema version rides the ladder constant (DM-1a amendment 2026-12-29: v9; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)', m.CURRENT_SCHEMA_VERSION === SSCH.SESSION_SCHEMA_VERSION);
 }
 
 // ===========================================================================

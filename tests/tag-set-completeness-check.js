@@ -208,9 +208,15 @@ section('STATIC — F1.5 wiring (source-level checks)');
   ok('TS-S13: metric-spec §1.5 still declares the 11 labels flat (no taxonomy invention)',
     /none — flat tags/.test(spec15) && spec15.indexOf('Chance') > -1);
 
-  ok('TS-S14: schema version pinned at v8 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal, then the W2-b Press Context bump; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
+  // DM-1a pin amendment (2026-12-29, PitchLog-EVENT-LINKAGE-v1.0 §2.1): the
+  // ladder moved v8 → v9 (optional event field relatedEventId); the literal
+  // left the assertion — it now RIDES THE CONSTANT (the current-value pin
+  // lives in tests/event-link-check.js ELM-3.1). NAMED and dated in-suite
+  // per the house law; nothing else about this check changes.
+  const SSCH = require(path.join(srcDir, 'session-schema.js'));
+  ok('TS-S14: schema version rides the ladder constant (DM-1a amendment 2026-12-29: v9; R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal, W2-b Press Context, DM-1a event linkage; tags remain session data — spec §19; ladder aliased per PitchLog-SESSION-SCHEMA-v1.0)',
     /CURRENT_SCHEMA_VERSION = SessionSchema.SESSION_SCHEMA_VERSION/.test(fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8')) &&
-    /SESSION_SCHEMA_VERSION = 8;/.test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
+    new RegExp('SESSION_SCHEMA_VERSION\\s*=\\s*' + SSCH.SESSION_SCHEMA_VERSION + ';').test(fs.readFileSync(path.join(srcDir, 'session-schema.js'), 'utf8')));
 }
 
 // ---------------------------------------------------------------------------
