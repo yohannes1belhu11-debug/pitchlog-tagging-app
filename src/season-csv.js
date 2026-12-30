@@ -44,6 +44,21 @@
 // or the option is genuinely unavailable (null discipline). ADDITIVE COUNTS
 // ONLY — no ratios ever exported (§2.3).
 //
+// DM-2b line-break tail (docs/deferred-metrics-specification.md §10.3 —
+// PitchLog-OPPONENT-LINE-v1.0): line_breaking_passes appended after the
+// event-link tails (82 total) — computed by REUSING window.LineBreakEngine.
+// lineBreaksByPlayer (the one counter's by-player projection; never a second
+// implementation). Called ONCE PER SESSION with THAT session's recorded
+// opponentLines (the map is session data), consumed through the SEPARATE
+// options.linesBySession array PARALLEL to eventsBySession (same index = same
+// session; a length mismatch disables the cells — alignment is never
+// guessed). The DM-2a §9.1 row law survives the accumulation: a player never
+// measured in any session has NO accumulated row → an EMPTY cell (the
+// universe is absent — never zero-filled); a measured player with no breaking
+// pass holds a measured 0. Season-pooled on every row (Stage 8 precedent);
+// EMPTY cells when the engine or either option is unavailable (null
+// discipline). ADDITIVE COUNTS ONLY — no ratios ever exported.
+//
 // Spec: docs/player-season-data-specification.md (PitchLog-PLAYER-SEASON-SPEC-v1.0-draft, §8.2/§8.4/§8.5)
 //
 // ARCHITECTURE (spec §8.2/§8.3):
@@ -123,7 +138,9 @@
     'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty',
     'situation_untagged',
     // DM-1b event-link tail (§8.6) — additive linked counts only
-    'presses_linked', 'press_wins_linked'
+    'presses_linked', 'press_wins_linked',
+    // DM-2b line-break tail (§10.3) — additive count only
+    'line_breaking_passes'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -242,7 +259,7 @@
   // One player×match row (cells in the exact §8.2 order + the Stage 8 tail;
   // not yet escaped). peCells is the Stage 8 four-cell closure for the row's
   // player (engine-derived; see buildSeasonPlayerCsv).
-  function matchRowCells(rec, match, peCells, smCells, elCells) {
+  function matchRowCells(rec, match, peCells, smCells, elCells, lbCells) {
     var r = match && match.result ? match.result : null;
     var cells = [];
     // match context (1–7)
@@ -307,12 +324,13 @@
     // event-link counter's by-player projection (§8.6; see
     // buildSeasonPlayerCsv).
     (elCells || ['', '']).forEach(function (c) { cells.push(c); });
+    (lbCells || ['']).forEach(function (c) { cells.push(c); }); // DM-2b tail
     return cells;
   }
 
   // One SEASON_SUMMARY row per player (cells in the exact §8.2 order + the
   // Stage 8 tail — the season POOLED counts from the player's full slice).
-  function summaryRowCells(p, ps, peCells, smCells, elCells) {
+  function summaryRowCells(p, ps, peCells, smCells, elCells, lbCells) {
     var cells = [];
     // match context: sentinel + empty per-match context columns
     cells.push('SEASON_SUMMARY');
@@ -380,6 +398,7 @@
     // DM-1b event-link tail (80–81) — SEASON POOLED linked counts (the
     // per-session by-player accumulation; additive counts only).
     (elCells || ['', '']).forEach(function (c) { cells.push(c); });
+    (lbCells || ['']).forEach(function (c) { cells.push(c); }); // DM-2b tail
     return cells;
   }
 
@@ -403,6 +422,10 @@
     // liveness universe (event ids restart every session; the season-wide
     // eventsByPlayer slices would falsely resolve cross-session ids).
     var eventsBySession = Array.isArray(opts.eventsBySession) ? opts.eventsBySession : null;
+    // DM-2b (§10.3): the per-session recorded opponent lines, PARALLEL to
+    // eventsBySession (the line-break cells' measurement reference — the
+    // lines map is session data, like the event ids).
+    var linesBySession = Array.isArray(opts.linesBySession) ? opts.linesBySession : null;
     var PE = (typeof window !== 'undefined' && window.PassEndEngine && typeof window.PassEndEngine.computePassEndMetrics === 'function')
       ? window.PassEndEngine
       : (function () { try { return require('./pass-endlocation.js'); } catch (e) { return null; } })();
@@ -446,6 +469,39 @@
       return [fmtInt(a.pressesLinked), fmtInt(a.pressWinsLinked)];
     }
 
+    // DM-2b line-break tail: window.LineBreakEngine.lineBreaksByPlayer — the
+    // counter's by-player projection (the same classifier + liveness laws;
+    // never a second implementation). Called ONCE PER SESSION with that
+    // session's recorded opponentLines and accumulated per player. The §9.1
+    // row law is preserved through the accumulation: a player never measured
+    // in any session has no accumulated row → an EMPTY cell (absent universe,
+    // never zero-filled); a measured player with no breaking pass holds a
+    // measured 0.
+    var LB = (typeof window !== 'undefined' && window.LineBreakEngine && typeof window.LineBreakEngine.lineBreaksByPlayer === 'function')
+      ? window.LineBreakEngine
+      : (function () { try { return require('./line-break.js'); } catch (e) { return null; } })();
+    // The cells need the engine AND both per-session options aligned by index
+    // (a length mismatch disables them — alignment is never guessed).
+    var lbReady = !!(LB && eventsBySession && linesBySession &&
+      linesBySession.length === eventsBySession.length);
+    var lbAccum = {};
+    if (lbReady) {
+      eventsBySession.forEach(function (sessionEvents, i) {
+        if (!Array.isArray(sessionEvents)) return;
+        var byPlayer = LB.lineBreaksByPlayer(sessionEvents, linesBySession[i]);
+        if (!byPlayer) return;
+        Object.keys(byPlayer).forEach(function (pid) {
+          if (!Object.prototype.hasOwnProperty.call(lbAccum, pid)) lbAccum[pid] = 0;
+          lbAccum[pid] += byPlayer[pid];
+        });
+      });
+    }
+    function lbCellFor(pid) {
+      if (!lbReady) return [''];
+      if (!Object.prototype.hasOwnProperty.call(lbAccum, pid)) return [''];
+      return [fmtInt(lbAccum[pid])];
+    }
+
     // P3 five-cell closure for one player (empty only when the engine or the
     // slice option is genuinely unavailable — never 0-filled).
     function smCellsFor(pid) {
@@ -487,16 +543,17 @@
       var peCells = peCellsFor(pid);
       var smCells = smCellsFor(pid);
       var elCells = elCellsFor(pid);
+      var lbCells = lbCellFor(pid);
       (p.matchRecordIndexes || []).forEach(function (mi) {
         var recs = byMatch[mi] || [];
         for (var i = 0; i < recs.length; i++) {
           if (recs[i].playerId === pid) {
-            rows.push(matchRowCells(recs[i], matches[mi], peCells, smCells, elCells).map(csvEscape).join(','));
+            rows.push(matchRowCells(recs[i], matches[mi], peCells, smCells, elCells, lbCells).map(csvEscape).join(','));
             return;
           }
         }
       });
-      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells, smCells, elCells).map(csvEscape).join(','));
+      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells, smCells, elCells, lbCells).map(csvEscape).join(','));
     });
 
     return [COLUMNS.join(',')].concat(rows).join('\n');

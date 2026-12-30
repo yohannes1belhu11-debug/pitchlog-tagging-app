@@ -543,6 +543,29 @@
       </label>
       <div id="lineupSlots" class="lineup-slots"></div>
 
+      <!-- DM-2b (PitchLog-DEFERRED-METRICS-v1.0 §3.2/§10.1 — PitchLog-OPPONENT-
+           LINE-v1.0): the recorded opponent line. SESSION data, not matchInfo:
+           the top-level session object opponentLines, one x-fraction per
+           period (last write wins). The inputs are 0–100 (the stored value is
+           the fraction); blank = not recorded for that period. Extra-time
+           periods appear because the period model carries them. -->
+      <div class="match-setup-section-label">Opponent line (recorded)</div>
+      <div class="match-info-grid">
+        <label>Opponent line — 1st half
+          <input id="matchLine1H" type="number" min="0" max="100" step="1" placeholder="—" />
+        </label>
+        <label>Opponent line — 2nd half
+          <input id="matchLine2H" type="number" min="0" max="100" step="1" placeholder="—" />
+        </label>
+        <label>Opponent line — Extra time 1
+          <input id="matchLineET1" type="number" min="0" max="100" step="1" placeholder="—" />
+        </label>
+        <label>Opponent line — Extra time 2
+          <input id="matchLineET2" type="number" min="0" max="100" step="1" placeholder="—" />
+        </label>
+      </div>
+      <p class="modal-note">How deep their last line sat, per period: 0 = our goal line, 100 = their goal line. Our passes are measured against the line as recorded for the whole period (not as it moved within the period). Blank = not recorded — passes in that period stay unmeasured. Editable any time.</p>
+
       <!-- DM-1b (PitchLog-DEFERRED-METRICS-v1.0 §8.4): the session tagging
            option — the auto-link window. A session OPTION (top-level
            linkWindowSec), not matchInfo data. -->

@@ -463,6 +463,13 @@
   // DM-1b (§8.4): the auto-link window input in the Match setup modal
   // (Tagging options). A session OPTION, not matchInfo data.
   const matchLinkWindow = document.getElementById('matchLinkWindow');
+  // DM-2b (§10.1): the recorded-opponent-line inputs (0–100 shown; the
+  // stored value is the x-fraction). Resolved by id in syncLineInputs /
+  // writeOpponentLinesFromInputs as well, so the lookups stay one law.
+  const matchLine1H = document.getElementById('matchLine1H');
+  const matchLine2H = document.getElementById('matchLine2H');
+  const matchLineET1 = document.getElementById('matchLineET1');
+  const matchLineET2 = document.getElementById('matchLineET2');
 
   // R3-B Stage 1 — Matchday squads modal (our-team panel).
   const btnMatchdaySquad = document.getElementById('btnMatchdaySquad');
@@ -793,6 +800,8 @@
     // DM-1b (§8.4): the Tagging options section mirrors the session's
     // auto-link window (0 = disabled; the placeholder shows the default).
     if (matchLinkWindow) matchLinkWindow.value = String(linkWindowSec);
+    // DM-2b (§10.1): mirror the recorded opponent lines into the inputs.
+    syncLineInputs();
     renderLineupSlots(false);
     matchSetupModal.style.display = 'flex';
   }
@@ -827,6 +836,11 @@
       linkWindowSec = (matchLinkWindow.value.trim() !== '' && isFinite(w)) ? w : LINK_WINDOW_DEFAULT_SEC;
       matchLinkWindow.value = String(linkWindowSec);
     }
+    // DM-2b (§10.1): the recorded opponent lines save with the match setup
+    // (a top-level session object written from its own inputs — never
+    // matchInfo data). Blank = not recorded; out-of-range/non-numeric = not
+    // recorded AND the input cleared (never clamped, never invented).
+    writeOpponentLinesFromInputs();
     renderMatchSummary();
     renderEventList(); // player labels may now show updated starting-XI positions
     closeMatchSetupModal();
@@ -2752,6 +2766,61 @@
   let linkWindowSec = LINK_WINDOW_DEFAULT_SEC;
   function readLinkWindowSec(v) {
     return (typeof v === 'number' && isFinite(v)) ? v : LINK_WINDOW_DEFAULT_SEC;
+  }
+
+  // DM-2b (spec §3.1/§10.1 — PitchLog-OPPONENT-LINE-v1.0): the recorded
+  // opponent line. opponentLines is a TOP-LEVEL session object — at most
+  // one x-fraction per period (the '1H'/'2H'/'ET1'/'ET2' keys; last write
+  // wins); null = no coverage (the honest absent state, never an empty
+  // object). The renderer is the object's WRITER: on restore it keeps the
+  // LIVE entries only (finite numbers) — a dead stored value is neither
+  // displayable nor measurable and is dropped at the next save (the ladder
+  // itself never drops anything; this is the writer's sanitation, §10.1).
+  // Carried by the save and autosave payloads; a fresh session has no lines.
+  let opponentLines = null;
+  function readOpponentLines(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out = {};
+    Object.keys(v).forEach((k) => {
+      const x = v[k];
+      if (typeof x === 'number' && isFinite(x)) out[k] = x;
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  // The panel owns exactly these four period keys (the period model's
+  // playing periods, extra time included). Other keys in the object (a
+  // hand-edited exotic period) ride along untouched — the panel never
+  // drops what it did not write.
+  const LINE_PERIODS = [['matchLine1H', '1H'], ['matchLine2H', '2H'],
+    ['matchLineET1', 'ET1'], ['matchLineET2', 'ET2']];
+  function syncLineInputs() {
+    LINE_PERIODS.forEach(([id, period]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const x = opponentLines ? opponentLines[period] : undefined;
+      el.value = (typeof x === 'number' && isFinite(x)) ? String(Math.round(x * 100)) : '';
+    });
+  }
+  // Returns the next session object from the four inputs: blank → the period
+  // is not recorded (its key removed); a finite 0–100 → the fraction; anything
+  // else (out of range, non-numeric) → not recorded AND the input cleared so
+  // the panel always shows the live state (the linkWindowSec normalization
+  // precedent — never clamped, never invented). Empty → null (no coverage).
+  function writeOpponentLinesFromInputs() {
+    const next = Object.assign({}, opponentLines || {});
+    LINE_PERIODS.forEach(([id, period]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const raw = el.value.trim();
+      const v = Number(raw);
+      if (raw === '' || !isFinite(v) || v < 0 || v > 100) {
+        delete next[period];
+        el.value = '';
+      } else {
+        next[period] = v / 100;
+      }
+    });
+    opponentLines = Object.keys(next).length ? next : null;
   }
 
   // buildEventBase(tag): creates the common event fields shared by instant
@@ -4883,7 +4952,7 @@
       analyticsContentEl.innerHTML = `<div class="event-empty">Analytics engine error: ${escapeHtml(String(err && err.message || err))}</div>`;
       return;
     }
-    analyticsContentEl.innerHTML = buildAnalyticsHtml(A) + buildPassEndSectionHtml() + buildPressLinkSectionHtml(A);
+    analyticsContentEl.innerHTML = buildAnalyticsHtml(A) + buildPassEndSectionHtml() + buildPressLinkSectionHtml(A) + buildLineBreakSectionHtml();
     lastAnalytics = A;   // cached for the spatial section (filter re-renders)
     renderSpatialSection();
   }
@@ -4926,6 +4995,46 @@
       `<td>of tagged losses · linked presses ${L.pressesLinked} · unlinked presses ${L.pressesUnlinked} · tagged losses ${L.taggedLosses}</td></tr>`;
     html += `<tr><td>Regain-after-loss — linked (M-L2-C5)</td><td class="an-our">${pct(L.regainEventsLinked, L.taggedLosses)}</td>` +
       `<td>of tagged losses · linked regain events ${L.regainEventsLinked} · tagged losses ${L.taggedLosses}</td></tr>`;
+    html += '</tbody></table>';
+    return html;
+  }
+
+  // ---------- Line breaks — recorded opponent line section (DM-2b, §10.2) ----
+  //
+  // The PassEnd/press pattern: an engine-derived block appended to the
+  // analytics panel. Every count comes from window.LineBreakEngine.
+  // computeLineBreaks over the WHOLE MATCH with the session's recorded
+  // opponentLines — the ONE read-side counter (spec §3.3); the renderer
+  // never recomputes a crossing. COUNTS ONLY (prohibition 5): no ratio is
+  // derived anywhere in this block; "passes with both points" is the one
+  // RENDER derivation (measured + no-line, the §9 disjoint reading). The
+  // §3.1 sentence — the line AS RECORDED for the whole period, not as it
+  // moved — renders wherever the metric surfaces (here, the coach report,
+  // the dictionary). Ours-only by construction (v1: our passes against
+  // their line). Scope is the whole match, labelled. No lines recorded →
+  // the honest zero-coverage envelope, never hidden (P4). Engine absent →
+  // the honest note (the K1 law).
+  const LINE_PERIOD_LABELS = { '1H': '1st half', '2H': '2nd half', 'ET1': 'extra time 1', 'ET2': 'extra time 2' };
+  function buildLineBreakSectionHtml() {
+    const LABEL = 'Line breaks — recorded opponent line (measured)';
+    if (!window.LineBreakEngine || typeof window.LineBreakEngine.computeLineBreaks !== 'function') {
+      return `<div class="stats-section-label">${LABEL}</div>` +
+        '<div class="event-empty">Line-break engine not loaded (src/line-break.js).</div>';
+    }
+    const L = window.LineBreakEngine.computeLineBreaks(events, opponentLines);
+    const bothPoints = L.passesMeasured + L.passesNoLineForPeriod;
+    const recorded = Object.keys(L.lines);
+    const measuredAgainst = recorded.length === 0
+      ? 'No opponent line recorded for any period — record it in Match setup (no coverage: every both-points pass counts as unmeasured)'
+      : 'Measured against: ' + recorded.map((p) => `${escapeHtml(LINE_PERIOD_LABELS[p] || p)} ${Math.round(L.lines[p] * 100)}%`).join(' · ');
+    let html = `<div class="stats-section-label">${LABEL}</div>`;
+    html += '<div class="an-gates">' +
+      '<div class="an-gate-row">Our passes against the opponent&#39;s line AS RECORDED for the whole period (not as it moved within the period) · whole-match scope · PitchLog-OPPONENT-LINE-v1.0</div>' +
+      `<div class="an-gate-row">${measuredAgainst}</div>` +
+      '</div>';
+    html += '<table class="an-table"><thead><tr><th>Metric</th><th>Us</th><th>Universe / envelope</th></tr></thead><tbody>';
+    html += `<tr><td>Line-breaking passes (measured)</td><td class="an-our">${L.lineBreakingPasses}</td>` +
+      `<td>passes with both points ${bothPoints} (measured ${L.passesMeasured} + without a recorded line ${L.passesNoLineForPeriod}) · passes missing a point ${L.passesMissingAPoint} · passes in periods without a recorded line ${L.passesNoLineForPeriod} · started beyond the line ${L.passesStartBeyondLine} (excluded, counted — they did not cross it)</td></tr>`;
     html += '</tbody></table>';
     return html;
   }
@@ -6621,7 +6730,12 @@
       // restart every session, so the season-wide per-player slices above
       // would falsely resolve cross-session ids).
       const eventsBySession = seasonMatches.map((m) => (Array.isArray(m.events) ? m.events : []));
-      csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer, eventsBySession });
+      // DM-2b (§10.3): the recorded opponent lines PER SESSION, parallel to
+      // eventsBySession (same index = same session) — the line-break cells'
+      // measurement reference. The map is passed through verbatim (the
+      // counter degrades honestly on dead values); absent → null.
+      const linesBySession = seasonMatches.map((m) => (m && m.opponentLines !== undefined ? m.opponentLines : null));
+      csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer, eventsBySession, linesBySession });
     } catch (err) {
       console.error('Season export: export module error', err);
       return { ok: false, toast: label + ' failed: ' + (err && err.message ? err.message : 'export module error') + '.' };
@@ -6715,7 +6829,7 @@
     // schema-v4 field — see src/roster.js). Main stamps __schemaVersion and
     // writes the payload opaquely, so the field persists without any
     // main-process change.
-    const sessionData = { videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster, linkWindowSec };
+    const sessionData = { videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster, linkWindowSec, opponentLines };
     const result = await window.matchtag.saveSession(sessionData);
     if (!result || result.canceled) return false;
     // Manual save succeeded — the saved file is now the source of truth.
@@ -6826,6 +6940,9 @@
     // DM-1b (§8.4): restore the auto-link window (finite number verbatim;
     // absent or non-numeric → the default 10 — never coerced).
     linkWindowSec = readLinkWindowSec(data.linkWindowSec);
+    // DM-2b (§10.1): restore the recorded opponent lines (live entries only;
+    // absent/non-object → null = no coverage).
+    opponentLines = readOpponentLines(data.opponentLines);
     renderMatchSummary();
 
     // Restore match clock (merged onto blank; stopped on load)
@@ -7254,7 +7371,10 @@
       matchRoster,
       // DM-1b (§8.4): the auto-link window rides the autosave payload like
       // every other session-level state.
-      linkWindowSec
+      linkWindowSec,
+      // DM-2b (§10.1): the recorded opponent lines ride the autosave payload
+      // like every other session-level state (null when none recorded).
+      opponentLines
     };
   }
 
@@ -7652,6 +7772,9 @@
     // DM-1b (§8.4): restore the auto-link window (same tolerance as the
     // manual load — absent/non-numeric → the default 10).
     linkWindowSec = readLinkWindowSec(autosave.linkWindowSec);
+    // DM-2b (§10.1): restore the recorded opponent lines (same tolerance as
+    // the manual load — live entries only; absent → null).
+    opponentLines = readOpponentLines(autosave.opponentLines);
 
     // Restore video (if the path is still valid). loadVideoFromPath will
     // call markAutosaveDirty() + scheduleAutosave() — that's fine, because

@@ -170,7 +170,9 @@
     // P3 situation tails (additive counts, summed over SEASON_SUMMARY rows)
     'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged',
     // DM-1b event-link tails (§8.6/§8.7 — additive linked counts only)
-    'presses_linked', 'press_wins_linked'
+    'presses_linked', 'press_wins_linked',
+    // DM-2b line-break tail (§10.4 — additive count only)
+    'line_breaking_passes'
   ];
 
   const ZONE_COLUMNS = [
@@ -235,7 +237,9 @@
         // P3 situation tails
         'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged',
         // DM-1b event-link tails
-        'presses_linked', 'press_wins_linked']
+        'presses_linked', 'press_wins_linked',
+        // DM-2b line-break tail (parsed per player; no squad column renders it)
+        'line_breaking_passes']
         .forEach((c) => { p[c] = num(cells, idx[c]); });
       p.zones = {};
       ZONE_COLUMNS.forEach((c) => { p.zones[c] = num(cells, idx[c]) || 0; });
@@ -294,7 +298,11 @@
     const hasLinks = typeof idx.presses_linked === 'number' &&
       typeof idx.press_wins_linked === 'number' &&
       idx.press_wins_linked < parsed.columns;
-    return { matches, tally, players, team, seasonLabel, columns: parsed.columns, hasSituation, hasLinks };
+    // DM-2b (§10.4): does THIS file carry the line-break column? Same
+    // prefix-tolerance pattern as hasSituation / hasLinks.
+    const hasLineBreaks = typeof idx.line_breaking_passes === 'number' &&
+      idx.line_breaking_passes < parsed.columns;
+    return { matches, tally, players, team, seasonLabel, columns: parsed.columns, hasSituation, hasLinks, hasLineBreaks };
   }
 
   // ---------------------------------------------------------------------------
@@ -316,7 +324,7 @@
   }
 
   function renderReport(data, meta) {
-    const { matches, tally, players, team, seasonLabel, columns, hasSituation, hasLinks } = data;
+    const { matches, tally, players, team, seasonLabel, columns, hasSituation, hasLinks, hasLineBreaks } = data;
     const teamName = meta.team || 'MatchTag';
     const season = meta.season || seasonLabel || '—';
 
@@ -554,6 +562,23 @@
       intCell(stateTotal > 0 ? team.state_winning : null) + ' winning · ' +
       intCell(stateTotal > 0 ? team.state_drawing : null) + ' drawing · ' +
       intCell(stateTotal > 0 ? team.state_losing : null) + ' losing</p>' +
+      // DM-2b (PitchLog-DEFERRED-METRICS-v1.0 §10.4 — PitchLog-OPPONENT-LINE-
+      // v1.0): the team-level line-break line. The sum of the additive
+      // per-player column — ATTRIBUTED breaking passes only (unattributed
+      // passes are outside every player row, so the sum is labelled, never
+      // presented as the team total); the §3.1 as-recorded sentence renders
+      // wherever the metric surfaces; the coverage envelope lives in the
+      // app's match analytics (the export carries counts only — the report's
+      // own unexported-numerator law). NO squad-table column (the tbl-compact
+      // print-fit ceiling). Legacy exports without the column degrade
+      // exactly like the set-piece section.
+      (function () {
+        if (hasLineBreaks === false) {
+          return '<p class="dim" style="font-size:11px;margin:4px 0">Line breaks — recorded opponent line: not in this export — record the opponent line in Match setup and re-export from the Season view to include the line_breaking_passes column.</p>\n';
+        }
+        return '<p class="dim" style="font-size:11px;margin:4px 0">Line breaks — recorded opponent line (measured): ' +
+          intCell(team.line_breaking_passes) + ' line-breaking passes attributed to exported players — measured against the opponent\u2019s line depth as recorded for the whole period (not as it moved within the period; PitchLog-OPPONENT-LINE-v1.0). The coverage envelope (passes with both points · missing a point · periods without a recorded line · started beyond the line) is stated in the app\u2019s match analytics — the export carries counts only; unattributed passes are not in this sum.</p>\n';
+      })() +
       '</div>\n' +
 
       '<div class="section"><h2>Standouts</h2><div class="chips">' +
