@@ -64,7 +64,12 @@ then `npm install` and `npm start` in the project folder.
    neutral), your formation, the starting XI, and (optionally, at full
    time) the final score. The score you enter by hand is compared with
    the goals the tag chain produced; if they disagree the app flags it
-   (X1) instead of silently trusting either side.
+   (X1) instead of silently trusting either side. **Opponent line
+   (recorded)** — four optional inputs (1st half / 2nd half / extra
+   time): how deep their last line sat, 0 = our goal line, 100 = their
+   goal line. Record it before or after tagging, any time; blank = not
+   recorded for that period. It is the reference the line-break count is
+   measured against.
 4. **Matchday squads** — pick who is actually in the matchday squad from
    your master list (ours) and add opponent players if you want to tag
    their side too. Only squad-listed players can be attached to events.
@@ -95,6 +100,14 @@ then `npm install` and `npm start` in the project folder.
   metrics that use links always say so: "of presses linked to a tagged
   loss". Tag every loss as Turnover (protocol T8) and the linked family
   is honest about exactly what was tagged.
+- **Line breaks** are measured, not judged: a pass with BOTH locations
+  tagged that crosses the opponent line you recorded for that period
+  (start at-or-behind the line, end beyond it) counts once in the
+  **Line breaks — recorded opponent line (measured)** analytics section.
+  It compares with the line AS RECORDED for the whole period, not with how
+  the line moved; passes missing a point or playing in a period with no
+  recorded line are counted in the envelope, never guessed into the count.
+  No line recorded → the section says so and points at Match setup.
 - Every event lands in the **log** below the video: click a row to jump
   the video there, ✕ to delete it. Sub events ask for the player off and
   the player on — that pairing is what the minutes engine later reads.
@@ -148,8 +161,10 @@ a sequence); tag subs from the panel.
 ## 5. After the match, same day
 
 - **Analytics** (in the app) — the per-match tables: event profiles by
-  team, the T-family tables, possession intervals, and the honest-data
-  footnotes. Numbers here are what the exports later carry.
+  team, the T-family tables, possession intervals, the measured engine
+  sections (Pass End-Location, the linked press family, Line breaks against
+  the recorded opponent line), and the honest-data footnotes. Numbers
+  here are what the exports later carry.
 - **Match analysis** — the dashboard view of one match: the score
   timeline, substitutions, cards, and the event sequences.
 - **Minutes quality** — the app computes each player's minutes from the
@@ -186,13 +201,16 @@ them:
   engine that renders the season totals — a session whose opponent
   name was never filled in groups under "(no opponent)", never hidden.
   Switch back to "All opponents" for the full picture.
-- **Export CSV** — the 81-column season export (per player per match
+- **Export CSV** — the 82-column season export (per player per match
   plus a SEASON_SUMMARY row per player). The last five situation columns
   split shots and goals by tagged situation — set piece, penalty, and
   untagged — and untagged events are never folded into open play; the
-  final two columns count **presses linked** and **press wins linked** to
+  next two columns count **presses linked** and **press wins linked** to
   a tagged loss (the stored event links; protocol T8 — tag every loss as
-  Turnover). Every column is
+  Turnover); the last column, `line_breaking_passes`, counts each player's
+  passes that crossed the recorded opponent line (a player with no
+  measurable pass against a recorded line has an EMPTY cell, never a
+  guessed 0). Every column is
   documented in `docs/export-data-dictionary.md`.
 - **Coach report** — one button renders the season report (the same
   engine the command line uses) into a self-contained HTML file and
@@ -203,7 +221,10 @@ them:
   sums the situation columns — set-piece shots and goals with a labelled
   conversion, penalties taken and scored, and the untagged caveat; a
   Press & counter-press — linked section sums the linked columns and
-  states its universe (of presses linked to a tagged loss).
+  states its universe (of presses linked to a tagged loss); the team
+  event profile carries a Line breaks line — the sum of the per-player
+  column, labelled as passes attributed to exported players, measured
+  against the opponent's line as recorded for the whole period.
 
 ## 7. Data & backups
 
@@ -257,7 +278,10 @@ canonical metric families.
 - Progressive Passes / Switches / Final-Third Entries are the MEASURED
   family over events carrying start AND end locations; they never
   replace the analyst-judgment subtype counts, and line-breaking passes
-  stay NOT-COMPUTABLE (no opponent-structure data).
+  are measured only against the opponent line you RECORD per period in
+  Match setup — passes are compared with the line as recorded for the
+  whole period, never with how it moved; passes in periods with no recorded
+  line stay unmeasured (the envelope says so).
 - Press success ratio is deferred until there is an honest opportunity
   denominator — the app will not divide by a guessed base.
 - K1 hotkey mode is OFF by default; while ON, digit keys type player
