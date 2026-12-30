@@ -42,13 +42,15 @@ tag set, so it always matches what you are tagging with.
   on the shot map — pick a club and the pitches + a results strip
   (W/D/L, goals for/against) re-scope to that opponent's loaded matches
   (the return-fixture view)
-- Exports: the 79-column **season CSV** (the last five columns split shots and
-  goals by tagged situation — set piece, penalty, untagged; documented in
-  `docs/export-data-dictionary.md`) and the one-click **coach report**
-  (self-contained HTML, A4 print layout — Ctrl+P gives the PDF)
+- Exports: the 81-column **season CSV** (the last five columns split shots and
+  goals by tagged situation — set piece, penalty, untagged; the last two
+  count presses and press wins **linked to a tagged loss** — the event-link
+  family; documented in `docs/export-data-dictionary.md`) and the one-click
+  **coach report** (self-contained HTML, A4 print layout — Ctrl+P gives the
+  PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 65 suites, every suite green
+- An automated **regression battery** — 67 suites, every suite green
   before anything merges
 
 ## Requirements
@@ -168,6 +170,13 @@ that's the file to extend.
   family over events carrying both a start and an end location — they
   never replace the analyst-judgment subtype counts (metric spec §1.3),
   and line-breaking passes stay NOT-COMPUTABLE (no opponent structure)
+- Press links are stored data, auto-filled at tagging: Press / Press Win /
+  Recovery / Interception link to the most recent tagged Turnover in the
+  same half within the session's auto-link window (Match setup → Tagging
+  options; default 10s, 0 disables). The linked press metrics name their
+  universe ("of presses linked to a tagged loss") and never guess at
+  untagged losses; a link can be unlinked in the event's detail panel but
+  never typed by hand
 - Custom tags support single-digit shortcut keys (0–9)
 - K1 hotkey tagging is OFF by default (F9 or the ⌨ Hotkeys button). While
   K1 is ON, the digit keys 1–0 no longer fire tags directly (they type the

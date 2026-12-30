@@ -207,9 +207,13 @@ delete LEGACY_V4_SESSION.matchRoster;
   {
     ok('R3-W1: index.html loads roster.js BEFORE renderer.js (script order)',
       /<script src="integrity\.js"><\/script>[\s\S]*?<script src="roster\.js"><\/script>[\s\S]*?<script src="renderer\.js"><\/script>/.test(html));
+    // PIN AMENDMENT (DM-1b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §8.4): both
+    // payload builders additionally carry the session's linkWindowSec (the
+    // auto-link window) after matchRoster — the roster fields themselves are
+    // unchanged.
     ok('R3-W2: renderer persists the roster in BOTH payload builders (manual save + autosave)',
-      /const sessionData = \{ videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster \};/.test(rendererSrc) &&
-      /function buildAutosaveData\(\) \{[\s\S]{0,400}?matchRoster[\s\S]{0,60}?\};/.test(rendererSrc));
+      /const sessionData = \{ videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster, linkWindowSec \};/.test(rendererSrc) &&
+      /function buildAutosaveData\(\) \{[\s\S]{0,500}?matchRoster,[\s\S]{0,220}?linkWindowSec[\s\S]{0,60}?\};/.test(rendererSrc));
     ok('R3-W3: roster counts as autosavable work in hasAutosavableWork',
       rendererSrc.indexOf('function hasAutosavableWork()') > -1 &&
       rendererSrc.indexOf('function hasAutosavableWork()') <

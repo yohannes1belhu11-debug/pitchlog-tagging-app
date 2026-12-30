@@ -460,6 +460,9 @@
   const lineupSlotsEl = document.getElementById('lineupSlots');
   const btnCancelMatchSetup = document.getElementById('btnCancelMatchSetup');
   const btnSaveMatchSetup = document.getElementById('btnSaveMatchSetup');
+  // DM-1b (§8.4): the auto-link window input in the Match setup modal
+  // (Tagging options). A session OPTION, not matchInfo data.
+  const matchLinkWindow = document.getElementById('matchLinkWindow');
 
   // R3-B Stage 1 — Matchday squads modal (our-team panel).
   const btnMatchdaySquad = document.getElementById('btnMatchdaySquad');
@@ -787,6 +790,9 @@
     matchOurScore.value = matchInfo.ourScore ?? '';
     matchOpponentScore.value = matchInfo.opponentScore ?? '';
     matchFormation.value = matchInfo.formation || '';
+    // DM-1b (§8.4): the Tagging options section mirrors the session's
+    // auto-link window (0 = disabled; the placeholder shows the default).
+    if (matchLinkWindow) matchLinkWindow.value = String(linkWindowSec);
     renderLineupSlots(false);
     matchSetupModal.style.display = 'flex';
   }
@@ -811,6 +817,16 @@
     matchInfo.ourScore = matchOurScore.value;
     matchInfo.opponentScore = matchOpponentScore.value;
     matchInfo.formation = matchFormation.value;
+    // DM-1b (§8.4): the auto-link window saves with the match setup (a
+    // session option read from its own input — never matchInfo data). A
+    // finite number passes verbatim (negatives disable, like the module
+    // law); an empty or non-numeric input falls back to the default 10 and
+    // the field is normalized so the panel always shows the live value.
+    if (matchLinkWindow) {
+      const w = Number(matchLinkWindow.value);
+      linkWindowSec = (matchLinkWindow.value.trim() !== '' && isFinite(w)) ? w : LINK_WINDOW_DEFAULT_SEC;
+      matchLinkWindow.value = String(linkWindowSec);
+    }
     renderMatchSummary();
     renderEventList(); // player labels may now show updated starting-XI positions
     closeMatchSetupModal();
@@ -2726,6 +2742,18 @@
     };
   }
 
+  // DM-1b (spec §2.2/§8.4 — PitchLog-DEFERRED-METRICS-v1.0): the session
+  // auto-link window. linkWindowSec is a TOP-LEVEL session field (default
+  // 10; 0 disables auto-fill entirely). Read policy (§8.4): a finite number
+  // passes through verbatim (negatives disable, exactly like the module
+  // law); absent or non-numeric falls back to the default. Carried by the
+  // save and autosave payloads; a fresh session starts at the default.
+  const LINK_WINDOW_DEFAULT_SEC = 10;
+  let linkWindowSec = LINK_WINDOW_DEFAULT_SEC;
+  function readLinkWindowSec(v) {
+    return (typeof v === 'number' && isFinite(v)) ? v : LINK_WINDOW_DEFAULT_SEC;
+  }
+
   // buildEventBase(tag): creates the common event fields shared by instant
   // and interval events. Includes the v3 match-time fields plus the legacy
   // `time` field (aliased to matchTime) for backward compatibility.
@@ -2765,6 +2793,22 @@
     };
   }
 
+  // DM-1b (spec §2.2 + §7.2 ratification): the ONLY writer of the optional
+  // event field relatedEventId. Called at event creation, BEFORE the event
+  // joins the session list (the resolver scans the existing list; the
+  // draft is passed separately). The writer team gate is a CALL-SITE law:
+  // the offer is made only on our-team drafts — the resolver itself is
+  // draft-team-agnostic, so this gate is what keeps opponent-side links
+  // from ever existing in honest data. window.EventLink absent (engine
+  // missing) → capture self-disables (the K1 law); a null offer leaves the
+  // field absent (never written as null).
+  function applyEventAutoLink(event) {
+    if (!window.EventLink || typeof window.EventLink.resolveAutoLink !== 'function') return;
+    if (!event || event.team !== 'our') return;
+    const id = window.EventLink.resolveAutoLink(events, event, linkWindowSec);
+    if (id !== null && id !== undefined) event.relatedEventId = id;
+  }
+
   function finishInterval(tag) {
     const active = activeIntervals[tag.label];
     if (!active) return;
@@ -2799,6 +2843,11 @@
     const event = Object.assign(buildEventBase(tag, anchor), {
       time: startTime, isInterval: true, startTime, endTime, matchTime: startTime
     });
+    // DM-1b (§8.2): NO auto-link hook here — all four press-side labels
+    // (Press / Press Win / Recovery / Interception) are instant tags; the
+    // only interval tag is Possession. If a customized tag library ever
+    // makes a press-side label an interval tag, the hook will not fire for
+    // it (the v1 limit stated in the spec).
     events.push(event);
     events.sort((a, b) => a.time - b.time);
     lastLoggedEventId = event.id;
@@ -2811,6 +2860,10 @@
 
   function logEvent(tag) {
     const event = buildEventBase(tag);
+    // DM-1b (§2.2): the auto-link offer — the only writer of
+    // relatedEventId (the four press-side labels; our-team drafts only,
+    // §7.2). Runs BEFORE the join so the resolver scans the prior events.
+    applyEventAutoLink(event);
     // For goal events, update the live score
     if (tag.label === 'Goal' || tag.label === 'GOAL') {
       if (matchClock.selectedTeam === 'our') {
@@ -3383,10 +3436,30 @@
 
     html += `<div class="detail-group"><span class="detail-group-label">Location</span>${pitchSvgMarkup(ev, tag.endPoint === true)}</div>`;
 
+    // DM-1b (spec §8.3): the stored event link — display + unlink only
+    // (prohibition 2: no manual entry anywhere). Rendered whenever the
+    // event carries the optional relatedEventId, whatever its label; a
+    // dangling id (target not in this session) shows honestly and still
+    // offers unlink. The linked event's identity is display-only.
+    if (ev.relatedEventId !== null && ev.relatedEventId !== undefined) {
+      const linked = events.find((x) => x.id === ev.relatedEventId);
+      let linkedText;
+      if (linked) {
+        const lp = linked.playerId ? resolvePlayer(linked.playerId) : null;
+        linkedText = `${escapeHtml(linked.label)} · ${escapeHtml(formatTimecode(linked.time, true))}` +
+          (lp ? ` · ${escapeHtml(playerChipLabel(lp))}` : '');
+      } else {
+        linkedText = `Linked event not found (id ${escapeHtml(String(ev.relatedEventId))})`;
+      }
+      html += `<div class="detail-group"><span class="detail-group-label">Linked to</span>` +
+        `<div class="detail-chips"><span class="detail-link-summary">${linkedText}</span>` +
+        `<button type="button" class="chip unlink-btn" id="unlinkEventLink">Unlink</button></div></div>`;
+    }
+
     html += `</div>`;
     detailPanel.innerHTML = html;
 
-    detailPanel.querySelectorAll('.chip:not(.pitch-clear-btn)').forEach((chip) => {
+    detailPanel.querySelectorAll('.chip:not(.pitch-clear-btn):not(.unlink-btn)').forEach((chip) => {
       chip.addEventListener('click', () => {
         const kind = chip.dataset.kind;
         if (kind === 'player' || kind === 'playerOff' || kind === 'playerOn') {
@@ -3511,6 +3584,23 @@
       clearBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         ev.location = null;
+        renderDetailPanel();
+        renderEventList();
+        markAutosaveDirty();
+      });
+    }
+
+    // DM-1b (§8.3): unlink — the ONLY edit path for relatedEventId. The
+    // removal is recorded as ABSENCE (delete, §2.1 "int | absent"); the
+    // event keeps every other field. Marks the autosave like every data
+    // mutation. Re-offering a link after unlink is deliberate v1 behavior:
+    // the writer fires at event creation only, so an unlinked event stays
+    // unlinked until a NEW event is tagged.
+    const unlinkBtn = detailPanel.querySelector('#unlinkEventLink');
+    if (unlinkBtn) {
+      unlinkBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        delete ev.relatedEventId;
         renderDetailPanel();
         renderEventList();
         markAutosaveDirty();
@@ -4793,9 +4883,51 @@
       analyticsContentEl.innerHTML = `<div class="event-empty">Analytics engine error: ${escapeHtml(String(err && err.message || err))}</div>`;
       return;
     }
-    analyticsContentEl.innerHTML = buildAnalyticsHtml(A) + buildPassEndSectionHtml();
+    analyticsContentEl.innerHTML = buildAnalyticsHtml(A) + buildPassEndSectionHtml() + buildPressLinkSectionHtml(A);
     lastAnalytics = A;   // cached for the spatial section (filter re-renders)
     renderSpatialSection();
+  }
+
+  // ---------- Press & counter-press — linked section (DM-1b, spec §8.5) --
+  //
+  // The PassEnd pattern: an engine-derived block appended to the analytics
+  // panel. Every count comes from window.EventLink.computePressLinks — the
+  // ONE read-side counter (spec §2.3); the renderer never recomputes, never
+  // re-derives links (prohibition 1). Ratios are derived HERE from the sums
+  // on display (never stored, never averaged); every row names its universe
+  // (P4); the T8 tagged-loss line shows the count every T8-denominated
+  // ratio rests on (the T8 protocol, §2.4); the Context=Counter-press
+  // JUDGMENT count (Level-1 team) sits beside the LINKED count — both
+  // surfaces, never merged (§2.3). M-L2-C2 (Press win ratio, tagged
+  // universe) stays in the Level-2 team table above, unchanged. These are
+  // OUR-side metrics by construction: links exist only where the writer
+  // offered them, and the writer never fires for the opponent side (§7.2)
+  // — so there is no opponent column to render. Engine absent → the honest
+  // note (the K1 law).
+  function buildPressLinkSectionHtml(A) {
+    if (!window.EventLink || typeof window.EventLink.computePressLinks !== 'function') {
+      return '<div class="stats-section-label">Press &amp; counter-press — linked (measured)</div>' +
+        '<div class="event-empty">Event-link engine not loaded (src/event-link.js).</div>';
+    }
+    const L = window.EventLink.computePressLinks(events);
+    const pct = (num, den) => (den > 0 ? Math.round((100 * num) / den) + '%' : '—');
+    const judgment = (A && A.level1 && A.level1.team && A.level1.team.our &&
+      A.level1.team.our.counterPresses && typeof A.level1.team.our.counterPresses.value === 'number')
+      ? A.level1.team.our.counterPresses.value : 0;
+    let html = '<div class="stats-section-label">Press &amp; counter-press — linked (measured)</div>';
+    html += '<div class="an-gates">' +
+      `<div class="an-gate-row">Tagged losses (protocol T8): ${L.taggedLosses} — press-opportunity denominators are tagged losses; their completeness is a tagging-discipline claim, not a data implication</div>` +
+      `<div class="an-gate-row">Judgment — Context=Counter-press presses: ${judgment} · Measured — linked presses: ${L.pressesLinked} (both surfaces, never merged)</div>` +
+      '</div>';
+    html += '<table class="an-table"><thead><tr><th>Metric</th><th>Us</th><th>Universe / envelope</th></tr></thead><tbody>';
+    html += `<tr><td>Press success — linked (M-L2-C3)</td><td class="an-our">${pct(L.pressWinsLinked, L.pressesLinked)}</td>` +
+      `<td>of presses linked to a tagged loss · linked presses ${L.pressesLinked} · linked wins ${L.pressWinsLinked} · unlinked presses ${L.pressesUnlinked}</td></tr>`;
+    html += `<tr><td>Counter-press engagement — linked (M-L2-C4)</td><td class="an-our">${pct(L.pressesLinked, L.taggedLosses)}</td>` +
+      `<td>of tagged losses · linked presses ${L.pressesLinked} · unlinked presses ${L.pressesUnlinked} · tagged losses ${L.taggedLosses}</td></tr>`;
+    html += `<tr><td>Regain-after-loss — linked (M-L2-C5)</td><td class="an-our">${pct(L.regainEventsLinked, L.taggedLosses)}</td>` +
+      `<td>of tagged losses · linked regain events ${L.regainEventsLinked} · tagged losses ${L.taggedLosses}</td></tr>`;
+    html += '</tbody></table>';
+    return html;
   }
 
   // ---------- Pass End-Location section (Stage 8, spec §11) ----------
@@ -6484,7 +6616,12 @@
           eventsByPlayer[pid].push(ev);
         });
       });
-      csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer });
+      // DM-1b (spec §8.6): the linked tail columns need PER-SESSION raw
+      // event arrays (liveness resolves within one session — event ids
+      // restart every session, so the season-wide per-player slices above
+      // would falsely resolve cross-session ids).
+      const eventsBySession = seasonMatches.map((m) => (Array.isArray(m.events) ? m.events : []));
+      csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer, eventsBySession });
     } catch (err) {
       console.error('Season export: export module error', err);
       return { ok: false, toast: label + ' failed: ' + (err && err.message ? err.message : 'export module error') + '.' };
@@ -6578,7 +6715,7 @@
     // schema-v4 field — see src/roster.js). Main stamps __schemaVersion and
     // writes the payload opaquely, so the field persists without any
     // main-process change.
-    const sessionData = { videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster };
+    const sessionData = { videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster, linkWindowSec };
     const result = await window.matchtag.saveSession(sessionData);
     if (!result || result.canceled) return false;
     // Manual save succeeded — the saved file is now the source of truth.
@@ -6686,6 +6823,9 @@
     // normalizer only reads raw.our / raw.opponent). The loaded file is
     // the new source of truth; doLoadSession ends with setClean().
     matchRoster = window.Roster.normalizeMatchRoster(data.matchRoster);
+    // DM-1b (§8.4): restore the auto-link window (finite number verbatim;
+    // absent or non-numeric → the default 10 — never coerced).
+    linkWindowSec = readLinkWindowSec(data.linkWindowSec);
     renderMatchSummary();
 
     // Restore match clock (merged onto blank; stopped on load)
@@ -7111,7 +7251,10 @@
       matchClock,
       // R3-A: the matchday roster is autosaved with the rest of the
       // session (and restored by the recovery path below).
-      matchRoster
+      matchRoster,
+      // DM-1b (§8.4): the auto-link window rides the autosave payload like
+      // every other session-level state.
+      linkWindowSec
     };
   }
 
@@ -7506,6 +7649,9 @@
     // unsaved; markAutosaveDirty() at the end of this function covers the
     // restored roster like every other recovered state.
     matchRoster = window.Roster.normalizeMatchRoster(autosave.matchRoster);
+    // DM-1b (§8.4): restore the auto-link window (same tolerance as the
+    // manual load — absent/non-numeric → the default 10).
+    linkWindowSec = readLinkWindowSec(autosave.linkWindowSec);
 
     // Restore video (if the path is still valid). loadVideoFromPath will
     // call markAutosaveDirty() + scheduleAutosave() — that's fine, because

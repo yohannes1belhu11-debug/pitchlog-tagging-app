@@ -168,7 +168,9 @@
     'events_1h', 'events_2h', 'events_et1', 'events_et2',
     'state_winning', 'state_drawing', 'state_losing',
     // P3 situation tails (additive counts, summed over SEASON_SUMMARY rows)
-    'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged'
+    'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged',
+    // DM-1b event-link tails (§8.6/§8.7 — additive linked counts only)
+    'presses_linked', 'press_wins_linked'
   ];
 
   const ZONE_COLUMNS = [
@@ -231,7 +233,9 @@
         'own_goals', 'counter_presses', 'progressive_passes',
         'switches_of_play', 'final_third_entries',
         // P3 situation tails
-        'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged']
+        'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged',
+        // DM-1b event-link tails
+        'presses_linked', 'press_wins_linked']
         .forEach((c) => { p[c] = num(cells, idx[c]); });
       p.zones = {};
       ZONE_COLUMNS.forEach((c) => { p.zones[c] = num(cells, idx[c]) || 0; });
@@ -285,7 +289,12 @@
     // count, never a hardcoded era number).
     const hasSituation = typeof idx.shots_set_piece === 'number' &&
       idx.shots_set_piece < parsed.columns;
-    return { matches, tally, players, team, seasonLabel, columns: parsed.columns, hasSituation };
+    // DM-1b (§8.7): does THIS file carry the linked columns? Same
+    // prefix-tolerance pattern as hasSituation.
+    const hasLinks = typeof idx.presses_linked === 'number' &&
+      typeof idx.press_wins_linked === 'number' &&
+      idx.press_wins_linked < parsed.columns;
+    return { matches, tally, players, team, seasonLabel, columns: parsed.columns, hasSituation, hasLinks };
   }
 
   // ---------------------------------------------------------------------------
@@ -307,7 +316,7 @@
   }
 
   function renderReport(data, meta) {
-    const { matches, tally, players, team, seasonLabel, columns, hasSituation } = data;
+    const { matches, tally, players, team, seasonLabel, columns, hasSituation, hasLinks } = data;
     const teamName = meta.team || 'MatchTag';
     const season = meta.season || seasonLabel || '—';
 
@@ -494,6 +503,41 @@
           intCell(penTaken) + ' penalties taken, ' + intCell(penG) + ' scored · ' +
           intCell(untag) + ' without situation tagged — never folded into open play.</p>' +
           (spRows ? '<div class="tbl-wrap"><table><tr><th>Player</th><th>SP shots</th><th>SP goals</th><th>Pens taken</th><th>Pens scored</th></tr>' + spRows + '</table></div>' : '') +
+          '</div>\n';
+      })() +
+
+      // DM-1b (PitchLog-DEFERRED-METRICS-v1.0 §8.7): the press &
+      // counter-press LINKED section. Sums of the two additive linked
+      // columns; the Press-success-linked ratio computed from those sums
+      // and labelled with its universe; the judgment/measured pair
+      // (counter_presses beside presses_linked — both surfaces, never
+      // merged); the T8 tagged-loss context (the exported Turnovers sum,
+      // labelled — never a denominator). The tagged-loss-denominated
+      // ratios (Counter-press engagement / Regain-after-loss) are
+      // DELIBERATELY OMITTED: the report's own law ("team-level rates that
+      // would need unexported numerators are deliberately omitted")
+      // applies — the exact own-team tagged-loss denominator is not
+      // exported (player rows exclude unattributed own-team turnovers and
+      // are not team-partitioned). Legacy exports without the columns
+      // degrade exactly like the set-piece section.
+      (function () {
+        if (hasLinks === false) {
+          return '<div class="section"><h2>Press &amp; counter-press — linked</h2>' +
+            '<p class="dim" style="font-size:11px;margin:4px 0">No linked-press data: the linked columns are not in this export — re-export from the Season view to include them.</p></div>\n';
+        }
+        const pl = team.presses_linked, pwl = team.press_wins_linked;
+        const succ = (pl > 0) ? Math.round((100 * pwl) / pl) : null;
+        const unlinked = team.presses - pl;
+        return '<div class="section"><h2>Press &amp; counter-press — linked</h2>' +
+          '<p class="dim" style="font-size:11px;margin:4px 0">From stored event links (auto-filled at tagging; protocol T8 — tag every loss as Turnover): ' +
+          intCell(pl) + ' linked presses · ' + intCell(pwl) + ' linked press wins · ' +
+          intCell(unlinked) + ' presses not linked · ' + intCell(team.turnovers) + ' Turnovers by exported players (tagged-loss context, T8).</p>' +
+          '<p class="dim" style="font-size:11px;margin:4px 0">Press success — linked: ' +
+          (succ === null ? '—' : succ + '%') +
+          ' (of presses linked to a tagged loss — sums of the linked columns; the tagged-universe Press win ratio stays in the work-rate table).' +
+          ' Judgment — Context=Counter-press presses: ' + intCell(team.counter_presses) +
+          ' · Measured — presses linked to a tagged loss: ' + intCell(pl) + ' (both surfaces, never merged).</p>' +
+          '<p class="dim" style="font-size:11px;margin:4px 0">Counter-press engagement and regain-after-loss ratios are deliberately omitted: the exact own-team tagged-loss denominator is not exported (unattributed losses and team attribution are outside the per-player rows).</p>' +
           '</div>\n';
       })() +
 

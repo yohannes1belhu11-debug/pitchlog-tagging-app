@@ -118,8 +118,13 @@ ok('ELM-0.2 resolveAutoLink exported as a function',
   HAS && typeof EL.resolveAutoLink === 'function');
 ok('ELM-0.3 computePressLinks exported as a function',
   HAS && typeof EL.computePressLinks === 'function');
-ok('ELM-0.4 module surface is exactly the two functions (no extra state)',
-  HAS && JSON.stringify(Object.keys(EL).sort()) === '["computePressLinks","resolveAutoLink"]');
+// PIN AMENDMENT (DM-1b, 2026-12-30 — spec §8.1): the surface gains the
+// by-player projection computePressLinksByPlayer (the architect hooks stage;
+// the same counter's per-player view — season CSV consumption). The
+// three-function surface is the DM-1b+ shape; computePressLinks' five-field
+// shape is UNCHANGED (pinned below).
+ok('ELM-0.4 module surface is exactly the three functions (no extra state)',
+  HAS && JSON.stringify(Object.keys(EL).sort()) === '["computePressLinks","computePressLinksByPlayer","resolveAutoLink"]');
 ok('ELM-0.5 no DOM access in the source (pure module: no document., no querySelector, no addEventListener)',
   moduleSrc.length > 0 &&
   moduleSrc.indexOf('document.') === -1 &&

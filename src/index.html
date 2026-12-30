@@ -543,6 +543,15 @@
       </label>
       <div id="lineupSlots" class="lineup-slots"></div>
 
+      <!-- DM-1b (PitchLog-DEFERRED-METRICS-v1.0 §8.4): the session tagging
+           option — the auto-link window. A session OPTION (top-level
+           linkWindowSec), not matchInfo data. -->
+      <div class="match-setup-section-label">Tagging options</div>
+      <label>Auto-link window (seconds)
+        <input id="matchLinkWindow" type="number" min="0" step="1" placeholder="10" />
+      </label>
+      <p class="modal-note">Press, Press Win, Recovery and Interception are auto-linked to the most recent tagged Turnover in the same half within this many match seconds (default 10). 0 disables auto-linking; a linked event can always be unlinked in its detail panel.</p>
+
       <div class="modal-actions">
         <button id="btnCancelMatchSetup" class="btn btn-ghost">Cancel</button>
         <button id="btnSaveMatchSetup" class="btn btn-accent">Save</button>

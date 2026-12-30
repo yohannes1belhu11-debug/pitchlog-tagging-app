@@ -491,9 +491,10 @@ let seasonCsv = '', seasonPlayerCsv = '', stdCsv = '', fullCsv = '', clipCsv = '
   // 36→41 — the end-location tail columns append; prefix/contract pins stay.
   const SC = win.SeasonCsvEngine;
   // P3-situation-tail amendment: 74 → 79 — the five situation tail columns append.
-ok('F14: season player export: exact PSD-V2 header + Stage 8 tail + D3 duel tail + W2-a big-chance tail + W2-c own-goal tail + W2-b counter-press tail + W2-d minutes tail + P3 situation tail (79 columns, contract intact) + well-formed rows',
+  // PIN AMENDMENT (DM-1b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §8.6): 79 → 81 — the two event-link tail columns append.
+ok('F14: season player export: exact PSD-V2 header + Stage 8 tail + D3 duel tail + W2-a big-chance tail + W2-c own-goal tail + W2-b counter-press tail + W2-d minutes tail + P3 situation tail + DM-1b event-link tail (81 columns, contract intact) + well-formed rows',
     spLines[0] === (SC ? SC.COLUMNS.join(',') : '') &&
-      spLines.slice(1).every((l) => parseCsvLine(l).length === 79),
+      spLines.slice(1).every((l) => parseCsvLine(l).length === 81),
     'header ok=' + (spLines[0] === (SC ? SC.COLUMNS.join(',') : '')) + ' rows=' + (spLines.length - 1));
 
   // --- Standard export keeps LIVE-squad resolution (behavior unchanged) ---
@@ -615,7 +616,7 @@ console.log('\n== Dictionary contract — docs/export-data-dictionary.md ==');
     namesOf(byExport['match-events-full-analysis']) === headerOf(fullCsv));
   ok('D5: dictionary season-events columns == real season-events header',
     namesOf(byExport['season-events']) === headerOf(seasonCsv));
-  ok('D6: dictionary season-player columns == real export header (63 + Stage 8 tail + D3 duel tail + W2-a big-chance tail + W2-c own-goal tail + W2-b counter-press tail = 73)',
+  ok('D6: dictionary season-player columns == real export header (63 + Stage 8 tail + D3 duel tail + W2-a/W2-c/W2-b tails + W2-d minutes + P3 situation tails + DM-1b event-link tails = 81)',
     namesOf(byExport['season-player']) === headerOf(seasonPlayerCsv),
     'dictCols=' + (byExport['season-player'] ? byExport['season-player'].columns.length : 0));
   ok('D7: dictionary clip_playlist columns == real clip CSV header',

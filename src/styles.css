@@ -1902,6 +1902,16 @@ body.pitch-dock-dragging {
   font-size: 10.5px;
 }
 
+/* DM-1b (PitchLog-DEFERRED-METRICS-v1.0 §8.3): the stored-link summary chip
+   in the detail panel's "Linked to" group — display-only text beside the
+   Unlink chip (no manual entry control anywhere). */
+.detail-link-summary {
+  font-size: 11.5px;
+  color: var(--text);
+  align-self: center;
+  padding: 3px 2px;
+}
+
 .timing-controls {
   display: flex;
   align-items: center;

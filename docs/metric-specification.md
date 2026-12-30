@@ -747,6 +747,24 @@ Derived from raw events. Ratios follow P5 (null when denominator 0) and P4 (miss
 **Data Requirement:** both labels tagged under a consistent protocol (T7: a Press is logged for each pressing action; a Press Win for each judged success).
 **Confidence / Limitation:** valid only under protocol T7; if the analyst logs Press Wins without corresponding Press events the ratio is meaningless — audit X4 flags when PressWins > Presses or when either count is zero while the other is not. **This is not "pressing success vs opportunities"** (NC-12).
 
+#### M-L2-C3 Press success — linked (DM-1b, PitchLog-EVENT-LINKAGE-v1.0)
+
+**Definition:** Press Wins carrying a live stored `relatedEventId` ÷ Presses carrying a live stored `relatedEventId`.
+**Universe / envelope:** the LINKED universe — only press-side events auto-linked to a tagged loss (same period, within the session's link window, default 10s) or unlinked by the analyst; the envelope reports linked presses, linked wins, and unlinked presses. Every ratio names its universe ("of presses linked to a tagged loss"); nothing outside the universe is zero-filled (P4).
+**Confidence / Limitation:** depends on protocol T8 (exhaustive loss tagging) for the tagged-loss denominator family; every surface showing a T8-denominated ratio displays the tagged-loss count it rests on. Computed by the ONE counter (`computePressLinks`, src/event-link.js) — the reader never re-derives links (no τ heuristic at read time).
+
+#### M-L2-C4 Counter-press engagement — linked (DM-1b)
+
+**Definition:** Presses with a live stored link ÷ own-team Turnovers (tagged losses).
+**Universe / envelope:** the tagged-loss universe (T8); the envelope reports linked presses, unlinked presses, and the tagged-loss total. "Losses with no press linked" is NOT derivable from the counter's five pinned sums and is never shown (no fabricated figures).
+**Confidence / Limitation:** a tagging-discipline claim, not a data implication (T8); the Context=Counter-press JUDGMENT count (M-L2-B6, schema v8) stays beside this metric — both surfaces, never merged (the §8.3 independence law).
+
+#### M-L2-C5 Regain-after-loss — linked (DM-1b)
+
+**Definition:** Recovery/Interception EVENTS carrying a live stored link ÷ own-team Turnovers.
+**Universe / envelope:** labelled ball-winning events, not possession episodes — two linked ball-winning events after one loss count as two (the §8.3 law extended); the envelope carries the event counts and the tagged-loss total.
+**Confidence / Limitation:** same T8 law; ball-winning events are counted as tagged, independent of Press Win protocol (T7 clause 3).
+
 #### M-L2-E1 Located-Event Share
 
 **Definition:** share of events (per label) that have a location.
@@ -898,7 +916,7 @@ Each entry: why it fails, what data is needed, whether it could reasonably be ad
 
 **NC-8 Progressive distance / line-breaking passes.** Why: pass end location and opponent block positions are absent; the `Progressive` subtype is an analyst judgment, not a measured displacement. Needed: pass end-locations (progressive distance); opponent line data (line-breaks). Later: progressive distance feasible with end-locations; line-breaks additionally need opponent structure data (hard). **Stage 8 application (V6.0):** the pass end-location fields (schema v5, optional event field `endLocation`) are specified in `docs/pass-endlocation-specification.md` — measured progressive distance (`dx ≥ 0.25` toward the target goal under T2), switches of play by channel pair (NC-7), and final-third entries via pass (NC-6), each with completeness envelopes. The NOT-COMPUTABLE status of NC-6/7/8 lifts at that specification's implementation commit, not by this note; until then §7 and Appendix A remain accurate. The §1.3 subtype axis is untouched — the M-B5–B8 limitation note stands for subtype-based metrics. Line-breaking passes remain NOT-COMPUTABLE (no opponent structure data; none is invented).
 
-**NC-9 Counter-press actions (as a distinct metric).** Why: distinguishing a counter-press from an organised press requires time-since-possession-loss, which requires exhaustive possession loss tagging (Turnover is optional and unlinked). The heuristic "Press within 10s of our Turnover" is definable but is complete only if every relevant turnover is tagged — it would silently miss counter-presses after untagged losses. Needed: either a `Context: Counter-press` qualifier on Press, or an exhaustive turnover/possession stream. Later: the qualifier is a trivial taxonomy addition (recommended in §8.5); not in this spec.
+**NC-9 Counter-press actions (as a distinct metric).** Why: distinguishing a counter-press from an organised press requires time-since-possession-loss, which requires exhaustive possession loss tagging (Turnover is optional and unlinked). The heuristic "Press within 10s of our Turnover" is definable but is complete only if every relevant turnover is tagged — it would silently miss counter-presses after untagged losses. Needed: either a `Context: Counter-press` qualifier on Press, or an exhaustive turnover/possession stream. Later: the qualifier is a trivial taxonomy addition (recommended in §8.5); not in this spec. **DM-1 AMENDMENT (2026-12-30, PitchLog-DEFERRED-METRICS-v1.0): the ratio is NO LONGER deferred for the LINKED universe** — the stored `relatedEventId` (schema v9, auto-filled at tag, unlink-only) makes the linked families (M-L2-C3/C4/C5) honest, and the Context qualifier (W2-b) carries the judgment count. The READ-SIDE τ HEURISTIC REMAINS FORBIDDEN — links are stored data, never re-derived at read time (the rejection of the heuristic as a metric stands).
 
 **AMENDMENT (W2-b, 2026-12-20 \u2014 PitchLog-PRESS-CONTEXT-v1.0):** the qualifier recommended here has been applied as schema v8: `Press` now ships with the single-select qualifier group `Context: {Set press, Counter-press, Rest-defence}` (migration additive-only; historical presses without a Context value stay UNKNOWN and are never counted). **Counter-presses** are now countable as a distinct class (analytics row + season-export `counter_presses` column), giving this metric its numerator and a crude total-presses comparator. The SUCCESS RATIO itself remains deferred exactly as this entry ruled: the opportunity denominator (time-since-possession-loss / exhaustive turnover tagging) still does not exist, and per P10 a heuristic proxy would silently miss counter-presses after untagged losses while looking exact.
 
@@ -906,7 +924,7 @@ Each entry: why it fails, what data is needed, whether it could reasonably be ad
 
 **NC-11 Duel wins / duel losses / duel success %.** Why: `Duel` is a flat tag with no outcome. Needed: a subtype (`Won`/`Lost`) or outcome qualifier on Duel. Later: trivial taxonomy addition (recommended §14); not in this spec.
 
-**NC-12 Pressing success vs total press opportunities.** Why: the denominator would be the number of *occasions* the opponent received the ball under pressable conditions — no such segmentation exists. Needed: exhaustive opponent possession receipt data. Later: not realistically within manual event tagging.
+**NC-12 Pressing success vs total press opportunities.** Why: the denominator would be the number of *occasions* the opponent received the ball under pressable conditions — no such segmentation exists. Needed: exhaustive opponent possession receipt data. Later: not realistically within manual event tagging. **RE-AFFIRMED (2026-12-30, PitchLog-DEFERRED-METRICS-v1.0): rejected forever for this product class** — the DM-1 linked universe (tagged losses, envelope-stated) is the honest replacement; no opponent-receipt denominator is ever fabricated.
 
 **NC-13 Player minutes played / player per-90.** Why: playing time intervals require player-on/off times with reliable match end; PitchLog has startingXI (no time), Sub events (times, but no red-card/injury interruptions, no opponent subs unless tagged, no auto end-of-match attribution). A derived estimate would look exact while being wrong — rejected per P10. Needed: event-linked on/off (Sub already carries time) **plus** a reliable full-time marker **plus** a sendings-off convention. Later: feasible with modest additions; until then player metrics are counts and ratios, not rates.
 
@@ -961,7 +979,13 @@ For pressing metrics to be comparable, the operator commits to:
 3. `Recovery`/`Interception` tagged when possession is actually regained (independent of Press Win);
 4. `Turnover` tagged with team = the team that lost the ball.
 
+### 8.4b Tagging protocol T8 — exhaustive loss tagging (DM-1b, PitchLog-EVENT-LINKAGE-v1.0, 2026-12-30)
+
+Tag every loss of possession as `Turnover` (one tap — it is on QUICK_TAGS). Press-opportunity denominators are TAGGED losses; their completeness is a tagging-discipline claim, not a data implication. Every surface showing a T8-denominated ratio displays the tagged-loss count it rests on. T7 is unchanged.
+
 ### 8.5 Minimum additional tagging needed (recommendation only — NOT part of this spec)
+
+**DM-1 AMENDMENT NOTE (2026-12-30, PitchLog-DEFERRED-METRICS-v1.0):** BOTH options have now landed, in their honest forms. Option A's Context qualifier shipped as W2-b (schema v8 — `Context: {Set press, Counter-press, Rest-defence}`, the JUDGMENT count); Option B shipped as the DM-1 event linkage (schema v9 — the optional `relatedEventId`, auto-filled at tag within the session's link window, unlink-only; the stored link is the truth and the reader NEVER re-derives it — the read-side τ heuristic remains forbidden forever, NC-9). The linked metric family (M-L2-C3/C4/C5) is defined at M-L2-C2 above.
 
 Option A (cheapest, keeps flat UX): add a qualifier group to `Press` — `Context: {Set press, Counter-press, Rest-defence}` — one extra chip; makes counter-press a Level 1 count and removes NC-9. Optionally later add `Outcome: {Won, Lost}` which would make `Press Win` redundant.
 Option B (stronger, more invasive): add a `relatedEventId` field linking a Press Win (and optionally a Press) to the originating Turnover/Possession — enables trigger and counter-press metrics without new operator habits (auto-fill on tag), but changes the data model.

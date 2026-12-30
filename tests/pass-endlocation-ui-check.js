@@ -331,8 +331,11 @@ section('CX — CSV tail-append columns (executed via boot + real export builder
     ok('CX10 dictionary season-events block ends with the same three tail columns',
       namesOf(byExport['season-events']).endsWith(',end_location_zone,end_location_x,end_location_y'), '');
     // P3-situation-tail amendment: the block now ends with the P3 situation tail columns.
-ok('CX11 dictionary season-player block ends with the Stage 8 + D3 + W2 + P3 tail columns',
-      namesOf(byExport['season-player']).endsWith(',final_third_entries,duels_won,duels_lost,duel_success_pct,big_chances,own_goals,counter_presses,minutes,shots_set_piece,goals_set_piece,shots_penalty,goals_penalty,situation_untagged'), '');
+// PIN AMENDMENT (DM-1b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §8.6): the
+// dictionary's season-player block now ends with the two event-link tail
+// columns after the P3 situation tails (79 → 81).
+ok('CX11 dictionary season-player block ends with the Stage 8 + D3 + W2 + P3 + DM-1b event-link tail columns',
+      namesOf(byExport['season-player']).endsWith(',final_third_entries,duels_won,duels_lost,duel_success_pct,big_chances,own_goals,counter_presses,minutes,shots_set_piece,goals_set_piece,shots_penalty,goals_penalty,situation_untagged,presses_linked,press_wins_linked'), '');
   })().catch((e) => { ok('CX-boot', false, String(e && e.message)); }));
 }
 

@@ -86,6 +86,15 @@ then `npm install` and `npm start` in the project folder.
   can carry both a start and an end location on the little pitch —
   end-first entry is supported (the end stores and draws once a start
   exists).
+- **Press, Press Win, Recovery and Interception auto-link** to the most
+  recent tagged **Turnover** in the same half within the auto-link window
+  (default 10 match seconds — change it in **Match setup → Tagging
+  options**; 0 switches auto-linking off). The link is stored on the
+  event and shows in its detail panel as a "Linked to" line — one tap on
+  **Unlink** removes it (you can never type a link by hand). The press
+  metrics that use links always say so: "of presses linked to a tagged
+  loss". Tag every loss as Turnover (protocol T8) and the linked family
+  is honest about exactly what was tagged.
 - Every event lands in the **log** below the video: click a row to jump
   the video there, ✕ to delete it. Sub events ask for the player off and
   the player on — that pairing is what the minutes engine later reads.
@@ -177,10 +186,13 @@ them:
   engine that renders the season totals — a session whose opponent
   name was never filled in groups under "(no opponent)", never hidden.
   Switch back to "All opponents" for the full picture.
-- **Export CSV** — the 79-column season export (per player per match
-  plus a SEASON_SUMMARY row per player). The last five columns split shots
-  and goals by tagged situation — set piece, penalty, and untagged — and
-  untagged events are never folded into open play. Every column is
+- **Export CSV** — the 81-column season export (per player per match
+  plus a SEASON_SUMMARY row per player). The last five situation columns
+  split shots and goals by tagged situation — set piece, penalty, and
+  untagged — and untagged events are never folded into open play; the
+  final two columns count **presses linked** and **press wins linked** to
+  a tagged loss (the stored event links; protocol T8 — tag every loss as
+  Turnover). Every column is
   documented in `docs/export-data-dictionary.md`.
 - **Coach report** — one button renders the season report (the same
   engine the command line uses) into a self-contained HTML file and
@@ -189,7 +201,9 @@ them:
   only — starts + sub entries, never unused-squad listings), St, On,
   Off, Min, and the output columns; a Set-piece & penalty output section
   sums the situation columns — set-piece shots and goals with a labelled
-  conversion, penalties taken and scored, and the untagged caveat.
+  conversion, penalties taken and scored, and the untagged caveat; a
+  Press & counter-press — linked section sums the linked columns and
+  states its universe (of presses linked to a tagged loss).
 
 ## 7. Data & backups
 

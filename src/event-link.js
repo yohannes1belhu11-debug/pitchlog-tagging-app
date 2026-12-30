@@ -31,6 +31,10 @@
 //   - No manual relatedEventId entry exists in v1 (prohibition 2): the
 //     resolver output is the only writer, and an auto-filled link may be
 //     unlinked (removed) at the detail panel — recorded as absence.
+//   - DM-1b (spec §8.1): computePressLinksByPlayer is the by-player
+//     projection of the same counter (below) — the season CSV's linked
+//     columns consume it per session; it never recomputes ratios and never
+//     re-derives links.
 //
 // UMD: window.EventLink in the renderer (loads in the MS-W1 chain after
 // season-report.js and before shot-map.js — DM-1a slot amendment; the
@@ -144,8 +148,58 @@
     return out;
   }
 
+  // --- computePressLinksByPlayer --------------------------------------------
+  // DM-1b (spec §8.1 — the architect hooks stage): the BY-PLAYER projection
+  // of the SAME counter (shared liveness law, same module — not a second
+  // implementation). Returns { [playerId]: { pressesLinked, pressWinsLinked } },
+  // keyed by the raw string ev.playerId ONLY; press-side events without a
+  // playerId contribute to the session totals only (computePressLinks),
+  // never to a player row. Liveness resolves within THIS event list — the
+  // caller must pass ONE session's events (event ids restart every session,
+  // so a season-wide slice would falsely resolve cross-session ids). The
+  // counter stays press-side team-agnostic (§7.2 — the writer gate is a
+  // renderer call-site law); counts only, no ratios; pure, deterministic,
+  // never mutates the input.
+  function computePressLinksByPlayer(events) {
+    var out = {};
+    if (!Array.isArray(events)) return out;
+
+    // Same live-target set as computePressLinks: own-team Turnover ids in
+    // this list (strict id matching — a string id is dangling, §7.3).
+    var lossIds = [];
+    for (var i = 0; i < events.length; i++) {
+      if (isOwnTurnover(events[i])) lossIds.push(events[i].id);
+    }
+    function isLive(ev) {
+      var rid = ev.relatedEventId;
+      if (rid === null || rid === undefined) return false;
+      return lossIds.indexOf(rid) !== -1;
+    }
+    function row(pid) {
+      if (!out[pid]) out[pid] = { pressesLinked: 0, pressWinsLinked: 0 };
+      return out[pid];
+    }
+
+    for (var j = 0; j < events.length; j++) {
+      var e = events[j];
+      if (!e || typeof e !== 'object') continue;
+      var label = labelOf(e);
+      if (label !== 'Press' && label !== 'Press Win') continue;
+      if (typeof e.playerId !== 'string' || !e.playerId) continue;
+      // The row exists for EVERY attributed press-side event (a player with
+      // presses but no live link is a measured 0, never an absent row); the
+      // increment happens only when the stored link is live.
+      var r = row(e.playerId);
+      if (!isLive(e)) continue;
+      if (label === 'Press') r.pressesLinked += 1;
+      else r.pressWinsLinked += 1;
+    }
+    return out;
+  }
+
   return {
     resolveAutoLink: resolveAutoLink,
-    computePressLinks: computePressLinks
+    computePressLinks: computePressLinks,
+    computePressLinksByPlayer: computePressLinksByPlayer
   };
 }));

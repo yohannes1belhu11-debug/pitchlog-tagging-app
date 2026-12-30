@@ -30,6 +30,20 @@
 // five cells are EMPTY — never 0-filled (null discipline); with a slice they
 // are measured integers (0 is honest).
 //
+// DM-1b event-link tail (docs/deferred-metrics-specification.md §8.6):
+// presses_linked, press_wins_linked appended after 'situation_untagged'
+// (81 total) — computed by REUSING window.EventLink.computePressLinksByPlayer
+// (the same counter's by-player projection, spec §8.1; never a second
+// implementation). Liveness resolves within ONE session's event list (event
+// ids restart every session), so these cells consume the SEPARATE
+// options.eventsBySession array (one raw event array per session, any order —
+// sums commute) — NOT eventsByPlayer, whose season-wide slices would falsely
+// resolve cross-session ids. Season-pooled on every row (Stage 8 precedent);
+// measured integers with the option + engine present (0 honest — a player
+// with presses and no live link is a measured 0); EMPTY only when the engine
+// or the option is genuinely unavailable (null discipline). ADDITIVE COUNTS
+// ONLY — no ratios ever exported (§2.3).
+//
 // Spec: docs/player-season-data-specification.md (PitchLog-PLAYER-SEASON-SPEC-v1.0-draft, §8.2/§8.4/§8.5)
 //
 // ARCHITECTURE (spec §8.2/§8.3):
@@ -107,7 +121,9 @@
     'final_third_entries', 'duels_won', 'duels_lost', 'duel_success_pct',
     'big_chances', 'own_goals', 'counter_presses', 'minutes',
     'shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty',
-    'situation_untagged'
+    'situation_untagged',
+    // DM-1b event-link tail (§8.6) — additive linked counts only
+    'presses_linked', 'press_wins_linked'
   ];
 
   // csvEscape — behavior-identical to the renderer's exporter (verbatim).
@@ -226,7 +242,7 @@
   // One player×match row (cells in the exact §8.2 order + the Stage 8 tail;
   // not yet escaped). peCells is the Stage 8 four-cell closure for the row's
   // player (engine-derived; see buildSeasonPlayerCsv).
-  function matchRowCells(rec, match, peCells, smCells) {
+  function matchRowCells(rec, match, peCells, smCells, elCells) {
     var r = match && match.result ? match.result : null;
     var cells = [];
     // match context (1–7)
@@ -287,12 +303,16 @@
     // P3 situation tail (75–79) — season-pooled situation counts via the
     // shot map's own counter (see buildSeasonPlayerCsv).
     (smCells || ['', '', '', '', '']).forEach(function (c) { cells.push(c); });
+    // DM-1b event-link tail (80–81) — season-pooled linked counts via the
+    // event-link counter's by-player projection (§8.6; see
+    // buildSeasonPlayerCsv).
+    (elCells || ['', '']).forEach(function (c) { cells.push(c); });
     return cells;
   }
 
   // One SEASON_SUMMARY row per player (cells in the exact §8.2 order + the
   // Stage 8 tail — the season POOLED counts from the player's full slice).
-  function summaryRowCells(p, ps, peCells, smCells) {
+  function summaryRowCells(p, ps, peCells, smCells, elCells) {
     var cells = [];
     // match context: sentinel + empty per-match context columns
     cells.push('SEASON_SUMMARY');
@@ -357,6 +377,9 @@
     // per-player slice the map reads from; untagged never folded into open
     // play).
     (smCells || ['', '', '', '', '']).forEach(function (c) { cells.push(c); });
+    // DM-1b event-link tail (80–81) — SEASON POOLED linked counts (the
+    // per-session by-player accumulation; additive counts only).
+    (elCells || ['', '']).forEach(function (c) { cells.push(c); });
     return cells;
   }
 
@@ -376,6 +399,10 @@
     var matches = Array.isArray(PS.matches) ? PS.matches : [];
     var opts = options || {};
     var eventsByPlayer = opts.eventsByPlayer || null;
+    // DM-1b (§8.6): the per-session raw event arrays — the linked cells'
+    // liveness universe (event ids restart every session; the season-wide
+    // eventsByPlayer slices would falsely resolve cross-session ids).
+    var eventsBySession = Array.isArray(opts.eventsBySession) ? opts.eventsBySession : null;
     var PE = (typeof window !== 'undefined' && window.PassEndEngine && typeof window.PassEndEngine.computePassEndMetrics === 'function')
       ? window.PassEndEngine
       : (function () { try { return require('./pass-endlocation.js'); } catch (e) { return null; } })();
@@ -386,6 +413,38 @@
     var SM = (typeof window !== 'undefined' && window.ShotMapEngine && typeof window.ShotMapEngine.computeSituationCounts === 'function')
       ? window.ShotMapEngine
       : (function () { try { return require('./shot-map.js'); } catch (e) { return null; } })();
+
+    // DM-1b event-link tail: window.EventLink.computePressLinksByPlayer —
+    // the counter's by-player projection (the same liveness law; never a
+    // second implementation). Called ONCE PER SESSION and accumulated per
+    // player across sessions (season-pooled sums).
+    var EL = (typeof window !== 'undefined' && window.EventLink && typeof window.EventLink.computePressLinksByPlayer === 'function')
+      ? window.EventLink
+      : (function () { try { return require('./event-link.js'); } catch (e) { return null; } })();
+
+    var linkAccum = {};
+    if (EL && eventsBySession) {
+      eventsBySession.forEach(function (sessionEvents) {
+        if (!Array.isArray(sessionEvents)) return;
+        var byPlayer = EL.computePressLinksByPlayer(sessionEvents);
+        Object.keys(byPlayer).forEach(function (pid) {
+          if (!linkAccum[pid]) linkAccum[pid] = { pressesLinked: 0, pressWinsLinked: 0 };
+          linkAccum[pid].pressesLinked += byPlayer[pid].pressesLinked;
+          linkAccum[pid].pressWinsLinked += byPlayer[pid].pressWinsLinked;
+        });
+      });
+    }
+
+    // DM-1b two-cell closure for one player: measured integers whenever the
+    // engine + the eventsBySession option are present (a player with no
+    // accumulated row is a measured 0 — they have no live links); EMPTY
+    // cells only when the engine or the option is genuinely unavailable
+    // (null discipline — never 0-filled).
+    function elCellsFor(pid) {
+      if (!EL || !eventsBySession) return ['', ''];
+      var a = linkAccum[pid] || { pressesLinked: 0, pressWinsLinked: 0 };
+      return [fmtInt(a.pressesLinked), fmtInt(a.pressWinsLinked)];
+    }
 
     // P3 five-cell closure for one player (empty only when the engine or the
     // slice option is genuinely unavailable — never 0-filled).
@@ -427,16 +486,17 @@
       if (!p) return;
       var peCells = peCellsFor(pid);
       var smCells = smCellsFor(pid);
+      var elCells = elCellsFor(pid);
       (p.matchRecordIndexes || []).forEach(function (mi) {
         var recs = byMatch[mi] || [];
         for (var i = 0; i < recs.length; i++) {
           if (recs[i].playerId === pid) {
-            rows.push(matchRowCells(recs[i], matches[mi], peCells, smCells).map(csvEscape).join(','));
+            rows.push(matchRowCells(recs[i], matches[mi], peCells, smCells, elCells).map(csvEscape).join(','));
             return;
           }
         }
       });
-      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells, smCells).map(csvEscape).join(','));
+      rows.push(summaryRowCells(p, { _recordsByMatch: byMatch }, peCells, smCells, elCells).map(csvEscape).join(','));
     });
 
     return [COLUMNS.join(',')].concat(rows).join('\n');

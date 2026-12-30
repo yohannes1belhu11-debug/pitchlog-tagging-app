@@ -1090,8 +1090,11 @@ const ROSTER = {
     ok('WS-D1: autosave flush captured a payload',
       !!payload);
     const keys = payload ? Object.keys(payload).sort() : [];
+    // PIN AMENDMENT (DM-1b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §8.4):
+    // linkWindowSec is a legitimate SESSION field (the auto-link window),
+    // carried by the payload builders — workspace state still never enters.
     ok('WS-D2: payload keys are exactly the session shape (no workspace fields)',
-      JSON.stringify(keys) === JSON.stringify(['__savedAt', 'events', 'matchClock', 'matchInfo', 'matchRoster', 'squad', 'tags', 'videoPath']),
+      JSON.stringify(keys) === JSON.stringify(['__savedAt', 'events', 'linkWindowSec', 'matchClock', 'matchInfo', 'matchRoster', 'squad', 'tags', 'videoPath']),
       'keys=' + keys.join(','));
     const mcKeys = payload && payload.matchClock ? Object.keys(payload.matchClock).sort() : [];
     ok('WS-D3: matchClock keeps exactly its historical fields (no topbar/splitter/dock state)',

@@ -73,8 +73,11 @@ const SPEC_COLUMNS = m ? m[1].split(',').map((s) => s.trim()) : [];
 // (docs/duel-metrics-specification.md, PitchLog-DUEL-METRICS-SPEC-v1.0).
 // P3-situation-tail amendment (register P3, set-piece surfaces): 74 → 79 — the five
 // situation columns append (spec §8.2 list + this suite's pins SC-T2.2/2.3/2.6/4.2).
-ok('SC-T2.2 spec column count is 79 (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail + the W2-c own-goal tail + the W2-b counter-press tail + the W2-d minutes tail + the P3 situation tail)', SPEC_COLUMNS.length === 79, 'got ' + SPEC_COLUMNS.length);
-ok('SC-T2.3 module COLUMNS count is 79 (… + the P3 situation tail)', SC && SC.COLUMNS && SC.COLUMNS.length === 79, 'got ' + (SC && SC.COLUMNS ? SC.COLUMNS.length : 'n/a'));
+// PIN AMENDMENT (DM-1b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §8.6):
+// 79 → 81 — the two event-link tail columns append (spec §8.2 list + this
+// suite's pins SC-T2.2/2.3/2.6/4.2; the dictionary's §6 width follows).
+ok('SC-T2.2 spec column count is 81 (63 + the Stage 8 tail + the D3 duel tail + the W2-a big-chance tail + the W2-c own-goal tail + the W2-b counter-press tail + the W2-d minutes tail + the P3 situation tail + the DM-1b event-link tail)', SPEC_COLUMNS.length === 81, 'got ' + SPEC_COLUMNS.length);
+ok('SC-T2.3 module COLUMNS count is 81 (… + the P3 situation tail + the DM-1b event-link tail)', SC && SC.COLUMNS && SC.COLUMNS.length === 81, 'got ' + (SC && SC.COLUMNS ? SC.COLUMNS.length : 'n/a'));
 eq('SC-T2.4 module COLUMNS equal spec list exactly', SC && SC.COLUMNS, SPEC_COLUMNS);
 
 // ---------------------------------------------------------------------------
@@ -298,7 +301,7 @@ ok('SC-T2.5 rendered header row equals COLUMNS join', HEADER === (SC ? SC.COLUMN
 // columns append (docs/pass-endlocation-specification.md §10).
 // D3 §19 delta (spec §19): 67 → 70 — the three duel-outcome tail columns
 // append (docs/duel-metrics-specification.md).
-ok('SC-T2.6 header field count is 79', parseRow(HEADER).length === 79, 'got ' + parseRow(HEADER).length);
+ok('SC-T2.6 header field count is 81', parseRow(HEADER).length === 81, 'got ' + parseRow(HEADER).length);
 
 // FE expected rows: 42 player×match rows (every squad-listed player gets a
 // record in every match: 14 players × 3 matches) + 14 SEASON_SUMMARY rows =
@@ -306,7 +309,7 @@ ok('SC-T2.6 header field count is 79', parseRow(HEADER).length === 79, 'got ' + 
 // player metrics.events and subOn/subOff but NOT in byPeriod/byState/spatial
 // partitions — the oracles below reflect that.
 ok('SC-T4.1 data row count is 56', ROWS.length === 56, 'got ' + ROWS.length);
-ok('SC-T4.2 every data row has 79 cells (… + the P3 situation tail)', PARSED.length > 0 && PARSED.every((r) => r.length === 79));
+ok('SC-T4.2 every data row has 81 cells (… + the P3 situation tail + the DM-1b event-link tail)', PARSED.length > 0 && PARSED.every((r) => r.length === 81));
 
 // Summary rows: one per player, 14 total.
 const summaryRows = PARSED.filter((r) => r[IDX.match_key] === 'SEASON_SUMMARY');
@@ -463,13 +466,13 @@ if (SC && typeof SC.csvEscape === 'function') {
 // ---------------------------------------------------------------------------
 
 if (SC && CSV) {
-  const TAIL = ['shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged'];
-  ok('SC-T15.1 COLUMNS gained the five situation tails',
-    SC.COLUMNS.length === 79 && SC.COLUMNS.slice(74).join(',') === TAIL.join(','),
+  const TAIL = ['shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged', 'presses_linked', 'press_wins_linked'];
+  ok('SC-T15.1 COLUMNS gained the five situation tails + the two DM-1b event-link tails',
+    SC.COLUMNS.length === 81 && SC.COLUMNS.slice(74).join(',') === TAIL.join(','),
     'len=' + SC.COLUMNS.length + ' tail=' + (SC.COLUMNS.slice(74) || []).join(','));
-  ok('SC-T15.2 header line ends with the situation tails',
+  ok('SC-T15.2 header line ends with the situation + event-link tails',
     CSV.split('\n')[0].endsWith(',' + TAIL.join(',')));
-  const EXPECT = { shots_set_piece: '1', goals_set_piece: '0', shots_penalty: '0', goals_penalty: '1', situation_untagged: '1' };
+  const EXPECT = { shots_set_piece: '1', goals_set_piece: '0', shots_penalty: '0', goals_penalty: '1', situation_untagged: '1', presses_linked: '', press_wins_linked: '' };
   const sitEv = (id, label, sit) => ({ id: 900 + id, time: id * 10, label, team: 'our', side: 'for',
     playerId: 'p8', subtype: null, qualifiers: sit ? { Situation: sit } : {} });
   const slice = { p8: [sitEv(1, 'Shot', 'Set piece'), sitEv(2, 'Goal', 'Penalty'), sitEv(3, 'Shot', null)] };
@@ -488,12 +491,25 @@ if (SC && CSV) {
       const row = CSV.split('\n').find((r) => r.split(',')[h.indexOf('player_id')] === 'p8');
       return !!row && TAIL.every((c) => row.split(',')[h.indexOf(c)] === '');
     })());
-  ok('SC-T15.5 empty slice → honest measured zeros',
+  // PIN AMENDMENT (DM-1b, 2026-12-30 — §8.6): the measured-zero law is
+  // per-tail — the situation cells read eventsByPlayer (empty slice → 0);
+  // the linked cells read eventsBySession, which this call does not pass,
+  // so they stay EMPTY (null discipline — never 0-filled without the option).
+  ok('SC-T15.5 empty slice → honest measured zeros (situation cells 0; linked cells EMPTY without eventsBySession)',
     (() => {
       const Z = SC.buildSeasonPlayerCsv(PS_FE, { eventsByPlayer: { p12: [] } });
       const h = Z.split('\n')[0].split(',');
       const row = Z.split('\n').find((r) => r.split(',')[h.indexOf('player_id')] === 'p12');
-      return !!row && TAIL.every((c) => row.split(',')[h.indexOf(c)] === '0');
+      return !!row && ['shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged']
+        .every((c) => row.split(',')[h.indexOf(c)] === '0') &&
+        ['presses_linked', 'press_wins_linked'].every((c) => row.split(',')[h.indexOf(c)] === '');
+    })());
+  ok('SC-T15.7 DM-1b: empty eventsBySession → measured zeros for the linked cells (0 is honest)',
+    (() => {
+      const Z = SC.buildSeasonPlayerCsv(PS_FE, { eventsByPlayer: { p12: [] }, eventsBySession: [[]] });
+      const h = Z.split('\n')[0].split(',');
+      const row = Z.split('\n').find((r) => r.split(',')[h.indexOf('player_id')] === 'p12');
+      return !!row && ['presses_linked', 'press_wins_linked'].every((c) => row.split(',')[h.indexOf(c)] === '0');
     })());
   ok('SC-T15.6 deterministic with situations', SP === SC.buildSeasonPlayerCsv(PS_FE, { eventsByPlayer: slice }));
 }

@@ -176,8 +176,13 @@ section('STATIC — F1.3 wiring (source-level checks)');
   // shared constant (spec §5.2) — that alias is the pinned legal state.
   ok('AS-S16: schema version pinned at v8 (R1 outcome, Stage 8 endLocation, W2-a Chance Size, W2-c Own goal, W2-b Press Context; autosave flow itself unchanged)',
     /CURRENT_SCHEMA_VERSION = SessionSchema\.SESSION_SCHEMA_VERSION/.test(mainSrc));
+  // PIN AMENDMENT (DM-1b, 2026-12-30): the logEvent body gained the auto-link
+  // offer between buildEventBase and events.push (PitchLog-DEFERRED-METRICS-
+  // v1.0 §8.2 — semantics unchanged: the event still joins the list, then the
+  // detail panel opens; the pattern window widens 900 → 1200 chars for the
+  // hook + its comment).
   ok('AS-S17: event creation semantics untouched (logEvent pushes before detail panel)',
-    /function logEvent\(tag\)[\s\S]{0,900}events\.push\(event\)/.test(rendererSrc) &&
+    /function logEvent\(tag\)[\s\S]{0,1200}events\.push\(event\)/.test(rendererSrc) &&
     rendererSrc.indexOf('events.push(event)') < rendererSrc.indexOf('openDetailPanel(tag, event)'));
   ok('AS-S18: save/load flows still funnel through setClean + clearAutosave',
     /setClean\(\);\s*\n\s*await clearAutosave\(\);/.test(rendererSrc) &&
