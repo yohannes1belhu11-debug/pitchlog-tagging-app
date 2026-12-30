@@ -55,7 +55,7 @@ from raw events without reading that spec.
 | 1 | match-events | "Export CSV" click | `match-events_<date>_vs_<opponent>.csv` | event (current match) | 19 |
 | 2 | match-events-full-analysis | "Export CSV" **Shift+Click** | `match-events-full-analysis_<date>_vs_<opponent>.csv` | event (current match) | 36 |
 | 3 | season-events | Season view → "Export season CSV" (`index.html:430`) | `season-events.csv` | event (all loaded season matches) | 20 |
-| 4 | season-player | Season view → "Export player×match CSV" (`index.html:438`) | `season-player.csv` | player×match, plus one SEASON_SUMMARY row per player | 81 |
+| 4 | season-player | Season view → "Export player×match CSV" (`index.html:438`) | `season-player.csv` | player×match, plus one SEASON_SUMMARY row per player | 82 |
 | 5 | clip_playlist | "Export clip playlist" (`index.html:61`) → confirm | `clip_playlist.csv` (+ companion `cut_clips.bat`) | event (current match, as video clips) | 7 |
 
 Filenames are suggestions in the native save dialog — the user picks the real
@@ -247,7 +247,7 @@ when they contain a comma — they never do — so they appear raw.
 
 ---
 
-## 6. season-player — player×match season sheet (81 columns)
+## 6. season-player — player×match season sheet (82 columns)
 
 Full specification: `docs/player-season-data-specification.md` §8.2
 (PSD-V2). One row per player×match (match rows first, in season order) plus
@@ -347,16 +347,17 @@ percentages. `minutes_est` is the season estimated-minutes rollup.
     { "name": "goals_penalty", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Goal-label events with Situation = 'Penalty' (a scored penalty); penalties taken = shots_penalty + goals_penalty" },
     { "name": "situation_untagged", "type": "int", "empty": "engine/slice unavailable (never fabricated)", "notes": "P3 situation tail \u2014 Shot- AND Goal-label events WITHOUT a tagged Situation (mixed, exactly like the shot map's unclassified tally) \u2014 never folded into open play; open play is shots \u2212 set piece \u2212 penalty \u2212 untagged by subtraction" },
     { "name": "presses_linked", "type": "int", "empty": "engine/eventsBySession option unavailable (never fabricated)", "notes": "DM-1b event-link tail \u2014 this player's Press events whose STORED relatedEventId resolves (strictly, never coerced) to an own-team Turnover id in the SAME session; season-pooled on every row (Stage 8 precedent); a measured 0 is honest (presses, none linked); additive count only \u2014 no ratios exported (PitchLog-DEFERRED-METRICS-v1.0 \u00a78.6)" },
-    { "name": "press_wins_linked", "type": "int", "empty": "engine/eventsBySession option unavailable (never fabricated)", "notes": "DM-1b event-link tail \u2014 this player's Press Win events with a live stored link (the same liveness law as presses_linked); season-pooled on every row; additive count only \u2014 no ratios exported" }
+    { "name": "press_wins_linked", "type": "int", "empty": "engine/eventsBySession option unavailable (never fabricated)", "notes": "DM-1b event-link tail \u2014 this player's Press Win events with a live stored link (the same liveness law as presses_linked); season-pooled on every row; additive count only \u2014 no ratios exported" },
+    { "name": "line_breaking_passes", "type": "int", "empty": "player never measurable (no pass with both points against a recorded line in any session) / engine or eventsBySession+linesBySession options unavailable (never fabricated)", "notes": "DM-2b line-break tail (PitchLog-OPPONENT-LINE-v1.0) \u2014 this player's OUR-team passes with both points valid that cross the opponent line RECORDED for that period (location.x <= lineX < endLocation.x; start inclusive, end strict; raw x, never clamped), computed by window.LineBreakEngine.lineBreaksByPlayer per session with that session's opponentLines (linesBySession parallel to eventsBySession); season-pooled on every row; a measured player with no breaking pass is an honest 0, a never-measured player is EMPTY (absent universe); unattributed passes are not in any player cell; additive count only \u2014 no ratios exported" }
 
   ]
 }
 ```
 
 Metric definitions, the null discipline, and the exact column contract
-(the §8.2 list plus the four Stage 8, three D3, four W2, five P3 situation
-and two DM-1b event-link tail columns — the §6 heading and the width table
-above are authoritative) are
+(the §8.2 list plus the four Stage 8, three D3, four W2, five P3 situation,
+two DM-1b event-link tail columns and one DM-2b line-break tail column — the
+§6 heading and the width table above are authoritative) are
 pinned by `docs/player-season-data-specification.md` and
 `tests/season-csv-check.js`; this section mirrors the column list for
 completeness. `state_winning/drawing/losing` columns hold **event counts**

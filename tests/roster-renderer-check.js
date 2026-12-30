@@ -211,9 +211,13 @@ delete LEGACY_V4_SESSION.matchRoster;
     // payload builders additionally carry the session's linkWindowSec (the
     // auto-link window) after matchRoster — the roster fields themselves are
     // unchanged.
+    // PIN AMENDMENT (DM-2b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §10.1): both
+    // payload builders additionally carry the session's opponentLines (the
+    // recorded opponent lines) after linkWindowSec — the roster fields
+    // themselves are unchanged.
     ok('R3-W2: renderer persists the roster in BOTH payload builders (manual save + autosave)',
-      /const sessionData = \{ videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster, linkWindowSec \};/.test(rendererSrc) &&
-      /function buildAutosaveData\(\) \{[\s\S]{0,500}?matchRoster,[\s\S]{0,220}?linkWindowSec[\s\S]{0,60}?\};/.test(rendererSrc));
+      /const sessionData = \{ videoPath: currentVideoPath, tags, events, squad, matchInfo, matchClock, matchRoster, linkWindowSec, opponentLines \};/.test(rendererSrc) &&
+      /function buildAutosaveData\(\) \{[\s\S]{0,500}?matchRoster,[\s\S]{0,220}?linkWindowSec,[\s\S]{0,260}?\};/.test(rendererSrc));
     ok('R3-W3: roster counts as autosavable work in hasAutosavableWork',
       rendererSrc.indexOf('function hasAutosavableWork()') > -1 &&
       rendererSrc.indexOf('function hasAutosavableWork()') <

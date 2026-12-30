@@ -18,6 +18,9 @@
 //          would falsely resolve cross-session ids), season-pooled cells on
 //          every row (Stage 8 precedent), null discipline without the
 //          option, 81-cell rows everywhere.
+//          PIN AMENDMENT (DM-2b, 2026-12-30 — §10.3): the export grew to 82
+//          columns (line_breaking_passes); this suite's linked-cell oracles
+//          read the two cells at 79–81 and the width pins read 82.
 //   ELU-R  the coach-report press section (§8.7): sums of the linked
 //          columns, the Press-success-linked ratio from sums, the
 //          judgment/measured pair (counter_presses beside presses_linked),
@@ -220,16 +223,16 @@ const PS = PSE.computeSeason(JSON.parse(JSON.stringify(SESSIONS)));
 // Part 2 — ELU-C: the season CSV tail (79 → 81, §8.6)
 // ---------------------------------------------------------------------------
 
-ok('ELU-C1.1 COLUMNS count is 81 (79 + presses_linked + press_wins_linked)',
-  SC.COLUMNS.length === 81, 'got ' + SC.COLUMNS.length);
-eq('ELU-C1.2 tail column names + order exact',
-  SC.COLUMNS.slice(79), ['presses_linked', 'press_wins_linked']);
+ok('ELU-C1.1 COLUMNS count is 82 (79 + presses_linked + press_wins_linked + line_breaking_passes — DM-2b amendment, 2026-12-30)',
+  SC.COLUMNS.length === 82, 'got ' + SC.COLUMNS.length);
+eq('ELU-C1.2 tail column names + order exact (the two linked cells read at 79–81)',
+  SC.COLUMNS.slice(79, 81), ['presses_linked', 'press_wins_linked']);
 
 const CSV_WITH = SC.buildSeasonPlayerCsv(PS, { eventsBySession: [sessionA.events, sessionB.events] });
 const lines = CSV_WITH.split('\n');
-ok('ELU-C2.1 header row has 81 cells', lines[0].split(',').length === 81, 'got ' + lines[0].split(',').length);
-ok('ELU-C2.2 every data row has 81 cells',
-  lines.slice(1).every((l) => l.split(',').length === 81),
+ok('ELU-C2.1 header row has 82 cells (DM-2b amendment, 2026-12-30)', lines[0].split(',').length === 82, 'got ' + lines[0].split(',').length);
+ok('ELU-C2.2 every data row has 82 cells',
+  lines.slice(1).every((l) => l.split(',').length === 82),
   'row widths: ' + lines.slice(1).map((l) => l.split(',').length).join(','));
 
 function linkedCells(pid) {
@@ -237,7 +240,7 @@ function linkedCells(pid) {
     const c = l.split(',');
     return c[0] === 'SEASON_SUMMARY' && c[7] === pid;
   });
-  return rows.length === 1 ? rows[0].split(',').slice(79) : null;
+  return rows.length === 1 ? rows[0].split(',').slice(79, 81) : null;
 }
 eq('ELU-C3.1 p2 season cells [1, 1] (A live; B dangling — per-session liveness §8.1)', linkedCells('p2'), ['1', '1']);
 eq('ELU-C3.2 p8 season cells [1, 1] (B live)', linkedCells('p8'), ['1', '1']);
@@ -252,7 +255,7 @@ eq('ELU-C3.4 p4 season cells [0, 0] (no press-side events)', linkedCells('p4'), 
   });
   ok('ELU-C4.1 p2 has match rows', p2Match.length >= 1, 'got ' + p2Match.length);
   ok('ELU-C4.2 every p2 match row carries the season-pooled cells [1, 1]',
-    p2Match.every((l) => l.split(',').slice(79).join(',') === '1,1'));
+    p2Match.every((l) => l.split(',').slice(79, 81).join(',') === '1,1'));
 })();
 
 // Null discipline: without the option the two cells are EMPTY (never 0).
@@ -263,8 +266,8 @@ const CSV_NOOPT = SC.buildSeasonPlayerCsv(PS);
     return c[0] === 'SEASON_SUMMARY' && c[7] === 'p2';
   });
   ok('ELU-C5.1 without eventsBySession the two cells are EMPTY (null discipline)',
-    p2Sum.length === 1 && p2Sum[0].split(',').slice(79).join(',') === ',',
-    'got ' + (p2Sum[0] ? p2Sum[0].split(',').slice(79).join(',') : 'n/a'));
+    p2Sum.length === 1 && p2Sum[0].split(',').slice(79, 81).join(',') === ',',
+    'got ' + (p2Sum[0] ? p2Sum[0].split(',').slice(79, 81).join(',') : 'n/a'));
 })();
 
 // Determinism + immutability (the standing export laws).
@@ -285,7 +288,7 @@ ok('ELU-R1.1 team.presses_linked summed over SEASON_SUMMARY rows', agg.team.pres
 ok('ELU-R1.2 team.press_wins_linked summed', agg.team.press_wins_linked === 2,
   'got ' + agg.team.press_wins_linked);
 ok('ELU-R1.3 per-player linked cells parsed (p2)', agg.players.find((p) => p.id === 'p2').presses_linked === 1);
-ok('ELU-R1.4 hasLinks flag true on the 81-column export', agg.hasLinks === true);
+ok('ELU-R1.4 hasLinks flag true on the 82-column export', agg.hasLinks === true);
 
 const html = SR.renderReport(agg, { team: 'TEST', season: '26/27' });
 ok('ELU-R2.1 the press section heading renders', html.indexOf('Press &amp; counter-press — linked') !== -1);

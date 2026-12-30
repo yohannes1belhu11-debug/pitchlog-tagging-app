@@ -406,6 +406,8 @@ section('CS — season-player CSV header contract (67→70 tail order)');
     const P3_TAIL = ['shots_set_piece', 'goals_set_piece', 'shots_penalty', 'goals_penalty', 'situation_untagged'];
     // PIN AMENDMENT (DM-1b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §8.6): the two event-link tail columns append after the P3 tail (79 → 81).
     const DM1B_TAIL = ['presses_linked', 'press_wins_linked'];
+    // PIN AMENDMENT (DM-2b, 2026-12-30 — PitchLog-DEFERRED-METRICS-v1.0 §10.3): the line_breaking_passes tail column appends after the event-link tails (81 → 82).
+    const DM2B_TAIL = ['line_breaking_passes'];
     const cols = SC.COLUMNS;
     const headOk = JSON.stringify(cols.slice(0, 63)) === JSON.stringify(SPEC63);
     const isPreHook = cols.length === 67 && headOk &&
@@ -440,8 +442,15 @@ section('CS — season-player CSV header contract (67→70 tail order)');
       JSON.stringify(cols.slice(70, 74)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL, W2B_TAIL, W2D_TAIL)) &&
       JSON.stringify(cols.slice(74, 79)) === JSON.stringify(P3_TAIL) &&
       JSON.stringify(cols.slice(79)) === JSON.stringify(DM1B_TAIL);
-    ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state OR the exact 71-column W2-a state OR the exact 72-column W2-c state OR the exact 73-column W2-b state OR the exact 74-column W2-d state OR the exact 79-column P3 situation-tail state OR the exact 81-column DM-1b event-link state (2026-12-30 amendment)',
-      isPreHook || isPostHook || isW2aHook || isW2cHook || isW2bHook || isW2dHook || isP3Hook || isDM1bHook,
+    const isDM2bHook = cols.length === 82 && headOk &&
+      JSON.stringify(cols.slice(63, 67)) === JSON.stringify(STAGE8_TAIL) &&
+      JSON.stringify(cols.slice(67, 70)) === JSON.stringify(D3_TAIL) &&
+      JSON.stringify(cols.slice(70, 74)) === JSON.stringify(W2A_TAIL.concat(W2C_TAIL, W2B_TAIL, W2D_TAIL)) &&
+      JSON.stringify(cols.slice(74, 79)) === JSON.stringify(P3_TAIL) &&
+      JSON.stringify(cols.slice(79, 81)) === JSON.stringify(DM1B_TAIL) &&
+      JSON.stringify(cols.slice(81)) === JSON.stringify(DM2B_TAIL);
+    ok('CS1 header is in a legal state: exact Stage 8 67-column state (pre-hook) OR the exact 70-column D3 state OR the exact 71-column W2-a state OR the exact 72-column W2-c state OR the exact 73-column W2-b state OR the exact 74-column W2-d state OR the exact 79-column P3 situation-tail state OR the exact 81-column DM-1b event-link state OR the exact 82-column DM-2b line-break state (2026-12-30 amendments)',
+      isPreHook || isPostHook || isW2aHook || isW2cHook || isW2bHook || isW2dHook || isP3Hook || isDM1bHook || isDM2bHook,
       'width=' + cols.length + ' tail=' + JSON.stringify(cols.slice(-5)));
     if (isPreHook) {
       console.log('CS-NOTE: pre-hook state live (67 cols) — D3 CSV delta PENDING the architect hook ' +

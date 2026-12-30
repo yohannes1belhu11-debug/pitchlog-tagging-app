@@ -418,11 +418,12 @@ ok('SRC-4o squad table is print-compact (15 columns fit the A4 sheet — P4 fix)
 (function () {
   const lines = csvText.split('\n');
   const h = lines[0].split(',');
-  // PIN AMENDMENT (DM-1b, 2026-12-30 — the two event-link tail columns append
-  // after the situation tail): the legacy fixture now drops SEVEN columns
-  // (situation + event-link tails) to land on the 74-column W2-d-era file —
-  // still strictly BEFORE the situation columns, which is what SRC-7c pins.
-  const cut = h.length - 7;
+  // PIN AMENDMENT (DM-2b, 2026-12-30 — the line-break tail column appends after
+  // the event-link tails): the legacy fixture now drops EIGHT columns
+  // (situation + event-link + line-break tails) to land on the 74-column
+  // W2-d-era file — still strictly BEFORE the situation columns, which is
+  // what SRC-7c pins.
+  const cut = h.length - 8;
   // build the legacy (5-column-shorter) file through the REAL parser + escaper
   // — a naive split(',') would corrupt rows whose cells contain quoted commas.
   const legacy = [h.slice(0, cut).join(',')]
