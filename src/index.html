@@ -842,6 +842,21 @@
        the one index.html position that satisfies §7, the RFU-2d load-order
        pin (pre-existing, unmodified), and the season-csv dependency. -->
   <script src="pass-endlocation.js"></script>
+  <!-- DM-2a Line-Break Engine (docs/deferred-metrics-specification.md,
+       PitchLog-DEFERRED-METRICS-v1.0 §3 — PitchLog-OPPONENT-LINE-v1.0): pure
+       UMD engine computing the recorded-opponent-line line-break counter
+       (computeLineBreaks) and its by-player projection (lineBreaksByPlayer)
+       over the ONE pass classifier — the pass-endlocation engine's pointState,
+       reused read-only (prohibition 4: no second classifier, no label list
+       here). Counts only (no ratios inside); strict finite line liveness,
+       never coerced; disjoint envelope, point problems first; raw x
+       arithmetic, never clamped; K1 null when PassEndEngine is absent.
+       Loaded immediately AFTER pass-endlocation.js (its only dependency)
+       and BEFORE touchline-endlocation.js — the DM-2a slot amendment
+       (MS-W1, NAMED + dated in matchday-squad-ui-check). Its consumers
+       arrive at DM-2b (match-setup line inputs, analytics row, the
+       line_breaking_passes CSV column, coach-report team lines). -->
+  <script src="line-break.js"></script>
   <!-- Touchline End-Location Helper V1 (src/touchline-endlocation.js, task
        D2): the pure law for the touchline pitch end-point lift — the
        letterbox-aware 700x450 click mapping (byte-equivalent to the shared

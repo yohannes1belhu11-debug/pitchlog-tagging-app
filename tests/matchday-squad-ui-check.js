@@ -352,7 +352,17 @@ SESSION_OPP_EVENT_REF.events = [
     // no DOM access); its consumers arrive at DM-1b (renderer auto-fill,
     // detail panel, analytics rows, CSV columns, coach report). NAMED and
     // dated here; behavior of this check otherwise unchanged.
-    ok('MS-W1: script chain unchanged (integrity → roster → tag-core → session-schema → analytics → advantage-engine (W2-e) → analytics-view → player-season → recent-form → pass-endlocation → touchline-endlocation → duel-metrics → season-csv → season-report (P3-4d) → event-link (DM-1a) → shot-map (P3) → opponent-scout (P3) → match-analysis → browser-shim → renderer)',
+    // DM-2a pin amendment (2026-12-30, register DM-2a — PitchLog-DEFERRED-
+    // METRICS-v1.0 §3/§3.1, PitchLog-OPPONENT-LINE-v1.0, dated in-suite per
+    // the house law): 'line-break.js' joins the chain immediately AFTER
+    // pass-endlocation.js (its ONLY dependency — the ONE pass classifier
+    // pointState, consumed read-only) and BEFORE touchline-endlocation.js.
+    // The module is a pure UMD over the engine (no DOM access; K1 null when
+    // PassEndEngine is absent); its consumers arrive at DM-2b (match-setup
+    // line inputs, analytics row, line_breaking_passes CSV column,
+    // coach-report team lines). NAMED and dated here; behavior of this
+    // check otherwise unchanged.
+    ok('MS-W1: script chain unchanged (integrity → roster → tag-core → session-schema → analytics → advantage-engine (W2-e) → analytics-view → player-season → recent-form → pass-endlocation → line-break (DM-2a) → touchline-endlocation → duel-metrics → season-csv → season-report (P3-4d) → event-link (DM-1a) → shot-map (P3) → opponent-scout (P3) → match-analysis → browser-shim → renderer)',
       // K1 delta (2026-12-25, register K1): hotkey-engine.js joins the chain in the
 // standard slot — AFTER the engine family (match-analysis.js) and BEFORE
 // browser-shim.js/renderer.js (same slot law as the other host-API deps).
@@ -360,7 +370,7 @@ SESSION_OPP_EVENT_REF.events = [
 // standard slot — AFTER season-csv.js (it consumes window.SeasonCsvEngine's COLUMNS
 // contract) and BEFORE match-analysis.js/renderer.js (same slot law as the other
 // engine modules; scripts/season-report.js is the CLI shim over the SAME module).
-      JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
+      JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'line-break.js', 'touchline-endlocation.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
 // standard slot — AFTER season-report.js and BEFORE match-analysis.js/renderer.js
 // (same slot law as the other engine modules).
       'season-csv.js', 'season-report.js', 'event-link.js', 'shot-map.js', 'opponent-scout.js', 'match-analysis.js', 'hotkey-engine.js', // W3-a hooks delta (2026-12-28, register W3-a / PR #40 follow-up): help-reference.js joins the chain in the
