@@ -300,6 +300,11 @@
     zoneKeyFor: zoneKeyFor,
     thirdFor: thirdFor,
     channelFor: channelFor,
+    // DM-2a (2026-12-30, PitchLog-DEFERRED-METRICS-v1.0 §3.3 / prohibition 4):
+    // pointState exported for read-only reuse by src/line-break.js — the ONE
+    // pass classifier (the both-points universe). Pure addition; zero
+    // behavior change; the only authorized touch on this file this stage.
+    pointState: pointState,
     PROGRESSIVE_MIN_DX: PROGRESSIVE_MIN_DX,
     VERSION: VERSION,
     SPEC: SPEC
