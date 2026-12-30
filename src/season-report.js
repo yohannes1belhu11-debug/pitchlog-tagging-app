@@ -577,7 +577,7 @@
           return '<p class="dim" style="font-size:11px;margin:4px 0">Line breaks — recorded opponent line: not in this export — record the opponent line in Match setup and re-export from the Season view to include the line_breaking_passes column.</p>\n';
         }
         return '<p class="dim" style="font-size:11px;margin:4px 0">Line breaks — recorded opponent line (measured): ' +
-          intCell(team.line_breaking_passes) + ' line-breaking passes attributed to exported players — measured against the opponent\u2019s line depth as recorded for the whole period (not as it moved within the period; PitchLog-OPPONENT-LINE-v1.0). The coverage envelope (passes with both points · missing a point · periods without a recorded line · started beyond the line) is stated in the app\u2019s match analytics — the export carries counts only; unattributed passes are not in this sum.</p>\n';
+          intCell(team.line_breaking_passes) + ' line-breaking passes attributed to exported players — measured against the opponent\u2019s line depth as recorded for the whole period (not as it moved within the period; PitchLog-OPPONENT-LINE-v1.0). The coverage envelope (passes with both points · tagged events without both points · periods without a recorded line · started beyond the line) is stated in the app\u2019s match analytics — the export carries counts only; unattributed passes are not in this sum.</p>\n';
       })() +
       '</div>\n' +
 

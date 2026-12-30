@@ -5034,7 +5034,7 @@
       '</div>';
     html += '<table class="an-table"><thead><tr><th>Metric</th><th>Us</th><th>Universe / envelope</th></tr></thead><tbody>';
     html += `<tr><td>Line-breaking passes (measured)</td><td class="an-our">${L.lineBreakingPasses}</td>` +
-      `<td>passes with both points ${bothPoints} (measured ${L.passesMeasured} + without a recorded line ${L.passesNoLineForPeriod}) · passes missing a point ${L.passesMissingAPoint} · passes in periods without a recorded line ${L.passesNoLineForPeriod} · started beyond the line ${L.passesStartBeyondLine} (excluded, counted — they did not cross it)</td></tr>`;
+      `<td>passes with both points ${bothPoints} (measured ${L.passesMeasured} + without a recorded line ${L.passesNoLineForPeriod}) · tagged events without both points ${L.passesMissingAPoint} (the measured universe is label-agnostic) · passes in periods without a recorded line ${L.passesNoLineForPeriod} · started beyond the line ${L.passesStartBeyondLine} (excluded, counted — they did not cross it)</td></tr>`;
     html += '</tbody></table>';
     return html;
   }

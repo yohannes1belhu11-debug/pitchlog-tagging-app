@@ -105,8 +105,9 @@ then `npm install` and `npm start` in the project folder.
   (start at-or-behind the line, end beyond it) counts once in the
   **Line breaks — recorded opponent line (measured)** analytics section.
   It compares with the line AS RECORDED for the whole period, not with how
-  the line moved; passes missing a point or playing in a period with no
-  recorded line are counted in the envelope, never guessed into the count.
+  the line moved; tagged events without both points (the measured universe is
+  label-agnostic), or passes in a period with no recorded line, are counted
+  in the envelope, never guessed into the count.
   No line recorded → the section says so and points at Match setup.
 - Every event lands in the **log** below the video: click a row to jump
   the video there, ✕ to delete it. Sub events ask for the player off and

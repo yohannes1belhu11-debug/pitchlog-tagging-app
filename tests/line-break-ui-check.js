@@ -464,8 +464,11 @@ async function uiChecks() {
     /Measured against: 1st half 50% · 2nd half 70%/.test(an8));
   ok('LBU-W8.4 the count row renders the breaking count (1) from the engine',
     an8.indexOf('Line-breaking passes (measured)') !== -1 && /an-our">1</.test(an8));
-  ok('LBU-W8.5 the envelope renders the disjoint sums (both points 2 = measured 2 + no-line 0 · missing a point 1 · started beyond 1)',
-    /passes with both points 2/.test(an8) && /missing a point 1/.test(an8) && /started beyond the line 1/.test(an8) && /without a recorded line 0/.test(an8));
+  // PIN AMENDMENT (DM-2b wording fix, 2026-12-30 — spec §10.7): the missing-point tail's
+  // DISPLAY label is "tagged events without both points" (the counting and the module
+  // field passesMissingAPoint unchanged — the label-agnostic universe law stands).
+  ok('LBU-W8.5 the envelope renders the disjoint sums (both points 2 = measured 2 + no-line 0 · tagged events without both points 1 · started beyond 1)',
+    /passes with both points 2/.test(an8) && /tagged events without both points 1/.test(an8) && /started beyond the line 1/.test(an8) && /without a recorded line 0/.test(an8));
   ok('LBU-W8.6 ours-only label renders (our passes against their line)',
     /Our passes against the opponent/.test(an8));
   ok('LBU-W8.7 no ratio is rendered for the line-break count (counts only, prohibition 5)',
