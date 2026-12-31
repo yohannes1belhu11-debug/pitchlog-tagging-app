@@ -677,6 +677,22 @@
       <div id="seasonShotMapSummary" class="season-shot-map-summary"></div>
       <div id="seasonShotMap" class="season-shot-map"></div>
 
+      <!-- Data-quality panel (fresh-menu item 3, register DQ,
+           docs/data-quality-panel-specification.md,
+           PitchLog-DATA-QUALITY-PANEL-v1.0): one view of what's missing
+           across the loaded matches — unlocated shots (shot/goal events
+           with no usable location), unlinked presses (stored press links
+           that do not resolve), unrecorded opponent lines. Read-only
+           PROJECTION of the existing engines (ShotMapEngine dots,
+           EventLink counter, LineBreakEngine disclosure) — counts only,
+           never fixed here. Self-disabling wiring (the K1 law): engine
+           absent → the honest one-line note, the rest of the view
+           unchanged. -->
+      <div class="season-section-header">
+        <span class="stats-section-label">Data quality</span>
+      </div>
+      <div id="seasonDataQuality" class="season-data-quality"></div>
+
       <div class="modal-actions">
         <!-- Legacy season event-dump export (one row per raw event, 19
              columns). PSD §12.3 default: kept alongside the new player×match
@@ -989,6 +1005,20 @@
        season-view projection) and BEFORE match-analysis.js/renderer.js
        (whose season view consumes window.PlayerProfileEngine). -->
   <script src="player-profile.js"></script>
+  <!-- Data-Quality Panel engine (fresh-menu item 3, "data-quality panel",
+       docs/data-quality-panel-specification.md,
+       PitchLog-DATA-QUALITY-PANEL-v1.0): pure UMD — one view of what's
+       missing across the loaded season matches. A READ-ONLY projection:
+       unlocated shots from ShotMapEngine.computeShotMap's own dots,
+       unlinked presses from EventLink.computePressLinks (the read-side
+       truth), recorded lines from LineBreakEngine.computeLineBreaks'
+       disclosure — counts only, no new metrics, per-engine K1 honesty
+       (an absent engine nulls its dimension, never zeros). Loaded AFTER
+       player-profile.js (the standard season-view projection slot; all
+       three consumed engines load before it) and BEFORE
+       match-analysis.js/renderer.js (whose Season view section consumes
+       window.DataQualityEngine). -->
+  <script src="data-quality.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of
        computeMatchAnalytics output into the match-analysis modal. It defines

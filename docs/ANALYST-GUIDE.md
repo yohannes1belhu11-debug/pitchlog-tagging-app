@@ -248,6 +248,20 @@ them:
   (minutes-quality mix, unlocated events, incomplete records). The team
   label is the same one the coach report reads; unavailable numbers show
   an em-dash, never a guessed zero.
+- **Data quality panel** — below the shot map, one view of what's missing
+  across the loaded matches. Each loaded match gets a row with three
+  cells: **Shots** (how many tagged shots and goals are not placed on the
+  pitch yet, ours / theirs / unattributed), **Presses** (how many Press
+  events carry a stored link that resolves to a tagged loss, and how many
+  are unlinked), and **Lines** (which periods have a recorded opponent
+  line, as percentages — or "not recorded", with how many passes could
+  not be measured because of it). A season totals strip sums the gaps,
+  or says the all-clean sentence when nothing is missing. The panel is
+  read-only — it reports the gaps, it never edits events, links or
+  lines. One fix that arrived with it: a loaded file's recorded opponent
+  lines now reach the season view, so the line-break CSV columns and the
+  report lines populate from the files themselves — record the lines in
+  Match setup before saving, and re-export.
 
 ## 7. Data & backups
 

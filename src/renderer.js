@@ -511,6 +511,7 @@
   const seasonShotMapEl = document.getElementById('seasonShotMap');
   const seasonShotMapOpponentSel = document.getElementById('seasonShotMapOpponent');
   const seasonShotMapSummaryEl = document.getElementById('seasonShotMapSummary');
+  const seasonDataQualityEl = document.getElementById('seasonDataQuality');
   const btnExportSeasonCsv = document.getElementById('btnExportSeasonCsv');
   const btnExportSeasonPlayerCsv = document.getElementById('btnExportSeasonPlayerCsv');
   const btnExportSeasonCoachReport = document.getElementById('btnExportSeasonCoachReport');
@@ -5237,6 +5238,7 @@
         renderSeasonMatchList();
         renderSeasonStats();
         renderSeasonShotMap();
+        renderSeasonDataQuality();
       });
     });
   }
@@ -6102,6 +6104,7 @@
     renderSeasonMatchList();
     renderSeasonStats();
     renderSeasonShotMap();
+    renderSeasonDataQuality();
     seasonModal.style.display = 'flex';
   });
 
@@ -6465,13 +6468,20 @@
         events: Array.isArray(data.events) ? data.events : [],
         tags: Array.isArray(data.tags) ? data.tags : [],
         squad: Array.isArray(data.squad) ? data.squad : [],
-        matchClock: data.matchClock && typeof data.matchClock === 'object' ? data.matchClock : null
+        matchClock: data.matchClock && typeof data.matchClock === 'object' ? data.matchClock : null,
+        // DQ (fresh-menu item 3, spec §5 — the caught wiring gap): the file's
+        // recorded opponent lines ride into the match entry VERBATIM (absent
+        // → null; the counter degrades honestly on dead values). Before this
+        // the loader dropped the field while the DM-2b export wiring read it —
+        // the season line-break surfaces could never populate from files.
+        opponentLines: data.opponentLines !== undefined ? data.opponentLines : null
       });
     });
 
     renderSeasonMatchList();
     renderSeasonStats();
     renderSeasonShotMap();
+    renderSeasonDataQuality();
   });
 
   // ---------- R2-A: CSV export hygiene ----------
@@ -6757,6 +6767,38 @@
     } catch (err) {
       console.error('Season shot map: engine error', err);
       seasonShotMapEl.innerHTML = '<div class="event-empty">Shot map error: ' + escapeHtml(String(err && err.message || err)) + '</div>';
+    }
+  }
+
+  // Data-quality panel (fresh-menu item 3, PitchLog-DATA-QUALITY-PANEL-v1.0):
+  // one view of what's missing across the loaded matches — unlocated shots,
+  // unlinked presses, unrecorded opponent lines. Every number is a tally of
+  // an existing engine's output (window.DataQualityEngine — a projection,
+  // never a second implementation); the panel reports, it never edits. The
+  // K1 self-disabling law: engine absent → the honest one-line note, the
+  // rest of the Season view renders exactly as today.
+  function renderSeasonDataQuality() {
+    if (!seasonDataQualityEl) return;
+    const hasEngine = !!(window.DataQualityEngine &&
+      typeof window.DataQualityEngine.computeDataQuality === 'function' &&
+      typeof window.DataQualityEngine.renderDataQualityPanel === 'function');
+    if (!hasEngine) {
+      seasonDataQualityEl.innerHTML =
+        '<div class="event-empty">Data-quality engine not loaded (src/data-quality.js).</div>';
+      return;
+    }
+    if (seasonMatches.length === 0) {
+      seasonDataQualityEl.innerHTML =
+        '<div class="event-empty">Load one or more match sessions above to see the data-quality view.</div>';
+      return;
+    }
+    try {
+      const model = window.DataQualityEngine.computeDataQuality(seasonMatches);
+      seasonDataQualityEl.innerHTML = window.DataQualityEngine.renderDataQualityPanel(model);
+    } catch (err) {
+      console.error('Season data quality: engine error', err);
+      seasonDataQualityEl.innerHTML =
+        '<div class="event-empty">Data-quality error: ' + escapeHtml(String(err && err.message || err)) + '</div>';
     }
   }
 

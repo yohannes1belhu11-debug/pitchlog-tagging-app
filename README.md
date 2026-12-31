@@ -51,7 +51,14 @@ tag set, so it always matches what you are tagging with.
   match as a self-contained HTML report (line-up with participation and
   sub minutes, per-player output for the match, period / score-state /
   zone splits, the situation tails, data-quality notes; scoped at the
-  source over the one session, never a filtered season)
+  source over the one session, never a filtered season), and a
+  **data-quality panel** — one view of what's missing across the loaded
+  matches: unlocated shots, unlinked presses, and matches without a
+  recorded opponent line, per match and as season totals (every count a
+  projection of the shot-map / event-link / line-break engines —
+  read-only, tallies only, never fixed here; a loaded file's recorded
+  opponent lines now ride into the season view, so the line-break columns
+  and report lines populate from the files themselves)
 - Exports: the 82-column **season CSV** (the last five columns split shots and
   goals by tagged situation — set piece, penalty, untagged; the next two
   count presses and press wins **linked to a tagged loss** — the event-link
@@ -61,7 +68,7 @@ tag set, so it always matches what you are tagging with.
   PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 73 suites, every suite green
+- An automated **regression battery** — 75 suites, every suite green
   before anything merges
 
 ## Requirements
