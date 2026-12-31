@@ -1200,6 +1200,33 @@ body.pitch-dock-dragging {
   stroke-dasharray: 3 2;
 }
 
+/* P5 (register polish row, 2026-12-31): the season modal is a WHITE
+   surface in the default sunlight palette, and the base sm-* markings
+   above were authored as translucent whites — correct ink on the
+   opt-in dark theme's #17181b panel, but white-on-white on the modal's
+   #ffffff panel (lines, area fills, goal frames and the unknown-outcome
+   dots were present in the DOM and tooltips but invisible to the eye).
+   The re-tint is DOUBLY scoped: only inside the season modal
+   (.modal-pitchmap — the shot map's only render surface) and only in the
+   non-dark theme. The base rules stay byte-untouched, so the dark theme
+   keeps its whites. The dashed unknown identity rides the base rule. */
+:root:not([data-theme="dark"]) .modal-pitchmap .sm-line {
+  stroke: #b7bbc2;
+}
+
+:root:not([data-theme="dark"]) .modal-pitchmap .sm-fill {
+  fill: #e2e5e9;
+}
+
+:root:not([data-theme="dark"]) .modal-pitchmap .sm-goal-frame {
+  fill: #c9ced4;
+}
+
+:root:not([data-theme="dark"]) .modal-pitchmap .sm-dot.sm-unknown {
+  fill: #f2f4f6;
+  stroke: #7d8891;
+}
+
 /* P3 set-piece era: a ring marks dots tagged Situation=Set piece; a white
    'P' badge marks Penalty situations. Renders of tagged metadata only. */
 .sm-ring {
