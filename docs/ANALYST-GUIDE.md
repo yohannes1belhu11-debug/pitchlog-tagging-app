@@ -190,6 +190,16 @@ them:
 - **Player season data** — Apps, Starts, Sub apps, Unused, Minutes (with
   quality), and the per-player totals + per-90s.
 - **Recent form** — per-player recent-form detail.
+- **Player profile** — click any player's name in the "Player season
+  data" table to open their card: participation and minutes (with the
+  quality tag), season output and work-rate totals, per-90 values with
+  their universe (reliable minutes only), the tagged-events tally, a
+  match-by-match table (opponent, status, minutes, the key counts), and
+  their own shot map on one pitch. Everything on the card is read from
+  the same season engine the table renders from — a projection, never a
+  second computation; unavailable numbers show an em-dash, never a
+  guessed zero. Close with the button, a click on the backdrop, or
+  Escape.
 - **Shot map** — every tagged Shot and Goal on two mini-pitches, ours
   and theirs, both attacking right. Situation-aware: a yellow ring is a
   set-piece shot, a white **P** badge is a penalty; the tally line

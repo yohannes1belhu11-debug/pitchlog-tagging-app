@@ -38,10 +38,15 @@ tag set, so it always matches what you are tagging with.
   sequences)
 - **Season view**: combine saved sessions into season totals, player
   minutes with quality states, recent form, a situation-aware
-  **shot map** (set-piece rings, penalty badges), and an **opponent filter**
+  **shot map** (set-piece rings, penalty badges), an **opponent filter**
   on the shot map — pick a club and the pitches + a results strip
   (W/D/L, goals for/against) re-scope to that opponent's loaded matches
-  (the return-fixture view)
+  (the return-fixture view), and a **player profile drill-down** — click a
+  player's name in the season table for their card: participation and
+  minutes with quality, season output and work-rate totals, per-90s with
+  their universe, the tagged-events tally, a match-by-match table, and
+  their own shot map (every number a projection of the season engine —
+  read-only, tallies only)
 - Exports: the 82-column **season CSV** (the last five columns split shots and
   goals by tagged situation — set piece, penalty, untagged; the next two
   count presses and press wins **linked to a tagged loss** — the event-link
@@ -51,7 +56,7 @@ tag set, so it always matches what you are tagging with.
   PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 69 suites, every suite green
+- An automated **regression battery** — 71 suites, every suite green
   before anything merges
 
 ## Requirements
