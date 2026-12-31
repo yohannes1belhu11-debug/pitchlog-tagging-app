@@ -701,6 +701,24 @@
     </div>
   </div>
 
+  <!-- Player Profile modal (fresh-menu item 1, "player profile drill-down"):
+       the same overlay / header / Close conventions as the season view
+       modal above — stacked AFTER it in the DOM, so it renders above the
+       season modal while both are open. The body is filled by the
+       renderer from window.PlayerProfileEngine over the SAME PS cache the
+       season view renders from (read-only, reference-only; closes on the
+       Close button, an overlay click, and Escape — both Escape cascade
+       branches, like every modal). -->
+  <div id="playerProfileModal" class="modal-overlay" style="display:none;">
+    <div class="modal modal-playerprofile">
+      <h3>Player profile</h3>
+      <div id="playerProfileBody" class="player-profile-body"></div>
+      <div class="modal-actions">
+        <button id="btnClosePlayerProfile" class="btn btn-ghost">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Stage 4A Match Analysis Dashboard modal (spec §9): same overlay /
        header / Done conventions as the season view modal above. The content
        container is filled by src/match-analysis.js through the renderer's
@@ -944,6 +962,18 @@
        shot-map.js (its dependency) and BEFORE renderer.js (whose Season view
        filter consumes it). -->
   <script src="opponent-scout.js"></script>
+  <!-- Player Profile engine (fresh-menu item 1, "player profile drill-down",
+       docs/player-profile-specification.md, PitchLog-PLAYER-PROFILE-v1.0):
+       pure UMD — projects the SAME Player & Season Core output the season
+       view renders from (PS.players / PS.playerMatchRecords VERBATIM —
+       never recomputed) plus the player's OWN-team shot dots and SVG
+       through ShotMapEngine (one-implementation law; absent engine → the
+       honest no-map note). Read-only, reference-only; the renderer's
+       Season view turns each player row's name into a profile button.
+       Loaded AFTER opponent-scout.js (the standard engine slot — the last
+       season-view projection) and BEFORE match-analysis.js/renderer.js
+       (whose season view consumes window.PlayerProfileEngine). -->
+  <script src="player-profile.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of
        computeMatchAnalytics output into the match-analysis modal. It defines

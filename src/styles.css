@@ -4678,3 +4678,71 @@ body.pitch-dock-dragging {
   font-size: 9.5px;
   color: var(--accent);
 }
+
+/* =============================================================================
+   Player Profile (fresh-menu item 1, "player profile drill-down") — the
+   season-view player rows become clickable and open the profile modal.
+   The modal mirrors .modal-help (the W3-a precedent); the body reuses the
+   season-view sn-* table/note classes the engine's HTML emits, plus the
+   pp-* identity/tally classes. Reference-only — no interactive styling.
+   ============================================================================= */
+.modal-playerprofile {
+  width: 720px;
+  max-width: 92vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+.player-profile-body {
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.sn-player-link {
+  /* a player name that opens the profile — styled as a quiet inline link,
+     never a heavy button (the table stays a table) */
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.sn-player-link:hover,
+.sn-player-link:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+.pp-identity {
+  margin: 4px 0 8px;
+}
+.pp-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.pp-pid {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.pp-variants {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.pp-participation td,
+.pp-participation td + td {
+  width: auto;
+}
+.pp-tally {
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.pp-matches th,
+.pp-matches td {
+  white-space: nowrap;
+}

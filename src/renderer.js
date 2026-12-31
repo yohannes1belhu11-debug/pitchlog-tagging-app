@@ -4447,7 +4447,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) {
-      if (e.key === 'Escape') { hotkeyEngine.cancel(); renderHotkeyBuffer(); closeAddTagModal(); closeClipExportModal(); closeSquadModal(); closePitchMapModal(); closeMatchSetupModal(); closeSeasonModal(); closeMatchdaySquadModal(); closeMatchAnalysisModal(); closeHelpModal(); settleTagConfirm(false); }
+      if (e.key === 'Escape') { hotkeyEngine.cancel(); renderHotkeyBuffer(); closeAddTagModal(); closeClipExportModal(); closeSquadModal(); closePitchMapModal(); closeMatchSetupModal(); closeSeasonModal(); closePlayerProfileModal(); closeMatchdaySquadModal(); closeMatchAnalysisModal(); closeHelpModal(); settleTagConfirm(false); }
       return;
     }
 
@@ -4461,6 +4461,7 @@
       closePitchMapModal();
       closeMatchSetupModal();
       closeSeasonModal();
+      closePlayerProfileModal();
       closeMatchdaySquadModal();
       closeMatchAnalysisModal();
       closeHelpModal();
@@ -5260,6 +5261,7 @@
     seasonStatsContentEl.innerHTML = buildSeasonDataHtml(PS) + buildRecentFormSectionHtml(rfError);
     wireRecentFormPlayerSelect();
     renderRecentFormPlayerDetail();
+    wirePlayerProfileLinks();
   }
 
   // buildSeasonDataHtml(PS): minimal verification UI for the Player & Season
@@ -5388,9 +5390,15 @@
         return String(m.value);
       };
       const nameLabel = escapeHtml(p.name) + (p.number ? ` (${escapeHtml(p.number)})` : '');
+      // Player profile (fresh-menu item 1): with the engine present, the
+      // name cell becomes the profile button (the K1 law — absent engine
+      // renders the plain text, no dead click).
+      const nameCell = playerProfileAvailable()
+        ? `<button class="sn-player-link" data-player-id="${escapeHtml(p.playerId)}" title="Open this player's season profile">${nameLabel}</button>`
+        : nameLabel;
       html += `
         <tr${p.dataQuality.status !== 'VALID' ? ' class="sn-row-partial"' : ''}>
-          <td title="${escapeHtml(p.playerId)}${p.nameVariants.length > 1 ? ' · name varies between matches (flagged)' : ''}">${nameLabel}</td>
+          <td title="${escapeHtml(p.playerId)}${p.nameVariants.length > 1 ? ' · name varies between matches (flagged)' : ''}">${nameCell}</td>
           <td>${p.appearances}</td><td>${p.starts}</td><td>${p.substituteAppearances}</td><td>${p.unusedSubstitutions}</td>
           <td>${mins}</td><td>${seasonQualityTag(p.minutes.quality)}</td>
           <td>${p.totals.goals}</td><td>${p.totals.shots}</td><td>${p.totals.shotsOnTarget}</td><td>${p.totals.chances}</td><td>${p.totals.keyPasses}</td>
@@ -6095,6 +6103,59 @@
   }
 
   btnCloseSeasonModal.addEventListener('click', closeSeasonModal);
+
+  // ---------- Player profile (fresh-menu item 1, "player profile drill-down") ----------
+  // The profile modal is a READ-ONLY projection over the SAME Player &
+  // Season Core output the season view renders from (the PS cache — no
+  // second computeSeason where the cache is fresh) + the player's own-team
+  // shot dots through the ShotMap engine. Reference-only body; every value
+  // in the HTML comes from window.PlayerProfileEngine (escaped inside the
+  // engine — names/opponents/dates are user data). Self-disabling wiring
+  // (the K1 law): engine absent → the table renders plain names (see
+  // buildSeasonDataHtml), nothing here runs.
+  function playerProfileAvailable() {
+    return !!(window.PlayerProfileEngine &&
+      typeof window.PlayerProfileEngine.computePlayerProfile === 'function' &&
+      typeof window.PlayerProfileEngine.renderPlayerProfileHtml === 'function');
+  }
+
+  function wirePlayerProfileLinks() {
+    if (!seasonStatsContentEl) return;
+    seasonStatsContentEl.querySelectorAll('.sn-player-link').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openPlayerProfile(btn.dataset.playerId || '');
+      });
+    });
+  }
+
+  function openPlayerProfile(playerId) {
+    const body = document.getElementById('playerProfileBody');
+    const modal = document.getElementById('playerProfileModal');
+    if (!body || !modal) return;
+    if (!playerProfileAvailable()) return; // the K1 law — never a dead click
+    const PS = seasonPSCacheGet();
+    if (!PS) {
+      body.innerHTML = '<div class="event-empty">Season engine not loaded — no player records to show.</div>';
+    } else {
+      const profile = window.PlayerProfileEngine.computePlayerProfile(seasonMatches, PS, playerId);
+      body.innerHTML = window.PlayerProfileEngine.renderPlayerProfileHtml(profile);
+    }
+    modal.style.display = 'flex';
+  }
+
+  function closePlayerProfileModal() {
+    const modal = document.getElementById('playerProfileModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  const btnClosePlayerProfile = document.getElementById('btnClosePlayerProfile');
+  if (btnClosePlayerProfile) btnClosePlayerProfile.addEventListener('click', closePlayerProfileModal);
+  const playerProfileOverlay = document.getElementById('playerProfileModal');
+  if (playerProfileOverlay) {
+    playerProfileOverlay.addEventListener('click', (e) => {
+      if (e.target === playerProfileOverlay) closePlayerProfileModal();
+    });
+  }
 
   // ---------- Match Analysis Dashboard (Stage 4A wiring + §14.8 retention) ----------
   //

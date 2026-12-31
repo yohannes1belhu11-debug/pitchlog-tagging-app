@@ -291,7 +291,11 @@ const sess2 = mkSession({
     const bh = body.innerHTML;
     ok('PUI-10b hostile name escaped in the modal (&lt;b&gt; present, no raw <b> from it)',
       bh.indexOf('&lt;b&gt;') !== -1 && bh.indexOf('<b>') === -1);
-    ok('PUI-10c hostile quotes escaped', bh.indexOf('&quot;') !== -1);
+    // jsdom's innerHTML getter re-serializes &quot; in TEXT nodes back to '"'
+    // (the entity is only required in attributes) — the honest oracle for the
+    // quote is that the hostile name renders as INTACT TEXT (never markup):
+    ok('PUI-10c hostile name renders as intact text (quote + all)',
+      body.textContent.indexOf('<b>&"X') !== -1);
     clickOn(win, doc.getElementById('btnClosePlayerProfile'));
   } else {
     ok('PUI-10b hostile name escaped in the modal', false, 'no p2 button');
