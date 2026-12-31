@@ -586,6 +586,104 @@ ipcMain.handle('file:exportClipPlaylist', async (_event, { csv, script }) => {
   }
 });
 
+// One-click session archive (fresh-menu item 4, register SA, spec
+// docs/session-archive-specification.md — PitchLog-SESSION-ARCHIVE-v1.0):
+// a dated backup of every loaded session file in one action. The renderer
+// sends the loaded sessions' source paths (the stamps THIS process wrote on
+// load — trust in origin, never in content; every entry is still validated
+// through the shared module's planArchive). Flow: ONE directory picker (the
+// exportClipPlaylist precedent) → a dated archive folder (the module's
+// archiveFolderName law; -2, -3 … when today's folder already exists) →
+// every file copied VERBATIM with fs.promises.copyFile (a byte-for-byte
+// backup of the file as saved — NEVER a re-serialization: recoverable via
+// "Load session" with zero new read-path code, the R2-C-2 .bak
+// recoverability law) → a manifest (the module's buildArchiveManifest
+// shape) mapping every archived name to its source path → the folder opens
+// in the file manager when at least one file copied (the exportReportHtml
+// artifact-opens precedent). Per-file failures never abort the batch (the
+// loadMultipleSessions skip law) and are always reported; nothing the
+// renderer sent is silently dropped. Canceled ⇒ { canceled: true } (silent
+// on the renderer side by law).
+ipcMain.handle('sessions:archive', async (_event, payload) => {
+  // One implementation, two consumers (the session-schema.js precedent):
+  // main requires the SAME pure module the renderer loads.
+  const SessionArchive = require('./session-archive.js');
+
+  const plan = SessionArchive.planArchive(
+    (payload && Array.isArray(payload.files)) ? payload.files : []);
+  if (plan.entries.length === 0) return { canceled: true }; // nothing to archive (the renderer guards; defensive)
+
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose where to save the session archive',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (result.canceled || result.filePaths.length === 0) return { canceled: true };
+
+  const parent = result.filePaths[0];
+  const now = new Date();
+  // The dated folder: the module's naming law; -2, -3 … when today's
+  // folder already exists (bounded; a file squatting on the name counts).
+  let archiveDir = null;
+  for (let attempt = 1; attempt <= 99 && !archiveDir; attempt++) {
+    const candidate = path.join(parent, SessionArchive.archiveFolderName(now, attempt));
+    try {
+      await fs.promises.access(candidate); // exists (file or folder) → try the next suffix
+    } catch (e) {
+      archiveDir = candidate; // free — take it
+    }
+  }
+  if (!archiveDir) {
+    const msg = 'Could not find a free archive folder name in ' + parent + '.';
+    dialog.showErrorBox('Session archive failed', msg);
+    return { canceled: true, error: msg };
+  }
+  try {
+    await fs.promises.mkdir(archiveDir, { recursive: false });
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Could not create the archive folder.';
+    dialog.showErrorBox('Session archive failed', msg);
+    return { canceled: true, error: msg };
+  }
+
+  const archived = [];
+  const failed = [];
+  // Skipped entries (never happens from the real renderer — defensive
+  // honesty): nothing sent is silently dropped; every skip is reported.
+  plan.skipped.forEach((s) => {
+    failed.push({
+      sourcePath: (typeof s.sourcePath === 'string') ? s.sourcePath : String(s.value),
+      reason: s.reason
+    });
+  });
+  for (const entry of plan.entries) {
+    try {
+      await fs.promises.copyFile(entry.sourcePath, path.join(archiveDir, entry.name));
+      archived.push({ sourcePath: entry.sourcePath, name: entry.name });
+    } catch (err) {
+      const reason = (err && err.code === 'ENOENT') ? 'source file not found' : (err && err.message ? err.message : 'could not copy the file');
+      failed.push({ sourcePath: entry.sourcePath, reason });
+    }
+  }
+
+  // The manifest is written AFTER the copies (it records the outcome,
+  // including failures); a write failure never removes the copied files —
+  // it becomes manifestError on the result and the renderer's toast says so.
+  let manifestError = null;
+  try {
+    const manifest = SessionArchive.buildArchiveManifest({ now, archived, failed });
+    await fs.promises.writeFile(path.join(archiveDir, plan.manifestName), JSON.stringify(manifest, null, 2), 'utf-8');
+  } catch (err) {
+    manifestError = err && err.message ? err.message : String(err);
+  }
+
+  if (archived.length > 0) {
+    try { await shell.openPath(archiveDir); } catch (e) { /* best effort — the toast already says where */ }
+  }
+  const out = { canceled: false, dir: archiveDir, archived: archived, failed: failed };
+  if (manifestError) out.manifestError = manifestError;
+  return out;
+});
+
 // Load a previously saved session back in. Runs migrateSessionData() so the
 // renderer always receives data at the current schema version, regardless
 // of which version of MatchTag (or the original unversioned app) saved the file.

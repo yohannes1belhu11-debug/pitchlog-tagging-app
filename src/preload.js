@@ -18,6 +18,14 @@ contextBridge.exposeInMainWorld('matchtag', {
   exportClipPlaylist: (data) => ipcRenderer.invoke('file:exportClipPlaylist', data),
   loadSession: () => ipcRenderer.invoke('file:loadSession'),
   loadMultipleSessions: () => ipcRenderer.invoke('file:loadMultipleSessions'),
+  // One-click session archive (fresh-menu item 4, register SA,
+  // PitchLog-SESSION-ARCHIVE-v1.0): one directory picker → a dated archive
+  // folder → every loaded session file copied VERBATIM + a manifest
+  // (main.js 'sessions:archive'; the copies are never re-serialized).
+  // Payload: { files: [absolute source paths] } — the paths main itself
+  // stamped on load. Result: { canceled: true } (silent by law) or
+  // { canceled: false, dir, archived, failed, manifestError? }.
+  archiveSessions: (payload) => ipcRenderer.invoke('sessions:archive', payload),
   loadSquad: () => ipcRenderer.invoke('squad:load'),
   saveSquad: (squad) => ipcRenderer.invoke('squad:save', squad),
   // R2-E Phase 3: the persistent global tag library (userData/tags.json) —

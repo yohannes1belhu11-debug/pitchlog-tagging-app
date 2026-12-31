@@ -262,19 +262,35 @@ them:
   lines now reach the season view, so the line-break CSV columns and the
   report lines populate from the files themselves — record the lines in
   Match setup before saving, and re-export.
+- **Session archive** — next to "+ Add match session(s)", the **Archive
+  sessions** button copies every loaded session file into one dated
+  backup folder in a single action. Pick a parent folder; the app creates
+  `pitchlog-archive-YYYY-MM-DD` inside it (numbered `-2`, `-3` … when
+  one already exists today), copies each session file **verbatim** — a
+  byte-for-byte backup, never re-saved or migrated — and writes a small
+  manifest (`pitchlog-archive-manifest.json`) mapping every archived
+  file to where it came from (two same-named files from different
+  folders archive as `match.json` and `match-2.json`; the manifest says
+  which is which). The folder opens when the copy finishes, and the
+  toast reports the count honestly — including any file that could not
+  be copied. The original files are never modified; canceling the folder
+  picker does nothing at all.
 
 ## 7. Data & backups
 
 | Thing | Where | Notes |
 | --- | --- | --- |
-| Saved sessions | `.json` files you choose | the season is built from these — back them up |
+| Saved sessions | `.json` files you choose | the season is built from these — back them up (one click: Season view → **Archive sessions**) |
+| Session archives | `pitchlog-archive-<date>/` folders you pick | verbatim copies + a manifest mapping each name to its source |
 | Autosave + squad | app-data folder (`%APPDATA%\<app>`) | `autosave.json`, `squad.json` |
 | Custom tags | tag libraries, saved with sessions | adding your own buttons is fine; canonical labels feed the metrics |
 | CSV exports + reports | wherever you save them | re-generate any time from the sessions |
 
 Sessions carry their schema version; the app migrates older files up the
 ladder automatically when loading (and stamps the session), so archives
-keep working as the app evolves.
+keep working as the app evolves. Archive copies deliberately keep the
+ORIGINAL schema version of each file — a backup of the bytes as saved,
+loadable by "Load session" in any later version.
 
 ## 8. Reference — the tag catalog
 

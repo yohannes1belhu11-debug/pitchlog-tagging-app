@@ -58,7 +58,11 @@ tag set, so it always matches what you are tagging with.
   projection of the shot-map / event-link / line-break engines —
   read-only, tallies only, never fixed here; a loaded file's recorded
   opponent lines now ride into the season view, so the line-break columns
-  and report lines populate from the files themselves)
+  and report lines populate from the files themselves), and a one-click
+  **session archive** — the **Archive sessions** button copies every
+  loaded session file into one dated backup folder (verbatim copies, a
+  manifest mapping each archived name to its source, the folder opens
+  when done; the original files are never modified, never re-serialized)
 - Exports: the 82-column **season CSV** (the last five columns split shots and
   goals by tagged situation — set piece, penalty, untagged; the next two
   count presses and press wins **linked to a tagged loss** — the event-link
@@ -68,7 +72,7 @@ tag set, so it always matches what you are tagging with.
   PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 75 suites, every suite green
+- An automated **regression battery** — 77 suites, every suite green
   before anything merges
 
 ## Requirements

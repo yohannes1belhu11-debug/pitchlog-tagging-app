@@ -506,6 +506,7 @@
   const seasonModal = document.getElementById('seasonModal');
   const btnCloseSeasonModal = document.getElementById('btnCloseSeasonModal');
   const btnAddSeasonMatches = document.getElementById('btnAddSeasonMatches');
+  const btnArchiveSessions = document.getElementById('btnArchiveSessions');
   const seasonMatchListEl = document.getElementById('seasonMatchList');
   const seasonStatsContentEl = document.getElementById('seasonStatsContent');
   const seasonShotMapEl = document.getElementById('seasonShotMap');
@@ -5200,6 +5201,10 @@
 
   function renderSeasonMatchList() {
     seasonPSCache = null; // the match list changed — the PS cache is stale
+    // SA (fresh-menu item 4): the Archive button's visibility follows the
+    // match list AND the wiring (K1 — the update runs at every re-render
+    // site: open, add-matches, remove-match).
+    updateArchiveSessionsButton();
     if (seasonMatches.length === 0) {
       seasonMatchListEl.innerHTML = '<div class="detail-empty-note" style="padding:10px;">No matches loaded yet — click "+ Add match session(s)" and pick one or more saved .json sessions.</div>';
       return;
@@ -6483,6 +6488,64 @@
     renderSeasonShotMap();
     renderSeasonDataQuality();
   });
+
+  // ---------- One-click session archive (fresh-menu item 4, register SA,
+  // docs/session-archive-specification.md — PitchLog-SESSION-ARCHIVE-v1.0) ----------
+  // A dated backup of every loaded session file in one action. The laws:
+  //   - ONE implementation — the gather + the outcome sentence come from
+  //     window.SessionArchive (src/session-archive.js); the folder naming,
+  //     the copy plan and the manifest are the SAME module required by
+  //     main (never re-implemented on this side — the renderer never even
+  //     sees a folder name).
+  //   - K1 self-disabling: the button ships hidden from the markup and is
+  //     revealed only while matches are loaded AND the wiring is present
+  //     (the bridge function + the module functions); an absent bridge or
+  //     module leaves the whole Season view byte-identical.
+  //   - Honest words, counts only; a canceled directory dialog is SILENT
+  //     (the save-flow convention); a bridge throw toasts the original
+  //     message; the original session files are never modified.
+  function sessionArchiveWiringAvailable() {
+    if (!window.matchtag || typeof window.matchtag.archiveSessions !== 'function') return false;
+    return !!(window.SessionArchive &&
+      typeof window.SessionArchive.collectSessionFiles === 'function' &&
+      typeof window.SessionArchive.summarizeOutcome === 'function');
+  }
+
+  function updateArchiveSessionsButton() {
+    if (!btnArchiveSessions) return;
+    btnArchiveSessions.hidden = !(seasonMatches.length > 0 && sessionArchiveWiringAvailable());
+  }
+
+  async function runSessionArchive() {
+    if (!sessionArchiveWiringAvailable()) return; // the K1 law — never a dead click (the button is hidden anyway)
+    let collected;
+    try {
+      collected = window.SessionArchive.collectSessionFiles(seasonMatches);
+    } catch (err) {
+      console.error('Session archive: gather error', err);
+      showAutosaveToast('Session archive failed: ' + (err && err.message ? err.message : String(err)) + '.');
+      return;
+    }
+    if (!collected || !Array.isArray(collected.files) || collected.files.length === 0) {
+      // Defensive honesty (unreachable through the loader — main stamps
+      // every loaded session's sourceFile): no file, no dialog.
+      showAutosaveToast('Session archive: no loaded match has a session file to archive.');
+      return;
+    }
+    let result = null;
+    try {
+      result = await window.matchtag.archiveSessions({ files: collected.files });
+    } catch (err) {
+      showAutosaveToast('Session archive failed: ' + (err && err.message ? err.message : String(err)) + '.');
+      return;
+    }
+    const sentence = window.SessionArchive.summarizeOutcome(result);
+    if (sentence) showAutosaveToast(sentence); // cancel stays silent by law
+  }
+
+  if (btnArchiveSessions) {
+    btnArchiveSessions.addEventListener('click', runSessionArchive);
+  }
 
   // ---------- R2-A: CSV export hygiene ----------
   // Deterministic per-export file names, toast feedback, and empty-export

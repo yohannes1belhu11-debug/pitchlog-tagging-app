@@ -650,6 +650,15 @@
       <div class="season-section-header">
         <span class="stats-section-label">Loaded matches</span>
         <button id="btnAddSeasonMatches" class="btn btn-ghost">+ Add match session(s)</button>
+        <!-- One-click session archive (fresh-menu item 4, register SA,
+             PitchLog-SESSION-ARCHIVE-v1.0): a dated backup of every loaded
+             session file in one action — one directory picker, a dated
+             folder, verbatim copies + a manifest, the folder opens (main.js
+             sessions:archive; the copies are never re-serialized). Hidden
+             FROM THE MARKUP: visible only while matches are loaded AND the
+             archive wiring is present (the K1 law — a plain web boot shows
+             nothing, no renderer code needed). -->
+        <button id="btnArchiveSessions" class="btn btn-ghost" hidden title="Copy every loaded session file into one dated backup folder — the original files are not modified.">Archive sessions</button>
       </div>
       <div id="seasonMatchList" class="season-match-list"></div>
 
@@ -1019,6 +1028,16 @@
        match-analysis.js/renderer.js (whose Season view section consumes
        window.DataQualityEngine). -->
   <script src="data-quality.js"></script>
+  <!-- One-click session archive (fresh-menu item 4, register SA, docs/
+       session-archive-specification.md — PitchLog-SESSION-ARCHIVE-v1.0):
+       the shared pure module for the dated backup — collectSessionFiles +
+       summarizeOutcome on the renderer side; planArchive + archiveFolderName
+       + buildArchiveManifest required by the ELECTRON MAIN PROCESS (the
+       session-schema.js one-module-two-consumers precedent). No DOM, no I/O,
+       no clocks. Loaded AFTER data-quality.js (the season-view projection
+       family) and BEFORE match-analysis.js/renderer.js (whose Season view
+       consumes window.SessionArchive — the K1 self-disabling law). -->
+  <script src="session-archive.js"></script>
   <!-- Stage 4A Match Analysis Dashboard (docs/match-analysis-dashboard-
        specification.md): UMD projection module — a pure, read-only render of
        computeMatchAnalytics output into the match-analysis modal. It defines
