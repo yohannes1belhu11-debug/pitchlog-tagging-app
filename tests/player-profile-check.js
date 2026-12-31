@@ -298,14 +298,18 @@ try { HTML = PP.renderPlayerProfileHtml(PROF); } catch (e) { HTML = ''; }
   ok('E12c started status word present (match C)', /started/i.test(HTML9));
 
   // --- E13: tagged-events tally (byLabel sums, count desc then label asc) ------
-  // p8 hand oracle: Shot × 4, Goal × 1, Pass × 3.
+  // p8 hand oracle: Shot × 5 (4 OUR shots + the hostile OPPONENT event that
+  // reuses playerId 'p8' — PS attributes by raw playerId, team aside; the shot
+  // MAP excludes it by the team law — the two laws are deliberately distinct),
+  // Goal × 1, Pass × 3.
   const tallyHtml = (HTML.match(/class="pp-tally"[\s\S]*?<\/div>/) || [''])[0];
   ok('E13a tally section present', /pp-tally/.test(HTML));
-  ok('E13b Shot × 4 rendered', /Shot × 4/.test(tallyHtml));
+  ok('E13b Shot × 5 rendered (4 ours + the PS-attributed collision event)',
+    /Shot × 5/.test(tallyHtml));
   ok('E13c Goal × 1 rendered', /Goal × 1/.test(tallyHtml));
   ok('E13d Pass × 3 rendered', /Pass × 3/.test(tallyHtml));
-  ok('E13e ordering: count desc (Shot 4 before Goal 1/Pass 3 before the 1s)',
-    /Shot × 4[\s\S]*Pass × 3[\s\S]*Goal × 1/.test(tallyHtml),
+  ok('E13e ordering: count desc (Shot 5 before Pass 3 before Goal 1)',
+    /Shot × 5[\s\S]*Pass × 3[\s\S]*Goal × 1/.test(tallyHtml),
     'tally=' + tallyHtml.slice(0, 160));
   ok('E13f zero labels never rendered (no "× 0")',
     /pp-tally/.test(HTML) && !/× 0/.test(tallyHtml));
