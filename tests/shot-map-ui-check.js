@@ -356,6 +356,50 @@ function matchSession(sourceFile, date, opponent, extraEvents) {
   ok('OS-UI-8d strip stays empty with the engine absent',
     b5.doc.getElementById('seasonShotMapSummary').innerHTML === '');
 
+  // --- SUI-P5: season-modal visibility (register P5 — the white-on-white defect) ------
+  // The season modal is a WHITE surface in the default sunlight palette, but
+  // the base sm-* markings were authored as translucent whites — correct ink
+  // on the opt-in dark theme's #17181b panel, invisible on the modal's
+  // #ffffff panel (lines, area fills, goal frames and the unknown-outcome
+  // dots were present in the DOM and tooltips but invisible to the eye).
+  // The fix is DOUBLY scoped: only inside the season modal (.modal-pitchmap,
+  // the shot map's only render surface) and only in the non-dark theme.
+  // The base rules stay byte-untouched (SUI-P5a..d pin them) so the dark
+  // theme keeps its whites. jsdom computes no paint — the defect and the fix
+  // are both authored in the stylesheet, so these are static CSS pins.
+  const smCss = fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf-8');
+  const cssBlockOf = (sel) => {
+    const i = smCss.indexOf(sel);
+    if (i === -1) return null;
+    const open = smCss.indexOf('{', i);
+    return smCss.slice(open + 1, smCss.indexOf('}', open));
+  };
+  const LIGHT_SCOPE = ':root:not([data-theme="dark"]) .modal-pitchmap ';
+  ok('SUI-P5a the base .sm-line rule keeps its white ink (the dark theme law — byte-untouched)',
+    (cssBlockOf('\n.sm-line {') || '').indexOf('rgba(255, 255, 255, 0.25)') !== -1);
+  ok('SUI-P5b the base .sm-fill rule keeps its white ink',
+    (cssBlockOf('\n.sm-fill {') || '').indexOf('rgba(255, 255, 255, 0.4)') !== -1);
+  ok('SUI-P5c the base .sm-goal-frame rule keeps its white ink',
+    (cssBlockOf('\n.sm-goal-frame {') || '').indexOf('rgba(255, 255, 255, 0.35)') !== -1);
+  const unknownBase = cssBlockOf('\n.sm-dot.sm-unknown {') || '';
+  ok('SUI-P5d the base .sm-unknown dot keeps its white ink AND its dashed identity',
+    unknownBase.indexOf('rgba(255, 255, 255, 0.15)') !== -1 &&
+    unknownBase.indexOf('rgba(255, 255, 255, 0.6)') !== -1 &&
+    unknownBase.indexOf('stroke-dasharray: 3 2') !== -1);
+  const lineTint = cssBlockOf(LIGHT_SCOPE + '.sm-line');
+  ok('SUI-P5e light-theme re-tint: modal pitch lines get visible ink (#b7bbc2, the house border neutral)',
+    lineTint !== null && /stroke:\s*#b7bbc2/.test(lineTint));
+  const fillTint = cssBlockOf(LIGHT_SCOPE + '.sm-fill');
+  ok('SUI-P5f light-theme re-tint: modal area fills get visible ink (#e2e5e9)',
+    fillTint !== null && /fill:\s*#e2e5e9/.test(fillTint));
+  const frameTint = cssBlockOf(LIGHT_SCOPE + '.sm-goal-frame');
+  ok('SUI-P5g light-theme re-tint: goal frames get visible ink (#c9ced4)',
+    frameTint !== null && /fill:\s*#c9ced4/.test(frameTint));
+  const unknownTint = cssBlockOf(LIGHT_SCOPE + '.sm-dot.sm-unknown');
+  ok('SUI-P5h light-theme re-tint: unknown-outcome dots get a visible marker (#7d8891 stroke — the dashed identity rides the base rule)',
+    unknownTint !== null && /stroke:\s*#7d8891/.test(unknownTint) &&
+    /fill:\s*#f2f4f6/.test(unknownTint));
+
   // --- summary -----------------------------------------------------------------------
   console.log('\nSHOT-MAP UI CHECK: ' + pass + '/' + (pass + fail) + ' checks passed');
   if (fail > 0) {
