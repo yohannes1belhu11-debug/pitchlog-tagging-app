@@ -236,6 +236,18 @@ them:
   event profile carries a Line breaks line — the sum of the per-player
   column, labelled as passes attributed to exported players, measured
   against the opponent's line as recorded for the whole period.
+- **Match-day report** — every loaded match row carries a **Report**
+  button: it renders THAT one match as a self-contained HTML match-day
+  report (the same print-to-PDF step as the coach report). The report is
+  scoped at the source — the export pipeline runs over the one session
+  you clicked, never a filtered season — and its sections are: the
+  line-up with participation status words and sub on/off minutes, the
+  per-player output and work-rate tables for that match, the period and
+  score-state splits, the zone thirds (shares of located events), the
+  situation/link/line-break tails, and the data-quality notes
+  (minutes-quality mix, unlocated events, incomplete records). The team
+  label is the same one the coach report reads; unavailable numbers show
+  an em-dash, never a guessed zero.
 
 ## 7. Data & backups
 

@@ -46,7 +46,12 @@ tag set, so it always matches what you are tagging with.
   minutes with quality, season output and work-rate totals, per-90s with
   their universe, the tagged-events tally, a match-by-match table, and
   their own shot map (every number a projection of the season engine —
-  read-only, tallies only)
+  read-only, tallies only), and a per-match **match-day report** — every
+  loaded match row carries a **Report** button that renders that one
+  match as a self-contained HTML report (line-up with participation and
+  sub minutes, per-player output for the match, period / score-state /
+  zone splits, the situation tails, data-quality notes; scoped at the
+  source over the one session, never a filtered season)
 - Exports: the 82-column **season CSV** (the last five columns split shots and
   goals by tagged situation — set piece, penalty, untagged; the next two
   count presses and press wins **linked to a tagged loss** — the event-link
@@ -56,7 +61,7 @@ tag set, so it always matches what you are tagging with.
   PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 71 suites, every suite green
+- An automated **regression battery** — 73 suites, every suite green
   before anything merges
 
 ## Requirements
