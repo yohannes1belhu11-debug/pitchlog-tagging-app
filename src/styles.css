@@ -1314,6 +1314,28 @@ body.pitch-dock-dragging {
   color: var(--accent-bright);
 }
 
+/* Match-day report button (fresh-menu item 2, register MD,
+   PitchLog-MATCH-DAY-REPORT-v1.0): a quiet inline action on each loaded
+   match row in the Season view — readable next to the remove ✕, never a
+   heavy button. Rendered only when window.MatchDayReport is present
+   (the K1 self-disable law — absent engine renders the row as before). */
+.season-match-report {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 7px;
+  flex-shrink: 0;
+}
+
+.season-match-report:hover {
+  color: var(--accent-bright);
+  border-color: var(--accent-bright);
+}
+
 .season-stats-content {
   max-height: 320px;
   overflow-y: auto;

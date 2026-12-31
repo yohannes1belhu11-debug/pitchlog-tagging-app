@@ -931,6 +931,21 @@
        button calls it; scripts/season-report.js is the CLI shim over the SAME
        module — one implementation, two surfaces). -->
   <script src="season-report.js"></script>
+  <!-- Match-day report engine (fresh-menu item 2, register MD,
+       docs/match-day-report-specification.md,
+       PitchLog-MATCH-DAY-REPORT-v1.0): the coach-report engine SCOPED TO
+       ONE MATCH. Pure UMD — buildMatchDay parses the single-match season
+       CSV export THROUGH SeasonReport.parseSeasonCsv (one parser, never a
+       second; prefix tolerance inherited) and validates the
+       exactly-one-match law (0 → found:false; >1 → throws listing the
+       keys — never a silent pick); renderMatchDayReport emits the
+       self-contained print-ready match-day HTML (every number a file
+       cell, an additive sum over the SEASON_SUMMARY rows, or a tally of
+       exported strings). Loaded AFTER season-report.js (it consumes that
+       module's parser) and BEFORE event-link.js/renderer.js (same chain
+       law as the other engine modules; the renderer's per-match Report
+       button calls it, the K1 self-disable law). -->
+  <script src="match-day-report.js"></script>
   <!-- Event-linkage engine (DM-1a, docs/deferred-metrics-specification.md
        §2, PitchLog-EVENT-LINKAGE-v1.0): pure UMD — resolveAutoLink is the
        ONLY capture-side offer (a Press/Press Win/Recovery/Interception

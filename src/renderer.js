@@ -5203,13 +5203,31 @@
       seasonMatchListEl.innerHTML = '<div class="detail-empty-note" style="padding:10px;">No matches loaded yet — click "+ Add match session(s)" and pick one or more saved .json sessions.</div>';
       return;
     }
+    // MD (fresh-menu item 2, PitchLog-MATCH-DAY-REPORT-v1.0 §4): each row
+    // gains a Report button WHEN the engine is present — the K1 law: absent
+    // engine → the row renders exactly as today (plain label + count + ✕).
+    const matchDayAvailable = !!(window.MatchDayReport &&
+      typeof window.MatchDayReport.buildMatchDay === 'function' &&
+      typeof window.MatchDayReport.renderMatchDayReport === 'function');
     seasonMatchListEl.innerHTML = seasonMatches.map((m) => `
       <div class="season-match-row" data-id="${m.id}">
         <span class="season-match-label">${escapeHtml(seasonMatchLabel(m))}</span>
         <span class="season-match-count">${m.events.length} event${m.events.length === 1 ? '' : 's'}</span>
+        ${matchDayAvailable ? '<button class="season-match-report" title="Match-day report">Report</button>' : ''}
         <button class="season-match-remove" title="Remove">✕</button>
       </div>
     `).join('');
+
+    if (matchDayAvailable) {
+      seasonMatchListEl.querySelectorAll('.season-match-report').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('.season-match-row');
+          const id = Number(row.dataset.id);
+          const m = seasonMatches.find((s) => s.id === id);
+          if (m) runMatchDayReport(m); // scoping at the source: [m], never key-matching
+        });
+      });
+    }
 
     seasonMatchListEl.querySelectorAll('.season-match-remove').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -6742,18 +6760,21 @@
     }
   }
 
-  // Shared season export pipeline (PR #28 — register P3 item 4d, phase 2):
-  // guards → PS → per-player raw event slices → SeasonCsvEngine. ONE gathering
-  // implementation feeding BOTH season surfaces — the player×match CSV button
-  // and the coach report button (the report then runs src/season-report.js on
-  // the CSV string; never a second implementation). The PS object is
-  // recomputed from the loaded seasonMatches (same deterministic engine the
-  // season view renders from) and consumed READ-ONLY; nothing is recomputed
-  // here and no engine is modified. Returns { ok: true, csv, PS, rows } or
-  // { ok: false, toast?, silent? } — the caller owns the feedback (same toast
-  // texts as before the refactor, via the label).
-  async function computeSeasonExport(label) {
-    if (seasonMatches.length === 0) {
+  // Shared season export pipeline (PR #28 — register P3 item 4d, phase 2;
+  // MD (fresh-menu item 2) — the extraction): guards → PS → per-player raw
+  // event slices → SeasonCsvEngine over the GIVEN sessions. ONE gathering
+  // implementation feeding THREE surfaces — the player×match CSV button and
+  // the coach report button (both over ALL loaded seasonMatches via
+  // computeSeasonExport), and the match-day report (over the ONE clicked
+  // session — scoping at the source, never key-matching; the clicked session
+  // IS the match). The PS object is recomputed from the given matches (same
+  // deterministic engine the season view renders from) and consumed
+  // READ-ONLY; nothing is recomputed here and no engine is modified. Returns
+  // { ok: true, csv, PS, rows } or { ok: false, toast?, silent? } — the
+  // caller owns the feedback (same toast texts as before the refactor, via
+  // the label).
+  async function buildSeasonCsvFrom(matches, label) {
+    if (!Array.isArray(matches) || matches.length === 0) {
       return { ok: false, toast: 'Nothing to export — no season matches are loaded. Add match sessions in the season view first.' };
     }
     if (!window.SeasonCsvEngine || typeof window.SeasonCsvEngine.buildSeasonPlayerCsv !== 'function') {
@@ -6764,7 +6785,7 @@
     }
     let PS;
     try {
-      PS = window.PlayerSeasonEngine.computeSeason(seasonMatches);
+      PS = window.PlayerSeasonEngine.computeSeason(matches);
     } catch (err) {
       console.error('Season export: season engine error', err);
       // R2-A: report the failure — the analyst previously got silence.
@@ -6778,7 +6799,7 @@
       // themselves come from window.PassEndEngine inside the export module
       // (never a second implementation).
       const eventsByPlayer = {};
-      seasonMatches.forEach((m) => {
+      matches.forEach((m) => {
         (Array.isArray(m.events) ? m.events : []).forEach((ev) => {
           const pid = (ev && typeof ev.playerId === 'string' && ev.playerId) ? ev.playerId : null;
           if (!pid) return;
@@ -6790,12 +6811,12 @@
       // event arrays (liveness resolves within one session — event ids
       // restart every session, so the season-wide per-player slices above
       // would falsely resolve cross-session ids).
-      const eventsBySession = seasonMatches.map((m) => (Array.isArray(m.events) ? m.events : []));
+      const eventsBySession = matches.map((m) => (Array.isArray(m.events) ? m.events : []));
       // DM-2b (§10.3): the recorded opponent lines PER SESSION, parallel to
       // eventsBySession (same index = same session) — the line-break cells'
       // measurement reference. The map is passed through verbatim (the
       // counter degrades honestly on dead values); absent → null.
-      const linesBySession = seasonMatches.map((m) => (m && m.opponentLines !== undefined ? m.opponentLines : null));
+      const linesBySession = matches.map((m) => (m && m.opponentLines !== undefined ? m.opponentLines : null));
       csv = window.SeasonCsvEngine.buildSeasonPlayerCsv(PS, { eventsByPlayer, eventsBySession, linesBySession });
     } catch (err) {
       console.error('Season export: export module error', err);
@@ -6813,6 +6834,13 @@
       return { ok: false, toast: 'Nothing to export — the loaded season matches contain no players.' };
     }
     return { ok: true, csv, PS, rows };
+  }
+
+  // The SEASON surface of the shared pipeline (PR #28 shape, unchanged
+  // behavior): every loaded match session. The match-day report below calls
+  // the same core with the ONE clicked session (the MD scoping law).
+  async function computeSeasonExport(label) {
+    return buildSeasonCsvFrom(seasonMatches, label);
   }
 
   // Season player CSV export (PSD-V2, Phase E): one row per player×match plus
@@ -6877,6 +6905,61 @@
       const savedName = result.filePath ? String(result.filePath).split(/[\\/]/).pop() : 'report';
       showAutosaveToast('Coach report saved: ' + savedName + ' (' + R.rows + ' rows in) — opened in your browser. Print to PDF from there (A4).');
     });
+  }
+
+  // Match-day report (fresh-menu item 2, register MD — the coach-report
+  // engine SCOPED TO ONE MATCH): each loaded match row's Report button runs
+  // the SAME export pipeline over the ONE clicked session (scoping at the
+  // source — the clicked session IS the match; never key-matching, never
+  // look-alike merging), then MatchDayReport.buildMatchDay (which parses via
+  // SeasonReport.parseSeasonCsv — one parser) → renderMatchDayReport → the
+  // exportReportHtml save-and-open convention (main owns the dialog). The
+  // team label comes from the SAME input the coach report reads — one label
+  // for all report surfaces (the coach flow stays the persistence point).
+  // Canceled save stays silent; failures toast with the original message
+  // (the coach-report conventions). found:false toasts the engine's own
+  // reason — an honest data state, never an empty report page.
+  async function runMatchDayReport(m) {
+    if (!window.MatchDayReport ||
+        typeof window.MatchDayReport.buildMatchDay !== 'function' ||
+        typeof window.MatchDayReport.renderMatchDayReport !== 'function') {
+      return; // the K1 law — never a dead click (the button is absent anyway)
+    }
+    const R = await buildSeasonCsvFrom([m], 'Match report');
+    if (!R.ok) {
+      if (R.toast) showAutosaveToast(R.toast);
+      return;
+    }
+    if (!window.SeasonReport || typeof window.SeasonReport.parseSeasonCsv !== 'function') {
+      return; // engine-wiring guard stays silent — an app defect, not analyst-actionable
+    }
+    let html;
+    try {
+      const model = window.MatchDayReport.buildMatchDay(R.csv);
+      if (!model || model.found !== true) {
+        showAutosaveToast('Match report: ' + (model && model.reason ? model.reason : 'no match rows in the export') + '.');
+        return;
+      }
+      const teamLabel = (seasonReportTeamNameInput && seasonReportTeamNameInput.value) ? seasonReportTeamNameInput.value.trim() : '';
+      html = window.MatchDayReport.renderMatchDayReport(model, { team: teamLabel || null });
+    } catch (err) {
+      console.error('Match report: report engine error', err);
+      showAutosaveToast('Match report failed: ' + (err && err.message ? err.message : 'report engine error') + '.');
+      return;
+    }
+    let result = null;
+    try {
+      result = await window.matchtag.exportReportHtml(html, 'match-day-report.html');
+    } catch (err) {
+      showAutosaveToast('Match report failed: ' + (err && err.message ? err.message : String(err)) + '.');
+      return;
+    }
+    if (!result || result.canceled) {
+      if (result && result.error) showAutosaveToast('Match report failed: ' + result.error + '.');
+      return; // user canceled the save dialog — no feedback, no file
+    }
+    const savedName = result.filePath ? String(result.filePath).split(/[\\/]/).pop() : 'report';
+    showAutosaveToast('Match report saved: ' + savedName + ' (' + R.rows + ' rows in) — opened in your browser. Print to PDF from there (A4).');
   }
 
   // ---------- Session save / load ----------
