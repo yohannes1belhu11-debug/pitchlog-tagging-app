@@ -1,6 +1,6 @@
-# Player Profile — V1.0 Specification (fresh-menu item 1, "player profile drill-down")
+# Player Profile — V1.1 Specification (fresh-menu item 1, "player profile drill-down"; V1.1 = the PP-R export surface)
 
-**Document ID:** `PitchLog-PLAYER-PROFILE-v1.0`
+**Document ID:** `PitchLog-PLAYER-PROFILE-v1.1`
 **Engine:** `src/player-profile.js` — UMD (`window.PlayerProfileEngine` in the
 renderer, loaded AFTER `opponent-scout.js` and BEFORE `match-analysis.js`;
 `module.exports` in Node). Surface: Season view — every player row in the
@@ -25,6 +25,15 @@ cell by cell. V1 delivers the card, read-only:
 It is NOT a new metric, NOT a new capture flow, and NOT an export. Tallies
 and engine-verbatim values only (the honest-data laws apply: unavailable →
 '—' / explicit note, never a guessed zero).
+
+**V1.1 (PP-R, 2027-01-01):** the "not an export" line above was the V1
+deliberate scope; the registered PP row carried the matching note ("an
+in-app read-only view, no export surface"). The owner's actual workflow —
+proven twice over on the coach report and the match-day report — is
+export → open in the browser → print to PDF and share. V1.1 adds exactly
+that surface: the SAME card as a self-contained print-ready HTML document
+(see §3a and §4a). Nothing else changes — the report is the card in the
+print skin, never a second projection.
 
 ## 2. House laws (binding)
 
@@ -89,6 +98,37 @@ and engine-verbatim values only (the honest-data laws apply: unavailable →
   quality, events, goals, shots, passes), the player's shot map (SVG +
   notes), and the data-quality status with flags.
 
+## 3a. Engine API — the report renderer (V1.1, PP-R)
+
+- `renderPlayerProfileReport(profile, meta)` → `''` when the profile is
+  `null` / malformed / `found !== true` (the caller toasts the reason — the
+  match-day-report law); otherwise a **self-contained print-ready HTML
+  document** (the match-day-report skeleton: `<!DOCTYPE html>`, own
+  `<style>`, `@page { size: A4 }`, no network, no scripts, no timestamps —
+  byte-identical reruns).
+- THE CARD IN THE PRINT SKIN — never a second projection: the same profile
+  model, the same cells, the same laws, the same escaping. Sections:
+  masthead (team label + player identity + playerId + matches-in-record +
+  the read-only-projection line, the name-variant disclosure when it
+  applies), headline chips (apps / starts / minutes with quality /
+  goals [R] / shots [R]), participation, season output & work-rate pairs
+  (engine-verbatim totals; pooled percentages [D] with the em-dash when the
+  envelope is null), the per-90 line with its RELIABLE-minutes universe,
+  the tagged-events tally, match-by-match, the player's shot map, and the
+  notes (data quality, the [R]/[D]/'—' legend, the about).
+- `meta.team` — the club label for the masthead and title; the caller reads
+  it from the SAME input the coach and match-day reports read (one label
+  for all report surfaces); default `MatchTag`.
+- The shot-map SVG is embedded **verbatim** (byte-identical to the card's)
+  and the report carries its **own `sm-*` print styles** — the P5 light ink
+  (lines `#b7bbc2`, area fills `#e2e5e9`, goal frames `#c9ced4`, the
+  outcome-dot palette, the set-piece ring, the penalty badge) so the dots
+  are standalone-visible on white paper; never the app's translucent
+  whites. An absent map engine renders the honest note, never a blank
+  page.
+- The report markup itself uses no `<b>` elements — so the hostile-name
+  oracle ("no raw `<b>` from user data") is total over the document.
+
 ## 4. Renderer surface (the hooks stage)
 
 - `index.html` loads `player-profile.js` in the standard engine slot (AFTER
@@ -101,6 +141,26 @@ and engine-verbatim values only (the honest-data laws apply: unavailable →
   name cell renders exactly as today (plain text — the K1 law).
 - `closePlayerProfileModal()` joins BOTH Escape cascade branches (MS-W4
   amended NAMED + dated, the W3-a precedent).
+
+## 4a. Renderer surface — the export (V1.1, PP-R)
+
+- `index.html` carries the **Export report** button (`btnExportPlayerProfile`,
+  `btn-ghost`, before Close) in the profile modal's actions row.
+- **Retention law** (the §14.8 precedent): `openPlayerProfile` retains the
+  profile it just rendered (`playerProfileCurrent`) and
+  `closePlayerProfileModal` discards it — the export ships the card the
+  modal is SHOWING, never recomputed, never stale; the not-found / no-PS
+  states retain `null`.
+- The click: `playerProfileAvailable()` guard (the K1 law) + a
+  version-skew guard (`renderPlayerProfileReport` absent from an older
+  module build → silent return — the card still shows) + `found !== true`
+  toasts the honest reason; then `renderPlayerProfileReport(profile,
+  { team })` with the label from the SAME input the coach and match-day
+  reports read, then `exportReportHtml(html, 'player-profile.html')` —
+  the coach-report save-and-open convention (main owns the dialog).
+- Toast conventions (the coach report's): canceled save silent; failures
+  toast with the original message; success toasts the saved file name and
+  the print-to-PDF note.
 
 ## 5. Acceptance (RED-first, then green)
 
@@ -118,3 +178,13 @@ and engine-verbatim values only (the honest-data laws apply: unavailable →
   determinism.
 - Full battery green; `MS-W1` / `MS-W4` amended NAMED + dated in
   `tests/matchday-squad-ui-check.js` with in-suite delta notes.
+- **V1.1 (PP-R):** the engine suite gains the R-section (33 checks —
+  document skeleton, masthead + variants, participation, engine-verbatim
+  totals with the attribution-law oracle, pooled-percentage em-dash, per-90
+  universe, tally, match rows, the SVG verbatim + own print styles,
+  hostile-name escaping, determinism, no-mutation, absent-map honesty) and
+  the UI suite gains PUI-14..PUI-18c (19 checks — markup + retention +
+  version-skew source pins, the export round with the team label, cancel
+  silent, the error toast, the zero-IPC skew guard). Both RED-first, honest
+  0/N on the pre-change tree (two vacuous-pass candidates caught during
+  RED verification and gated on module presence — the SA/DQ law).

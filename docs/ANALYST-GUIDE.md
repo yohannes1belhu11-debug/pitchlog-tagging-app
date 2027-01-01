@@ -199,7 +199,12 @@ them:
   the same season engine the table renders from — a projection, never a
   second computation; unavailable numbers show an em-dash, never a
   guessed zero. Close with the button, a click on the backdrop, or
-  Escape.
+  Escape. The card's **Export report** button saves that same card as a
+  self-contained HTML file (player-profile.html) and opens it in your
+  browser — print to PDF from there (A4). The masthead team label comes
+  from the same input the coach report uses (fill it once, every report
+  surface carries it), and the exported file is exactly the card you
+  are looking at, including the shot map and the data-quality notes.
 - **Shot map** — every tagged Shot and Goal on two mini-pitches, ours
   and theirs, both attacking right. Situation-aware: a yellow ring is a
   set-piece shot, a white **P** badge is a penalty; the tally line

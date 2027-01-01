@@ -46,7 +46,10 @@ tag set, so it always matches what you are tagging with.
   minutes with quality, season output and work-rate totals, per-90s with
   their universe, the tagged-events tally, a match-by-match table, and
   their own shot map (every number a projection of the season engine —
-  read-only, tallies only), and a per-match **match-day report** — every
+  read-only, tallies only) — and the card's **Export report** button saves
+  that same card as a self-contained HTML file (the team label from the
+  coach-report input; it opens in your browser — print to PDF from there,
+  A4), and a per-match **match-day report** — every
   loaded match row carries a **Report** button that renders that one
   match as a self-contained HTML report (line-up with participation and
   sub minutes, per-player output for the match, period / score-state /
