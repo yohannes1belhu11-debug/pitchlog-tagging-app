@@ -84,14 +84,21 @@ function makeStub(calls) {
   };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function boot() {
+// P6 (2027-01-01): the boot list gains session-schema.js in its REAL chain
+// position (index.html loads it right after tag-core.js, before renderer.js)
+// — the ladder must be present for the endPoint-flag restoration checks.
+// stubOverrides (optional): per-boot bridge replacements — a check that
+// needs its own loadSession/loadTagLibrary data passes it here instead of
+// mutating the shared fcontrols (the concurrent-boot race law).
+async function boot(stubOverrides) {
   const calls = { exportCsv: [], saveSession: [] };
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {});
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'file://' + path.join(srcDir, 'index.html'), virtualConsole: vc });
   const win = dom.window;
   win.matchtag = makeStub(calls);
-  ['integrity.js', 'roster.js', 'tag-core.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']
+  if (stubOverrides) Object.assign(win.matchtag, stubOverrides);
+  ['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']
     .forEach((f) => win.eval(fs.readFileSync(path.join(srcDir, f), 'utf-8')));
   win.alert = () => {};
   await sleep(300);
@@ -265,6 +272,148 @@ section('DF — endPoint defaults & normalizeTagFields coercion (executed via bo
     ok('DF12 custom tag saved WITH endPoint: true via the checkbox', !!sweep && sweep.endPoint === true,
       JSON.stringify(sweep && sweep.endPoint));
   })().catch((e) => { ok('DF-boot', false, String(e && e.message)); }));
+}
+
+// ---------------------------------------------------------------------------
+// P6 (2027-01-01): the endPoint capability-flag restoration. Owner live-QA
+// verdict on the four fresh-menu surfaces: "all good", plus the observation
+// "when I tag the locations for actions such as shots or pass there is no
+// start and end point just a dot" — reproduced as the Stage 8 GAP: the v5
+// authorization covers BOTH the event endLocation field AND the tag-library
+// capability flag, but only the EVENT side was ever wired into the
+// migration ladders. A tag library saved before Stage 8 loads with flagless
+// Pass / Key Pass / Cross on every path (persistent library, session load,
+// autosave recovery) — the Start/End chips never appear and every located
+// event is "just a dot". Shot/Goal staying origin-only is BY DESIGN (the
+// outcome subtype is a shot's end) — pinned here so the fix never
+// broadens. These checks pin the restoration law end-to-end (spec §5, the
+// P6 amendment).
+section('EP — endPoint capability-flag restoration on loaded libraries (P6)');
+{
+  const SSM = require(path.join(srcDir, 'session-schema.js'));
+
+  // A tag library exactly as saved BEFORE Stage 8 shipped: no tag carries
+  // the endPoint key anywhere (the flag did not exist yet). Goal/Chance/
+  // Press ride along to prove the flag restoration never trades away the
+  // v6/v7/v8 group restorations.
+  const preStage8Tags = () => ([
+    { label: 'Goal', key: '1' },
+    { label: 'Shot', key: '2' },
+    { label: 'Pass', key: '3', subtypes: ['Progressive', 'Lateral', 'Backward', 'Long'] },
+    { label: 'Cross', key: '' },
+    { label: 'Key Pass', key: '' },
+    { label: 'Press', key: '9' },
+    { label: 'Chance', key: '' },
+    { label: 'T7', key: '' } // a custom label — never broadened
+  ]);
+  const flag = (list, l) => { const t = (list || []).find((x) => x.label === l); return t ? t.endPoint : 'MISSING'; };
+
+  ok('EP1 upgradeTagsV5 exported and callable', typeof SSM.upgradeTagsV5 === 'function', '');
+  // Honest-RED law (the MD/DQ class — no skips): with the step absent the
+  // checks below run through a pass-through dead-model default, so every
+  // restoration law FAILS on the unhooked tree; the silent-law checks
+  // (opt-out survival, idempotence, purity, tolerance) carry an explicit
+  // live-step gate so they can never pass vacuously.
+  const V5 = typeof SSM.upgradeTagsV5 === 'function' ? SSM.upgradeTagsV5 : null;
+  const up5 = V5 || ((x) => x);
+  {
+    const restored = up5(preStage8Tags());
+    ok('EP2 Pass regains endPoint: true (the spec §5 default the pre-Stage-8 library never carried)', flag(restored, 'Pass') === true, JSON.stringify(flag(restored, 'Pass')));
+    ok('EP3 Key Pass regains endPoint: true', flag(restored, 'Key Pass') === true, '');
+    ok('EP4 Cross regains endPoint: true', flag(restored, 'Cross') === true, '');
+    // The absence laws carry the live-step gate — on the dead model nothing
+    // restores anything, so "nothing broadened" would pass vacuously (the
+    // SA-era class); only the live step can prove non-broadening.
+    ok('EP5 Shot stays origin-only BY DESIGN (absent — the outcome subtype is a shot\'s end; gated on the live step)', !!V5 && flag(restored, 'Shot') === undefined, JSON.stringify(flag(restored, 'Shot')));
+    ok('EP6 Goal stays origin-only BY DESIGN (absent; gated on the live step)', !!V5 && flag(restored, 'Goal') === undefined, '');
+    ok('EP7 custom labels stay untouched (T7 absent — no broadening; gated on the live step)', !!V5 && flag(restored, 'T7') === undefined, '');
+
+    // The deliberate opt-out law: an explicit false SURVIVES (a hand-tuned
+    // library is never overridden; absence is the only shape restored).
+    const optOut = up5([{ label: 'Pass', endPoint: false }, { label: 'Cross', endPoint: true }, { label: 'Key Pass' }]);
+    ok('EP8 explicit endPoint:false survives (deliberate opt-out preserved — gated on the live step)', !!V5 && optOut[0].endPoint === false, JSON.stringify(optOut[0].endPoint));
+    ok('EP9 explicit endPoint:true stays true (gated on the live step)', !!V5 && optOut[1].endPoint === true, JSON.stringify(optOut[1].endPoint));
+    eq('EP10 absent gains true (the pre-Stage-8 shape)', optOut[2].endPoint, true);
+
+    // Idempotence + purity + tolerance (the applyGroup conventions).
+    ok('EP11 idempotent (double run deep-equal — gated on the live step)',
+      !!V5 && JSON.stringify(up5(preStage8Tags())) === JSON.stringify(up5(up5(preStage8Tags()))), '');
+    const input = preStage8Tags();
+    up5(input);
+    ok('EP12 pure — the input is never mutated (gated on the live step)', !!V5 && !('endPoint' in input[2]), '');
+    ok('EP13 non-array input tolerated (returned unchanged — gated on the live step)', !!V5 && up5(null) === null, '');
+    const odd = up5([null, 7, { label: 'Pass' }]);
+    ok('EP14 non-object entries pass through; a late Pass object still gains the flag', odd[0] === null && odd[1] === 7 && odd[2].endPoint === true, '');
+
+    // The startup-chain shape: V8(V7(V6(V5(x)))) — version order, and the
+    // chain alone restores EVERYTHING a pre-Stage-8 library lacks (the
+    // flag AND the groups — nothing traded away).
+    const chain = SSM.upgradeTagsV8(SSM.upgradeTagsV7(SSM.upgradeTagsV6(up5(preStage8Tags()))));
+    const chance = chain.find((t) => t.label === 'Chance');
+    const goal = chain.find((t) => t.label === 'Goal');
+    const press = chain.find((t) => t.label === 'Press');
+    ok('EP15 the full startup chain restores the flag on a pre-Stage-8 library', flag(chain, 'Pass') === true && flag(chain, 'Cross') === true && flag(chain, 'Key Pass') === true, '');
+    ok('EP16 …and the v6/v7/v8 groups too (Chance/Size, Goal/Own goal, Press/Context — everything lacked is gained; a STANDING-law pin: the groups restore on any tree, proving the flag step never trades them away)',
+      !!(chance && chance.qualifierGroups && chance.qualifierGroups.some((g) => g && g.name === 'Size')) &&
+      !!(goal && goal.qualifierGroups && goal.qualifierGroups.some((g) => g && g.name === 'Own goal')) &&
+      !!(press && press.qualifierGroups && press.qualifierGroups.some((g) => g && g.name === 'Context')), '');
+
+    // The migration ladder: a pre-v5 session file gains the flag; a
+    // current-version file stays identity (the MG7 law — the renderer
+    // load site owns the restore for v5+ files, pinned in the boots).
+    const v4 = { __schemaVersion: 4, events: [{ id: 1, time: 10, label: 'Pass', location: { x: 0.2, y: 0.5 } }], tags: preStage8Tags(), squad: [] };
+    const m4 = SSM.migrateSessionData(JSON.parse(JSON.stringify(v4)));
+    const m4live = flag(m4.tags, 'Pass') === true; // EP17's law, the RED gate
+    ok('EP17 a pre-Stage-8 (v4) session file gains the flag through the migration ladder', m4live, JSON.stringify(flag(m4.tags, 'Pass')));
+    ok('EP18 …and Shot stays origin-only through the migration (gated on the live migration)', m4live && flag(m4.tags, 'Shot') === undefined, '');
+    // A standing-law pin (the MG7 identity family) — passes on any tree by
+    // design; it documents WHERE the restore does NOT happen.
+    const v9 = { __schemaVersion: SSM.SESSION_SCHEMA_VERSION, events: [], tags: [{ label: 'Pass' }], squad: [], matchInfo: {} };
+    const m9 = SSM.migrateSessionData(v9);
+    ok('EP19 a CURRENT-version file stays identity through the migration (the standing ladder law, MG7) — the renderer load site owns the restore for v5+ files', m9 === v9 && v9.tags[0].endPoint === undefined, '');
+  }
+
+  // Static source pins — the three renderer restore sites exist and are
+  // K1-guarded (absent module/step -> exactly today's load).
+  ok('EP20 the renderer startup chain carries the v5 step innermost (version order)', rendererSrc.includes('window.SessionSchema.upgradeTagsV5(sanitized)'), '');
+  ok('EP21 the session-load site restores the flag (pre-Stage-8 embedded libraries)', rendererSrc.includes('window.SessionSchema.upgradeTagsV5(tags)'), '');
+  ok('EP22 the autosave-recovery site restores the flag', rendererSrc.includes('window.SessionSchema.upgradeTagsV5(restoredTags)'), '');
+  ok('EP23 all three restores are K1-guarded (absent module/step -> exactly today\'s load)',
+    (rendererSrc.match(/typeof window\.SessionSchema\.upgradeTagsV5 === 'function'/g) || []).length >= 3, '');
+
+  // Boot-executed — the owner's exact paths, through the real renderer
+  // (per-boot stub overrides; the shared fcontrols are never mutated).
+  asyncChecks.push((async () => {
+    // E1: the persistent library (tags.json) saved before Stage 8 loads at
+    // startup; the working set's Pass / Cross / Key Pass regain the flag.
+    // The absence-law checks (EP26/27) carry the live-restore RED gate —
+    // they can never pass vacuously on the unhooked tree.
+    const E1 = await boot({ loadTagLibrary: async () => ({ tags: preStage8Tags() }) });
+    click(E1.win, E1.doc.getElementById('btnSaveSession'));
+    await sleep(250);
+    const p1 = E1.calls.saveSession[0];
+    const e1live = flag(p1 && p1.tags, 'Pass') === true; // EP24's law, the RED gate
+    ok('EP24 boot: a pre-Stage-8 persistent library loads with Pass end-point capable (the Start/End chips path)', e1live, JSON.stringify(flag(p1 && p1.tags, 'Pass')));
+    ok('EP25 boot: Cross + Key Pass also regain the flag', flag(p1 && p1.tags, 'Cross') === true && flag(p1 && p1.tags, 'Key Pass') === true, '');
+    ok('EP26 boot: Shot stays origin-only (absent, never broadened — gated on the live restore)', e1live && flag(p1 && p1.tags, 'Shot') === undefined, '');
+    ok('EP27 boot: the custom label stays flagless (gated on the live restore)', e1live && flag(p1 && p1.tags, 'T7') === undefined, '');
+
+    // E2: a CURRENT-version session whose embedded library predates Stage 8
+    // (saved by a post-Stage-8 build from an old working set) — main-side
+    // migration early-returns (identity), so the RENDERER load site owns
+    // the restore. Pinned through the real btnLoadSession -> save path.
+    const v9Fixture = Object.assign(sessionFixture([], preStage8Tags()), { __schemaVersion: SSM.SESSION_SCHEMA_VERSION });
+    const E2 = await boot({ loadSession: async () => v9Fixture });
+    click(E2.win, E2.doc.getElementById('btnLoadSession'));
+    await sleep(300);
+    click(E2.win, E2.doc.getElementById('btnSaveSession'));
+    await sleep(250);
+    const p2 = E2.calls.saveSession[0];
+    const e2live = flag(p2 && p2.tags, 'Pass') === true; // EP28's law, the RED gate
+    ok('EP28 boot: a current-version session with a pre-Stage-8 embedded library still restores Pass (the renderer site)', e2live, JSON.stringify(flag(p2 && p2.tags, 'Pass')));
+    ok('EP29 boot: Shot stays origin-only through the session load (gated on the live restore)', e2live && flag(p2 && p2.tags, 'Shot') === undefined, '');
+    ok('EP30 boot: the custom label stays flagless through the session load (gated on the live restore)', e2live && flag(p2 && p2.tags, 'T7') === undefined, '');
+  })().catch((e) => { ok('EP-boot', false, String(e && e.message)); }));
 }
 
 // ---------------------------------------------------------------------------
