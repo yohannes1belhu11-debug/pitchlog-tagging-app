@@ -6,7 +6,7 @@
 > matches the shipped app; where the app has a deliberate limit, this guide
 > says so instead of working around it in prose.
 >
-> Version 0.4.0 era · December 2026 · ETHIO ELECTRIC
+> Version 0.5.0 era · January 2027 · ETHIO ELECTRIC
 
 ---
 

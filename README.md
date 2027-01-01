@@ -1,4 +1,4 @@
-# MatchTag (PitchLog) — ETHIO ELECTRIC edition, v0.4.0
+# MatchTag (PitchLog) — ETHIO ELECTRIC edition, v0.5.0
 
 A from-scratch Electron app for football tagging: load a match video, tag
 events with timestamps as it plays, and turn the tags into per-match and
@@ -121,12 +121,12 @@ signing helper tool (a few hundred MB total), so it needs internet access
 and can take a few minutes. The finished installer lands in:
 
 ```
-release\MatchTag Setup <version>.exe
+release\ETHIO ELECTRIC Setup <version>.exe
 ```
 
 Double-click that to install MatchTag like any other Windows program. The
-app icon (the red "MT" tile in `build\icon.ico`) is baked in automatically —
-you don't need to do anything extra for that.
+app icon (the EESC logo tile in `build\icon.ico`) is baked in
+automatically — you don't need to do anything extra for that.
 
 Once it's installed this way, running `npm start` from the project folder
 still works too — that's for when you're actively changing the code and
@@ -184,7 +184,7 @@ That's the Electron-recommended way to keep the app secure, and it also
 means: if you want to add a new file operation later (e.g. auto-saving),
 that's the file to extend.
 
-## Known limits of v0.4.0 (by design, not bugs)
+## Known limits of v0.5.0 (by design, not bugs)
 
 - No multi-angle video sync
 - End points are capturable on the detail-panel pitch, the floating
