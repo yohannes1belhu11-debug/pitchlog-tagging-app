@@ -78,12 +78,12 @@ function baseStub(overrides) {
   }, overrides || {});
 }
 
-async function boot(loadMultiple, omitSource) {
+async function boot(loadMultiple, omitSource, stubOverrides) {
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'https://pitchlog.test/' });
   const win = dom.window;
-  win.matchtag = baseStub({
+  win.matchtag = baseStub(Object.assign({
     loadMultipleSessions: async () => loadMultiple ? JSON.parse(JSON.stringify(loadMultiple)) : []
-  });
+  }, stubOverrides || {}));
   sources.filter((f) => f !== omitSource).forEach((f) => win.eval(readSrc(f)));
   await sleep(250);
   return { dom, win, doc: win.document };
@@ -321,6 +321,190 @@ const sess2 = mkSession({
     /M\. Ahmed \(8\)/.test(c2.textContent));
   ok('PUI-12c the profile modal stays hidden (nothing to open)',
     !!ppModal2 && ppModal2.style.display === 'none');
+
+  // ===========================================================================
+  // PP-R: the profile REPORT export (the card as a self-contained print-ready
+  // document through the coach-report export pipeline). RED-first: without the
+  // hooks the button / retention / guard are absent and every interactive
+  // check below fails honestly (the PUI-5 RED-gate pattern).
+  // ===========================================================================
+  ok('PUI-14a the Export button ships in the profile modal markup (before Close)',
+    html.indexOf('id="btnExportPlayerProfile"') !== -1 &&
+    html.indexOf('id="btnExportPlayerProfile"') < html.indexOf('id="btnClosePlayerProfile"'));
+  ok('PUI-14b the retention law pinned in the renderer (the profile the modal is SHOWING is the one exported — discarded on close)',
+    /playerProfileCurrent\s*=\s*profile/.test(rendererSrc) &&
+    /playerProfileCurrent\s*=\s*null/.test(rendererSrc));
+  ok('PUI-14c the K1 version-skew guard + the export pipeline pinned in the renderer',
+    /typeof window\.PlayerProfileEngine\.renderPlayerProfileReport !== 'function'/.test(rendererSrc) &&
+    /exportReportHtml\(html, 'player-profile\.html'\)/.test(rendererSrc));
+
+  const calls = { report: [] };
+  const { win: wx, doc: dx } = await boot([sess1, sess2], null, {
+    exportReportHtml: async (htmlStr, suggestedName) => {
+      calls.report.push({ htmlStr, suggestedName });
+      return { filePath: '/saved/' + suggestedName, canceled: false };
+    }
+  });
+  clickOn(wx, dx.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(wx, dx.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  const exportBtn = dx.getElementById('btnExportPlayerProfile');
+  const p8BtnX = Array.from(dx.querySelectorAll('.sn-player-link'))
+    .find((b) => b.dataset.playerId === 'p8');
+  if (!exportBtn || !p8BtnX) {
+    ['PUI-15a export IPC called once', 'PUI-15b suggested file name player-profile.html',
+     'PUI-15c self-contained report document (doctype + no network)',
+     'PUI-15d identity + the card\'s sections carried',
+     'PUI-15e team label in the masthead (the SAME input the coach report reads)',
+     'PUI-15f the card\'s shot-map SVG rides with its own print styles',
+     'PUI-15g no NaN / undefined / Infinity in the exported document',
+     'PUI-15h success toast'].forEach((name) => {
+      ok(name, false, 'RED — the Export button or the profile link is missing (the hooks are absent)');
+    });
+  } else {
+  clickOn(wx, p8BtnX);
+  await sleep(50);
+  const teamInput = dx.getElementById('seasonReportTeamName');
+  if (teamInput) teamInput.value = 'Test FC';
+  clickOn(wx, exportBtn);
+  await sleep(400);
+
+  ok('PUI-15a export IPC called once', calls.report.length === 1, 'calls=' + calls.report.length);
+  if (calls.report[0]) {
+    const r1 = calls.report[0];
+    ok('PUI-15b suggested file name player-profile.html',
+      r1.suggestedName === 'player-profile.html', r1.suggestedName);
+    ok('PUI-15c self-contained report document (doctype + no network / scripts)',
+      r1.htmlStr.slice(0, 15) === '<!DOCTYPE html>' &&
+      !/https?:\/\/|<script|@import/.test(r1.htmlStr));
+    ok('PUI-15d identity + the card\'s sections carried (name, number, playerId, participation, match-by-match)',
+      r1.htmlStr.indexOf('M. Ahmed') !== -1 && /\(8\)/.test(r1.htmlStr) &&
+      r1.htmlStr.indexOf('playerId: p8') !== -1 &&
+      /Participation/.test(r1.htmlStr) && /Match by match/i.test(r1.htmlStr));
+    ok('PUI-15e team label in the masthead (the SAME input the coach report reads)',
+      r1.htmlStr.indexOf('Test FC — Player profile') !== -1);
+    ok('PUI-15f the card\'s shot-map SVG rides with its own print styles',
+      r1.htmlStr.indexOf('class="sm-pitch"') !== -1 && /\.sm-line\s*\{/.test(r1.htmlStr));
+    ok('PUI-15g no NaN / undefined / Infinity in the exported document',
+      !/NaN|undefined|Infinity/.test(r1.htmlStr));
+  }
+  ok('PUI-15h success toast',
+    /Player profile saved: player-profile\.html/.test(dx.body.textContent));
+
+  // --- PUI-19: the hostile-name profile exports escaped ----------------------
+  const p2BtnX = Array.from(dx.querySelectorAll('.sn-player-link'))
+    .find((b) => b.dataset.playerId === 'p2');
+  if (!p2BtnX) {
+    ok('PUI-19a the hostile-name profile exports', false, 'RED — no p2 link');
+    ok('PUI-19b hostile name escaped in the document (&lt;b&gt; present, no raw <b> from user data)',
+      false, 'RED — no p2 link');
+  } else {
+    clickOn(wx, p2BtnX);
+    await sleep(50);
+    clickOn(wx, exportBtn);
+    await sleep(400);
+    const r2x = calls.report[calls.report.length - 1];
+    ok('PUI-19a the hostile-name profile exports',
+      calls.report.length >= 2 && !!r2x);
+    ok('PUI-19b hostile name escaped in the document (&lt;b&gt; present, no raw <b> from user data)',
+      !!r2x && r2x.htmlStr.indexOf('&lt;b&gt;') !== -1 && r2x.htmlStr.indexOf('<b>') === -1);
+  }
+  } // end PUI-15/PUI-19 interactive block (RED gate)
+
+  // --- PUI-16: cancel stays silent -------------------------------------------
+  const callsB = { report: [] };
+  const { win: wc, doc: dc } = await boot([sess1, sess2], null, {
+    exportReportHtml: async (htmlStr, suggestedName) => {
+      callsB.report.push({ htmlStr, suggestedName });
+      return { canceled: true };
+    }
+  });
+  clickOn(wc, dc.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(wc, dc.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  const p8BtnC = Array.from(dc.querySelectorAll('.sn-player-link'))
+    .find((b) => b.dataset.playerId === 'p8');
+  const exportBtnC = dc.getElementById('btnExportPlayerProfile');
+  if (!p8BtnC || !exportBtnC) {
+    ok('PUI-16a cancel path: the IPC called once', false, 'RED — hooks missing');
+    ok('PUI-16b cancel stays silent (no saved toast, no error toast)', false, 'RED — hooks missing');
+  } else {
+    clickOn(wc, p8BtnC);
+    await sleep(50);
+    clickOn(wc, exportBtnC);
+    await sleep(400);
+    ok('PUI-16a cancel path: the IPC called once',
+      callsB.report.length === 1, 'calls=' + callsB.report.length);
+    ok('PUI-16b cancel stays silent (no saved toast, no error toast)',
+      !/Player profile (saved|failed)/.test(dc.body.textContent));
+  }
+
+  // --- PUI-17: the error path toasts with the original message ---------------
+  const { win: we, doc: de } = await boot([sess1, sess2], null, {
+    exportReportHtml: async () => ({ canceled: true, error: 'disk full' })
+  });
+  clickOn(we, de.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(we, de.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  const p8BtnE = Array.from(de.querySelectorAll('.sn-player-link'))
+    .find((b) => b.dataset.playerId === 'p8');
+  const exportBtnE = de.getElementById('btnExportPlayerProfile');
+  if (!p8BtnE || !exportBtnE) {
+    ok('PUI-17 the error path toasts the original message', false, 'RED — hooks missing');
+  } else {
+    clickOn(we, p8BtnE);
+    await sleep(50);
+    clickOn(we, exportBtnE);
+    await sleep(400);
+    ok('PUI-17 the error path toasts the original message',
+      /Player profile failed: disk full/.test(de.body.textContent));
+  }
+
+  // --- PUI-18: the K1 version-skew guard (engine present, report renderer
+  // absent — an older module build): no dead click, no crash, ZERO IPC ------
+  const callsK = { report: [] };
+  const { win: wk, doc: dk } = await boot([sess1, sess2], null, {
+    exportReportHtml: async (htmlStr, suggestedName) => {
+      callsK.report.push({ htmlStr, suggestedName });
+      return { canceled: true };
+    }
+  });
+  clickOn(wk, dk.getElementById('btnSeasonView'));
+  await sleep(50);
+  clickOn(wk, dk.getElementById('btnAddSeasonMatches'));
+  await sleep(300);
+  let skewP2 = null;
+  try {
+    delete wk.PlayerProfileEngine.renderPlayerProfileReport;
+    const p8BtnK = Array.from(dk.querySelectorAll('.sn-player-link'))
+      .find((b) => b.dataset.playerId === 'p8');
+    const exportBtnK = dk.getElementById('btnExportPlayerProfile');
+    if (!p8BtnK || !exportBtnK) throw new Error('missing button');
+    clickOn(wk, p8BtnK);
+    await sleep(50);
+    const bodyBefore = dk.getElementById('playerProfileBody').innerHTML;
+    clickOn(wk, exportBtnK);
+    await sleep(300);
+    ok('PUI-18a version-skew K1: ZERO export IPC calls (the guard returns before export)',
+      callsK.report.length === 0, 'calls=' + callsK.report.length);
+    ok('PUI-18b version-skew K1: no crash — the modal stays open, the card intact, no toast',
+      dk.getElementById('playerProfileModal').style.display === 'flex' &&
+      dk.getElementById('playerProfileBody').innerHTML === bodyBefore &&
+      !/Player profile (saved|failed)/.test(dk.body.textContent));
+    skewP2 = Array.from(dk.querySelectorAll('.sn-player-link')).find((b) => b.dataset.playerId === 'p2');
+  } catch (e) {
+    ok('PUI-18a version-skew K1: ZERO export IPC calls', false, 'RED — ' + e.message);
+    ok('PUI-18b version-skew K1: no crash — the modal stays open', false, 'RED');
+  }
+  ok('PUI-18c the skew boot still opens other profiles after the guard (nothing broke)',
+    (() => { try {
+      if (!skewP2) return false;
+      clickOn(wk, skewP2);
+      return dk.getElementById('playerProfileModal').style.display === 'flex';
+    } catch (e) { return false; } })());
 
   // ---------------------------------------------------------------------------
   console.log('\n---- player-profile-ui-check: ' + pass + ' passed, ' + fail + ' failed ----');

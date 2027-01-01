@@ -37,7 +37,7 @@ function eq(label, actual, expected) {
   ok(label, a === e, 'actual=' + a + ' expected=' + e);
 }
 function has(label, cond) { ok(label, !!cond); }
-const PP = PPE || { computePlayerProfile: null, renderPlayerProfileHtml: null };
+const PP = PPE || { computePlayerProfile: null, renderPlayerProfileHtml: null, renderPlayerProfileReport: null };
 
 // ---------------------------------------------------------------------------
 // Fixture builders (conventions mirrored from tests/opponent-scout-check.js)
@@ -366,6 +366,154 @@ try { HTML = PP.renderPlayerProfileHtml(PROF); } catch (e) { HTML = ''; }
     }
   } else {
     ok('E2/E19 jsdom available for UMD oracles', false, 'jsdom scratch missing');
+  }
+
+  // ===========================================================================
+  // PP-R: the player profile REPORT (the card as a self-contained print-ready
+  // export — spec V1.1 §3a). The report is THE CARD IN THE PRINT SKIN, never
+  // a second projection: same profile model, same cells, same laws; the
+  // season-report document skeleton (doctype + own <style> + A4 @page).
+  // All checks are call-based so the dead module fails honestly (0/N).
+  // Hand oracles probed from the real PS first (the MD law):
+  //   p8 totals: events 9, goals 1, shots 5 (PS attributes by raw playerId —
+  //   the opponent collision event counts; the MAP's 4 is the other law),
+  //   SoT 2, passes 3, passSuccess {value:null} → '—'; minutes 270 RELIABLE;
+  //   per-90 events 3 / goals 0.3 / shots 1.7, 3 of 3 matches included;
+  //   dataQuality PARTIAL + LOW_LOCATION_COVERAGE; PS name resolves to the
+  //   latest variant 'Mohammed Ahmed'; matchRows carry 2026-01-10 Riverside
+  //   FC H / 2026-01-17 Northport A / 2026-01-24 '' (no opponent) H.
+  // ===========================================================================
+  let REP = '', REP2 = '';
+  try { REP = PP.renderPlayerProfileReport(PROF, {}); } catch (e) { REP = ''; }
+  try { REP2 = PP.renderPlayerProfileReport(PROF, { team: 'Test FC' }); } catch (e) { REP2 = ''; }
+
+  has('R1a renderPlayerProfileReport exported (typeof function)',
+    typeof PP.renderPlayerProfileReport === 'function');
+  ok('R1b not-found / null / malformed profile renders the empty string (the caller toasts the reason)',
+    (() => { try {
+      return PP.renderPlayerProfileReport(PP.computePlayerProfile(SESSIONS, PS, 'nope'), {}) === '' &&
+        PP.renderPlayerProfileReport(null, {}) === '' &&
+        PP.renderPlayerProfileReport({ found: false }, {}) === '';
+    } catch (e) { return false; } })());
+
+  ok('R2a self-contained document skeleton (doctype → html → head → style → body)',
+    REP.slice(0, 15) === '<!DOCTYPE html>' &&
+    REP.indexOf('<html lang="en">') !== -1 &&
+    REP.indexOf('<meta charset="utf-8">') !== -1 &&
+    REP.indexOf('<style>') !== -1 &&
+    REP.indexOf('</head>\n<body>') !== -1);
+  ok('R2b the document closes (</body></html>) and uses no network / scripts / imports',
+    REP.indexOf('</body>\n</html>') !== -1 &&
+    !/https?:\/\/|<script|@import/.test(REP));
+  ok('R2c the title carries the team + the report name (default team label = MatchTag, the MD law)',
+    REP.indexOf('<title>MatchTag — Player profile') !== -1 &&
+    REP2.indexOf('<title>Test FC — Player profile') !== -1);
+  ok('R2d A4 print page rule present (@page)',
+    /@page\s*\{\s*size:\s*A4/.test(REP));
+
+  ok('R3a masthead: the team label option reaches the h1',
+    REP2.indexOf('Test FC — Player profile') !== -1 &&
+    REP.indexOf('MatchTag — Player profile') !== -1);
+  ok('R3b masthead identity: PS name + number + playerId',
+    /Mohammed Ahmed/.test(REP) && /\(8\)/.test(REP) && /playerId: p8/.test(REP));
+  ok('R3c name-variant disclosure carried (both names, flagged — never merged)',
+    /name varies between matches \(flagged\)/i.test(REP) &&
+    REP.indexOf('M. Ahmed') !== -1 && REP.indexOf('Mohammed Ahmed') !== -1);
+  ok('R3d the read-only projection line (same engine output, no second computation)',
+    /read-only projection of the season engine/i.test(REP));
+
+  ok('R4 participation: apps / starts / minutes with quality',
+    /Apps/.test(REP) && /Starts/.test(REP) &&
+    REP.indexOf('270') !== -1 && /reliable/.test(REP));
+  ok('R4b the minutes-basis note carried verbatim',
+    /Participation intervals from the starting XI/.test(REP));
+
+  ok('R5a season totals engine-verbatim: Goals [R] 1 · Shots [R] 5 (the PS attribution law — 5, never the map\'s 4) · SoT [R] 2 · Passes [R] 3',
+    /Goals \[R\][\s\S]{0,30}1[\s\S]{0,120}Shots \[R\][\s\S]{0,30}5/.test(REP) &&
+    /Shots on target \[R\][\s\S]{0,30}2/.test(REP) && /Passes \[R\][\s\S]{0,30}3/.test(REP));
+  ok('R5b pooled percentages [D] with the em-dash when the envelope is null (never a guessed 0)',
+    /Pass success \(pooled\) \[D\][\s\S]{0,40}—/.test(REP) &&
+    /Duel success \(pooled\) \[D\][\s\S]{0,40}—/.test(REP));
+  ok('R5c the per-90 universe sentence (RELIABLE minutes only, N of N included)',
+    /Events\/90 3/.test(REP) && /Goals\/90 0\.3/.test(REP) && /Shots\/90 1\.7/.test(REP) &&
+    /RELIABLE minutes only/i.test(REP) && /3 of 3 matches included/.test(REP));
+
+  ok('R6 tagged-events tally identical to the card (Shot × 5, count desc)',
+    /Shot × 5/.test(REP) && /Goal × 1/.test(REP) && /Pass × 3/.test(REP) &&
+    /Shot × 5[\s\S]*Pass × 3[\s\S]*Goal × 1/.test(REP) && !/× 0/.test(REP));
+
+  ok('R7a match-by-match rows: date, opponent, venue, status word, minutes',
+    REP.indexOf('2026-01-10') !== -1 && REP.indexOf('Riverside FC') !== -1 &&
+    REP.indexOf('2026-01-17') !== -1 && REP.indexOf('Northport') !== -1 &&
+    REP.indexOf('2026-01-24') !== -1);
+  ok('R7b the (no opponent) honest bucket carried',
+    REP.indexOf('(no opponent)') !== -1);
+  ok('R7c status words in plain language (Started (full))',
+    /Started \(full\)/.test(REP));
+  ok('R7d one row per matchRow in season order (Riverside → Northport → no-opponent)',
+    /2026-01-10[\s\S]{0,600}2026-01-17[\s\S]{0,600}2026-01-24/.test(REP));
+
+  ok('R8a the shot-map SVG embedded VERBATIM (byte-identical to the card\'s)',
+    !!PROF && !!PROF.shotMap && PROF.shotMap.svg.length > 0 &&
+    REP.indexOf(PROF.shotMap.svg) !== -1);
+  ok('R8b the report carries its OWN sm-* print styles (standalone dots — the P5 ink class: no invisible-on-white)',
+    /\.sm-line\s*\{/.test(REP) && /\.sm-dot\.sm-goal\s*\{/.test(REP) &&
+    /\.sm-ring\s*\{/.test(REP) && /\.sm-penalty-badge\s*\{/.test(REP) &&
+    /\.sm-line\s*\{[^}]*#b7bbc2/.test(REP));
+  ok('R8c the unlocated note + the set-piece note carried',
+    /1 not placed on the pitch yet/.test(REP) &&
+    /set piece: 1 shots · 1 goals/.test(REP));
+
+  // hostile-name player (p2) — the report escaping oracle (the E10 pattern)
+  let REP_P2 = '';
+  try { REP_P2 = PP.renderPlayerProfileReport(PP.computePlayerProfile(SESSIONS, PS, 'p2'), {}); } catch (e) { REP_P2 = ''; }
+  ok('R9a hostile name escaped in the report document (&lt;b&gt; present)',
+    REP_P2.indexOf('&lt;b&gt;') !== -1);
+  ok('R9b no raw markup from user data, no script injection surface (the report itself uses no <b> so the oracle is total)',
+    typeof PP.renderPlayerProfileReport === 'function' && REP_P2.length > 0 &&
+    REP_P2.indexOf('<b>') === -1 && REP_P2.indexOf('<script') === -1);
+
+  ok('R10a data-quality status + flags carried',
+    REP.indexOf('PARTIAL') !== -1 && REP.indexOf('LOW_LOCATION_COVERAGE') !== -1);
+  ok("R10b the honest-data legend ([R] / [D] / '—' explained)",
+    /\[R\]/.test(REP) && /\[D\]/.test(REP) && /never a guessed zero/.test(REP));
+
+  // determinism + no mutation (the E15/E16 pattern)
+  try {
+    const before = JSON.stringify(SESSIONS);
+    const psBefore = JSON.stringify(PS);
+    ok('R11a determinism: two renders byte-identical (no timestamps)',
+      PP.renderPlayerProfileReport(PROF, {}) === REP);
+    ok('R11b sessions never mutated by rendering',
+      JSON.stringify(SESSIONS) === before);
+    ok('R11c PS never mutated by rendering',
+      JSON.stringify(PS) === psBefore);
+  } catch (e) {
+    ok('R11 determinism + no-mutation (threw: ' + e.message + ')', false);
+  }
+  ok('R11d no NaN / undefined / Infinity anywhere in the document',
+    typeof PP.renderPlayerProfileReport === 'function' && REP.length > 0 &&
+    !/NaN|undefined|Infinity/.test(REP) && !/NaN|undefined|Infinity/.test(REP_P2));
+
+  // --- R12: absent ShotMapEngine honesty (jsdom) — the report still a valid
+  // document with the honest engine-absent note (never a blank page).
+  if (JSDOM) {
+    try {
+      const dom = new JSDOM('<!doctype html><html><body></body></html>',
+        { runScripts: 'dangerously', url: 'https://pitchlog.test/' });
+      dom.window.eval(fs.readFileSync(path.join(__dirname, '..', 'src', 'player-profile.js'), 'utf-8'));
+      const pNoMap = dom.window.PlayerProfileEngine.computePlayerProfile(SESSIONS, PS, 'p8');
+      const repNoMap = dom.window.PlayerProfileEngine.renderPlayerProfileReport(pNoMap, {});
+      ok('R12a absent ShotMapEngine → still a valid document (doctype + masthead)',
+        repNoMap.slice(0, 15) === '<!DOCTYPE html>' &&
+        repNoMap.indexOf('Player profile') !== -1);
+      ok('R12b absent ShotMapEngine → the honest engine-absent note in the map section',
+        /not loaded/i.test(repNoMap) && /shot map/i.test(repNoMap));
+    } catch (e) {
+      ok('R12 absent-map report oracles (threw: ' + e.message + ')', false);
+    }
+  } else {
+    ok('R12 jsdom available for the absent-map report oracles', false, 'jsdom scratch missing');
   }
 
   // ---------------------------------------------------------------------------
