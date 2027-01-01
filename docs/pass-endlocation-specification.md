@@ -159,6 +159,29 @@ their envelopes only (P7; keeps the oracle surface hand-checkable per P9).
 - The tag editor (Add/Edit New Tag) gains an "End-point tagging" checkbox that
   writes `endPoint` on the stored tag. Custom tags can therefore be end-point
   capable without touching code.
+- **P6 amendment (2027-01-01, owner live-QA report — "just a dot"): loaded
+  libraries regain the flag.** The v5 authorization above was wired for
+  defaults and the tag editor only — a tag library *saved before Stage 8*
+  (the persistent `tags.json`, a session's embedded library, or an autosave
+  payload) loads without the flag on `Pass`/`Key Pass`/`Cross`, so the Start/End
+  chips never appear and every located event is a single dot. The migration
+  machinery therefore gains `upgradeTagsV5` (session-schema.js, the
+  v5-era taxonomy step, one law with the v6/v7/v8 precedent): every tag
+  labelled exactly **Pass, Key Pass, or Cross** whose `endPoint` key is
+  **absent** gains `endPoint: true`. Absence is the only restored shape —
+  an explicit `endPoint: false` survives (a deliberate hand opt-out is
+  never overridden; the editor's uncheck path deletes the key, which is
+  indistinguishable from never-had and is restored). Idempotent, pure,
+  additive-only; no other label is touched (Shot/Goal stay origin-only by
+  design — the outcome subtype is a shot's end). Wired at the v4→v5
+  migration step and at the three renderer sites where tags become the
+  working set (startup library load, session load, autosave recovery) —
+  the renderer sites run it unconditionally-idempotently so v5+ files
+  saved by intermediate builds from old working sets also regain the flag
+  (the migration early-returns identity on current-version files, the
+  MG7 law). Pinned by the EP section of `tests/pass-endlocation-ui-check.js`
+  (RED-first: 28 honest failures on the pre-fix tree, the two standing-law
+  pins EP16/EP19 excepted).
 
 ## 6. UI law — where the end point is set
 
