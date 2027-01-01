@@ -53,6 +53,7 @@ let recentFormSrc = null;
 try { recentFormSrc = fs.readFileSync(path.join(srcDir, 'recent-form.js'), 'utf-8'); } catch (e) { recentFormSrc = null; }
 const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
+const seasonViewSrc = fs.readFileSync(path.join(srcDir, 'season-view.js'), 'utf-8'); // W2-f.3 §19 delta: before renderer.js
 const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8'); // W2-f.2 §19 delta: tag/outcome domain core
 const stylesSrc = fs.readFileSync(path.join(srcDir, 'styles.css'), 'utf-8');
 
@@ -103,6 +104,7 @@ async function boot(loadMultiple, withRF) {
   if (withRF !== false && recentFormSrc) win.eval(recentFormSrc);
 win.eval(tagCoreSrc); // W2-f.2 §19 delta: before renderer.js
 win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
+  win.eval(seasonViewSrc); // W2-f.3 §19 delta: before renderer.js
   win.eval(rendererSrc);
   await sleep(250);
   return { dom, win, doc: win.document };

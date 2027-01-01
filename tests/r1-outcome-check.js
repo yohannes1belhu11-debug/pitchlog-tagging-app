@@ -363,6 +363,8 @@ const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
 const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 
+const seasonViewSrc = fs.readFileSync(path.join(srcDir, 'season-view.js'), 'utf-8'); // W2-f.3 §19 delta: before renderer.js
+
 const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8'); // W2-f.2 §19 delta: tag/outcome domain core
 const jsdomErrors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -412,6 +414,7 @@ function boot(initial) {
   win.eval(touchlineEndlocationSrc); // D2 §19 delta: before renderer.js
 win.eval(tagCoreSrc); // W2-f.2 §19 delta: before renderer.js
 win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
+  win.eval(seasonViewSrc); // W2-f.3 §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }

@@ -642,6 +642,8 @@ if (CSV && PARSED.length === 56) {
 
   const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 
+  const seasonViewSrc = fs.readFileSync(path.join(srcDir, 'season-view.js'), 'utf-8'); // W2-f.3 §19 delta: before renderer.js
+
   const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8'); // W2-f.2 §19 delta: tag/outcome domain core
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function clickOn(win, el) { el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })); }
@@ -697,6 +699,7 @@ if (CSV && PARSED.length === 56) {
     if (withSeasonCsv && seasonCsvSrc) win.eval(seasonCsvSrc);
 win.eval(tagCoreSrc); // W2-f.2 §19 delta: before renderer.js
 win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
+    win.eval(seasonViewSrc); // W2-f.3 §19 delta: before renderer.js
     win.eval(rendererSrc);
     await sleep(250);
     return { dom, win, doc: win.document };

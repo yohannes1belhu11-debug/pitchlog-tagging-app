@@ -897,6 +897,14 @@
        BEFORE renderer.js — the season view renderer consumes
        window.RecentFormEngine.computeRecentForm(PS) read-only. -->
   <script src="recent-form.js"></script>
+  <!-- W2-f increment 3 (renderer decomposition): pure season-view +
+       Recent Form presentation builders (window.SeasonView) extracted
+       VERBATIM from renderer.js — the PS/RF engine outputs and the
+       capability flags enter via parameters (profileAvailable /
+       engineAvailable / storedPlayerId). Loaded after recent-form.js (the
+       presented engine) and before renderer.js, whose thin same-name
+       delegates consume it. -->
+  <script src="season-view.js"></script>
   <!-- Pass End-Location Engine V1 (src/pass-endlocation.js): the deterministic
        measured-metrics layer over tagged events that carry BOTH a start
        location and an end location (progressive displacement dx ≥ 0.25,

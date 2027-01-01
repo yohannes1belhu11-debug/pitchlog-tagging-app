@@ -75,7 +75,7 @@ tag set, so it always matches what you are tagging with.
   PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 77 suites, every suite green
+- An automated **regression battery** — 78 suites, every suite green
   before anything merges
 
 ## Requirements

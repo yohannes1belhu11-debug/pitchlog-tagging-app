@@ -56,6 +56,7 @@ const sources = {
   touchlineEndlocation: readSrc('touchline-endlocation.js'),
   tagCore: readSrc('tag-core.js'),
   analyticsView: readSrc('analytics-view.js'),
+  seasonView: readSrc('season-view.js'), // W2-f.3 §19 delta: before renderer.js
   helpReference: readSrc('help-reference.js'),
   renderer: rendererSrc
 };
@@ -116,6 +117,7 @@ function boot() {
   win.eval(sources.touchlineEndlocation);
   win.eval(sources.tagCore);
   win.eval(sources.analyticsView);
+  win.eval(sources.seasonView); // W2-f.3 §19 delta: before renderer.js
   win.eval(sources.helpReference);
   win.eval(sources.renderer);
   return { dom, win, doc: win.document, stub: win.matchtag };

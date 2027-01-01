@@ -336,7 +336,8 @@ const htmlDoc = fs.readFileSync(path.join(srcDir, 'index.html'), 'utf-8');
 // side because this suite exercises the link surfaces end-to-end).
 const sources = ['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js',
   'pass-endlocation.js', 'duel-metrics.js', 'season-csv.js', 'season-report.js', 'event-link.js',
-  'shot-map.js', 'opponent-scout.js', 'tag-core.js', 'analytics-view.js', 'renderer.js'];
+  'shot-map.js', 'opponent-scout.js', 'tag-core.js', 'analytics-view.js', 'season-view.js', // W2-f.3 §19 delta: before renderer.js
+  'renderer.js'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function clickOn(win, el) { el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })); }

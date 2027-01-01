@@ -49,6 +49,7 @@ const seasonCsvSrc = readSrc('season-csv.js');
 const seasonReportSrc = readSrc('season-report.js');
 const tagCoreSrc = readSrc('tag-core.js');
 const analyticsViewSrc = readSrc('analytics-view.js');
+const seasonViewSrc = readSrc('season-view.js'); // W2-f.3 §19 delta: before renderer.js
 const rendererSrc = readSrc('renderer.js');
 
 let pass = 0, fail = 0, failures = [];
@@ -104,6 +105,7 @@ async function boot(loadMultiple, overrides) {
   win.eval(seasonReportSrc);
   win.eval(tagCoreSrc);
   win.eval(analyticsViewSrc);
+  win.eval(seasonViewSrc); // W2-f.3 §19 delta: before renderer.js
   win.eval(rendererSrc);
   await sleep(250);
   return { dom, win, doc: win.document };

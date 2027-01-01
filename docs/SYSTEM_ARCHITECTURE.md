@@ -11,7 +11,7 @@ Single-user **desktop Electron application** (Electron 31, vanilla JavaScript, n
 | Process | Entry | Role | Security |
 |---|---|---|---|
 | Main | `src/main.js` (1,395 L) | window lifecycle, native dialogs, all file I/O (atomic writes + `.bak` backups), schema migrations, power-monitor + close interception, detached-video window management | default hardened |
-| Renderer | `src/index.html` + `src/renderer.js` (9,001 L) | entire UI + tagging state machine + analytics-module orchestration + CSV rendering | `contextIsolation: true`, `nodeIntegration: false`; sole bridge = `window.matchtag` (`src/preload.js`) |
+| Renderer | `src/index.html` + `src/renderer.js` (8,817 L) | entire UI + tagging state machine + analytics-module orchestration + CSV rendering | `contextIsolation: true`, `nodeIntegration: false`; sole bridge = `window.matchtag` (`src/preload.js`) |
 | Detached video | `src/detached-video.html/.js` + `detached-preload.js` | pop-out video playback, command/state sync with main | same hardened flags |
 
 Law: the renderer never touches the filesystem directly; every write goes through one of the 16 `ipcMain.handle` endpoints (see API_CONTRACTS.md). This boundary is not to be widened without an owner-approved spec.
@@ -25,10 +25,11 @@ All modules are UMD-style IIFEs: a `window` global before `renderer.js` loads, a
 3. `analytics.js` (1,980 L) — **FROZEN** metric engine (hand-checkable counts + completeness envelopes; the no-fake-data law P10).
 4. `player-season.js` — season aggregation for the season-player CSV/table.
 5. `recent-form.js` — recent-form trend metrics.
-6. `pass-endlocation.js` (307 L) — Stage 8 measured pass end-location engine: exports `computePassEndMetrics(events)`, `zoneKeyFor(point)`, `thirdFor`, `channelFor`, `PROGRESSIVE_MIN_DX` (0.25), `VERSION`, `SPEC`. Pure functions; input never mutated.
-7. `season-csv.js` — season CSV builders (23-col events, 67-col player).
-8. `match-analysis.js` (2,151 L) — dashboard model (Stage 4A–4C + Stage 6 sequence attribution).
-9. `renderer.js` — **last**; the orchestrator: tagging state machine (`buildEventBase`, intervals, match clock), all DOM wiring, detail panel/dock/touchline pitch interaction, autosave loop, export assembly.
+6. `season-view.js` (892 L) — W2-f increment 3: the pure season-view + Recent Form presentation builders (`window.SeasonView`); the PS/RF engine outputs and the capability flags enter as parameters — the renderer keeps thin same-name delegates.
+7. `pass-endlocation.js` (307 L) — Stage 8 measured pass end-location engine: exports `computePassEndMetrics(events)`, `zoneKeyFor(point)`, `thirdFor`, `channelFor`, `PROGRESSIVE_MIN_DX` (0.25), `VERSION`, `SPEC`. Pure functions; input never mutated.
+8. `season-csv.js` — season CSV builders (23-col events, 67-col player).
+9. `match-analysis.js` (2,151 L) — dashboard model (Stage 4A–4C + Stage 6 sequence attribution).
+10. `renderer.js` — **last**; the orchestrator: tagging state machine (`buildEventBase`, intervals, match clock), all DOM wiring, detail panel/dock/touchline pitch interaction, autosave loop, export assembly.
 
 ## 4. Data flow
 
@@ -53,6 +54,6 @@ event array → analytics/player-season/recent-form/pass-endlocation (read-only,
 
 ## 6. Known architectural debt
 
-- `renderer.js` monolith (9,001 L) — decomposition proposed as a dedicated quiet stage; until then, the architect-applies-hooks law (DEVELOPMENT_RULES.md §4) keeps parallel work conflict-free.
+- `renderer.js` monolith (8,817 L) — decomposition is the dedicated quiet stage, W2-f (register): increment 1 `analytics-view.js`, increment 2 `tag-core.js`, increment 3 `season-view.js` extracted verbatim with thin same-name delegates (9,570 L at 0.5.0 -> 8,817 L); the remaining mass stays a future-increment option; meanwhile the architect-applies-hooks law (DEVELOPMENT_RULES.md §4) keeps parallel work conflict-free.
 - Local-only gating (PUSH-GATE is a clone-time hook) — closed by CI task D1.
 - Mixed-vintage README header ("v1 skeleton" over v0.2.0 content) — cosmetic; fold into the next docs commit.

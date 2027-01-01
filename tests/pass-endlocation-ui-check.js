@@ -98,7 +98,8 @@ async function boot(stubOverrides) {
   const win = dom.window;
   win.matchtag = makeStub(calls);
   if (stubOverrides) Object.assign(win.matchtag, stubOverrides);
-  ['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'renderer.js']
+  ['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'season-csv.js', 'match-analysis.js', 'season-view.js', // W2-f.3 §19 delta: before renderer.js
+  'renderer.js']
     .forEach((f) => win.eval(fs.readFileSync(path.join(srcDir, f), 'utf-8')));
   win.alert = () => {};
   await sleep(300);

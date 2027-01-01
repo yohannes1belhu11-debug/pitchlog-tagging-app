@@ -55,7 +55,8 @@ const read = (f) => fs.readFileSync(path.join(srcDir, f), 'utf-8');
 const BOOT_ORDER = [
   'integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'analytics-view.js', 'player-season.js',
   'recent-form.js', 'pass-endlocation.js', 'touchline-endlocation.js',
-  'season-csv.js', 'match-analysis.js', 'browser-shim.js', 'renderer.js'
+  'season-csv.js', 'match-analysis.js', 'browser-shim.js', 'season-view.js', // W2-f.3 §19 delta: before renderer.js
+  'renderer.js'
 ];
 
 // The renderer's full preload surface (see the surface-drift law above).

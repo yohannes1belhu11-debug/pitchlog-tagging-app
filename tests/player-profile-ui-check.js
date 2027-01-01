@@ -43,7 +43,8 @@ const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 const readSrc = (f) => fs.readFileSync(path.join(srcDir, f), 'utf-8');
 const sources = ['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js',
   'pass-endlocation.js', 'duel-metrics.js', 'season-csv.js', 'season-report.js', 'shot-map.js',
-  'opponent-scout.js', 'player-profile.js', 'tag-core.js', 'analytics-view.js', 'renderer.js'];
+  'opponent-scout.js', 'player-profile.js', 'tag-core.js', 'analytics-view.js', 'season-view.js', // W2-f.3 §19 delta: before renderer.js
+  'renderer.js'];
 
 let pass = 0, fail = 0, failures = [];
 function ok(name, cond, detail) {

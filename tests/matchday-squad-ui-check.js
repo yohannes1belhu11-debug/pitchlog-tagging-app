@@ -85,6 +85,8 @@ const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
 
 const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8'); // W2-f §19 delta: analytics/spatial builders module
 
+const seasonViewSrc = fs.readFileSync(path.join(srcDir, 'season-view.js'), 'utf-8'); // W2-f.3 §19 delta: before renderer.js
+
 const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8'); // W2-f.2 §19 delta: tag/outcome domain core
 const results = [];
 let SECTION = '(pre)';
@@ -156,6 +158,7 @@ function boot(initial) {
   win.eval(playerSeasonSrc);
 win.eval(tagCoreSrc); // W2-f.2 §19 delta: before renderer.js
 win.eval(analyticsViewSrc); // W2-f §19 delta: before renderer.js
+  win.eval(seasonViewSrc); // W2-f.3 §19 delta: before renderer.js
   win.eval(rendererSrc);
   return { dom, win, doc: win.document, stub };
 }
@@ -388,7 +391,15 @@ SESSION_OPP_EVENT_REF.events = [
     // module for the sessions:archive handler — one implementation, two
     // consumers). Pure UMD, no DOM/I/O; behavior of this check otherwise
     // unchanged.
-    ok('MS-W1: script chain unchanged (integrity → roster → tag-core → session-schema → analytics → advantage-engine (W2-e) → analytics-view → player-season → recent-form → pass-endlocation → line-break (DM-2a) → touchline-endlocation → duel-metrics → season-csv → season-report (P3-4d) → match-day-report (MD) → event-link (DM-1a) → shot-map (P3) → opponent-scout (P3) → player-profile (PP) → data-quality (DQ) → session-archive (SA) → match-analysis → browser-shim → renderer)',
+    // W2-f.3 delta (2027-01-02, register W2-f increment 3 — the renderer
+    // decomposition's season-view presentation module, dated in-suite per
+    // the house law): season-view.js joins the chain in the standard slot
+    // — AFTER recent-form.js (the presented engine) and BEFORE
+    // pass-endlocation.js/renderer.js (whose thin same-name delegates
+    // consume window.SeasonView; the same slot law as analytics-view.js,
+    // the increment-1 presentation module). Pure UMD, no DOM/I/O;
+    // behavior of this check otherwise unchanged.
+    ok('MS-W1: script chain unchanged (integrity → roster → tag-core → session-schema → analytics → advantage-engine (W2-e) → analytics-view → player-season → recent-form → season-view (W2-f.3) → pass-endlocation → line-break (DM-2a) → touchline-endlocation → duel-metrics → season-csv → season-report (P3-4d) → match-day-report (MD) → event-link (DM-1a) → shot-map (P3) → opponent-scout (P3) → player-profile (PP) → data-quality (DQ) → session-archive (SA) → match-analysis → browser-shim → renderer)',
       // K1 delta (2026-12-25, register K1): hotkey-engine.js joins the chain in the
 // standard slot — AFTER the engine family (match-analysis.js) and BEFORE
 // browser-shim.js/renderer.js (same slot law as the other host-API deps).
@@ -396,7 +407,7 @@ SESSION_OPP_EVENT_REF.events = [
 // standard slot — AFTER season-csv.js (it consumes window.SeasonCsvEngine's COLUMNS
 // contract) and BEFORE match-analysis.js/renderer.js (same slot law as the other
 // engine modules; scripts/season-report.js is the CLI shim over the SAME module).
-      JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'pass-endlocation.js', 'line-break.js', 'touchline-endlocation.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
+      JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'season-view.js', 'pass-endlocation.js', 'line-break.js', 'touchline-endlocation.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
 // standard slot — AFTER season-report.js and BEFORE match-analysis.js/renderer.js
 // (same slot law as the other engine modules).
       'season-csv.js', 'season-report.js',

@@ -22,11 +22,12 @@ pitchlog-tagging-app/
 │   ├── preload.js            # contextBridge → window.matchtag (the only renderer↔main bridge)
 │   ├── index.html            # renderer markup (739 L) + <script> load order (see SYSTEM_ARCHITECTURE §3)
 │   ├── styles.css            # 4,150 L
-│   ├── renderer.js           # 9,001 L orchestrator — tagging state machine + all DOM wiring
+│   ├── renderer.js           # 8,817 L orchestrator — tagging state machine + all DOM wiring
 │   ├── analytics.js          # FROZEN metric engine (1,980 L)
 │   ├── match-analysis.js     # dashboard + sequence attribution model (2,151 L)
 │   ├── player-season.js      # season aggregation (1,633 L)
 │   ├── recent-form.js        # recent-form trends (1,125 L)
+│   ├── season-view.js        # W2-f.3 pure season-view/Recent-Form presentation builders (892 L)
 │   ├── pass-endlocation.js   # Stage 8 measured engine (307 L, pure)
 │   ├── season-csv.js         # season CSV builders (375 L)
 │   ├── roster.js             # squad roster model (328 L)
@@ -34,7 +35,7 @@ pitchlog-tagging-app/
 │   ├── detached-video.js     # detached video window renderer (60 L)
 │   ├── detached-preload.js   # its minimal bridge (7 L)
 │   └── detached-video.html   # detached window markup
-├── tests/                    # 42 suites, ~2,540 ok() assertions; run by npm test
+├── tests/                    # 78 suites, ~2,540 ok() assertions; run by npm test
 │   ├── .jsdom-scratch/       # jsdom env; package.json + lock COMMITTED, node_modules ignored
 │   ├── pass-endlocation-tests.js        # 62 hand-computed engine oracles (Stage 8)
 │   ├── pass-endlocation-ui-check.js     # 55 static/jsdom UI checks (Stage 8)

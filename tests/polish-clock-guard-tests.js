@@ -57,6 +57,7 @@ try {
   const rosterSrc = fs.readFileSync(path.join(srcDir, 'roster.js'), 'utf-8');
   const rendererSrc = fs.readFileSync(path.join(srcDir, 'renderer.js'), 'utf-8');
   const analyticsViewSrc = fs.readFileSync(path.join(srcDir, 'analytics-view.js'), 'utf-8');
+  const seasonViewSrc = fs.readFileSync(path.join(srcDir, 'season-view.js'), 'utf-8'); // W2-f.3 §19 delta: before renderer.js
   const tagCoreSrc = fs.readFileSync(path.join(srcDir, 'tag-core.js'), 'utf-8');
 
   const results = [];
@@ -102,6 +103,7 @@ try {
   win.eval(rosterSrc);
   win.eval(tagCoreSrc);
   win.eval(analyticsViewSrc);
+  win.eval(seasonViewSrc); // W2-f.3 §19 delta: before renderer.js
   win.eval(rendererSrc);
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

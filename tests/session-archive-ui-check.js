@@ -63,7 +63,8 @@ const readSrc = (f) => {
 const sources = ['integrity.js', 'roster.js', 'analytics.js', 'player-season.js', 'recent-form.js',
   'pass-endlocation.js', 'line-break.js', 'duel-metrics.js', 'season-csv.js', 'season-report.js',
   'match-day-report.js', 'event-link.js', 'shot-map.js', 'opponent-scout.js', 'player-profile.js',
-  'data-quality.js', 'session-archive.js', 'tag-core.js', 'analytics-view.js', 'renderer.js'];
+  'data-quality.js', 'session-archive.js', 'tag-core.js', 'analytics-view.js', 'season-view.js', // W2-f.3 §19 delta: before renderer.js
+  'renderer.js'];
 
 let pass = 0, fail = 0, failures = [];
 function ok(name, cond, detail) {

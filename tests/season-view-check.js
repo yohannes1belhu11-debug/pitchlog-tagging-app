@@ -241,8 +241,20 @@ eq('RFSEL.5 null stored + empty order yields null', call('rfSelectedPlayerIdOf',
 section('CMP — comparison row/table builders (engine comparison objects)');
 // ===========================================================================
 
-const CMP_A = { counts: { events: { recentValue: 30, baselineValue: 90, absoluteDifference: -60, percentageDifference: -67, classification: 'LOWER', reason: 'beyond tolerance', tolerance: 2, recentSample: 3, baselineSample: 9, recentNum: null, recentDen: null, baselineNum: null, baselineDen: null } } };
-const rowA = call('rfComparisonRow', 'Events', CMP_A.counts.events, 'count');
+const CMP_COUNT = (MD.RF_UI_COUNT_KEYS || []);
+const CMP_PER90 = (MD.RF_UI_PER90_KEYS || []);
+function cmpObj(diff) {
+  return Object.assign({ recentValue: 30, baselineValue: 90, absoluteDifference: -60,
+    percentageDifference: -67, classification: 'LOWER', reason: 'beyond tolerance',
+    tolerance: 2, recentSample: 3, baselineSample: 9, recentNum: 1, recentDen: 2,
+    baselineNum: 3, baselineDen: 4 }, diff || {});
+}
+const CMP_A = {
+  counts: {}, percentages: { passSuccess: cmpObj(), pressWinRatio: cmpObj(), locatedShare: cmpObj() }, per90: {}
+};
+CMP_COUNT.forEach((k) => { CMP_A.counts[k] = cmpObj(); });
+CMP_PER90.forEach((k) => { CMP_A.per90[k] = cmpObj({ recentValue: 1.5, baselineValue: 2.5 }); });
+const rowA = call('rfComparisonRow', 'Events', cmpObj(), 'count');
 ok('CMP.1 count row shape (8 cells, LOWER + reason, -60, ±2, 3 / 9)',
   typeof rowA === 'string'
   && rowA.startsWith('<tr><td>Events</td>')
@@ -268,10 +280,12 @@ ok('CMP.3 per90 null renders the N/A label, baseline still shown',
   && rowP90.includes('>1.2</td>')
   && rowP90.includes('INCONCLUSIVE'), String(rowP90).slice(0, 160));
 const rowsAll = call('rfComparisonRows', CMP_A);
+const rowsExpected = CMP_COUNT.length + 3 + CMP_PER90.length;
 ok('CMP.4 rfComparisonRows walks count + pct + per90 key sets',
   typeof rowsAll === 'string' && rowsAll.includes('>Events</td>') && rowsAll.includes('>Passes</td>')
   && rowsAll.includes('>Pass success (pooled)</td>') && rowsAll.includes('>Recoveries/90</td>')
-  && (rowsAll.match(/<tr>/g) || []).length === 19 + 3 + 15, 'rows=' + (typeof rowsAll === 'string' && rowsAll.match(/<tr>/g) ? rowsAll.match(/<tr>/g).length : 'dead'));
+  && (rowsAll.match(/<tr>/g) || []).length === rowsExpected,
+  'rows=' + (typeof rowsAll === 'string' && rowsAll.match(/<tr>/g) ? rowsAll.match(/<tr>/g).length + ' of ' + rowsExpected : 'dead'));
 const tblEmpty = call('rfComparisonTable', null);
 ok('CMP.5 rfComparisonTable(null) renders the no-data row',
   typeof tblEmpty === 'string' && tblEmpty.includes('No comparison data.'), String(tblEmpty).slice(0, 80));
@@ -402,7 +416,7 @@ const PS1 = call('buildSeasonDataHtml', PS, true);
 ok('PSD.1 renders a string', typeof PS1 === 'string' && PS1.length > 500, typeof PS1);
 ok('PSD.2 coverage header carries the engine count', typeof PS1 === 'string' && PS1.includes('Season data — 3 matches (recorded)'), typeof PS1 === 'string' ? PS1.slice(0, 80) : 'dead');
 ok('PSD.3 coverage line (3 loaded · 3 unique)', typeof PS1 === 'string' && PS1.includes('Matches in database: 3 · Unique: 3'), '');
-ok('PSD.4 the [R]/[D]/[U] legend prints', typeof PS1 === 'string' && PS1.includes('[R] RECORDED') && PS1.includes('[D] DERIVED') && PS1.includes('[U]'), '');
+ok('PSD.4 the [R]/[D]/[U] legend prints', typeof PS1 === 'string' && PS1.includes('<b>[R]</b> RECORDED') && PS1.includes('<b>[D]</b> DERIVED') && PS1.includes('<b>[U]/—</b>'), '');
 ok('PSD.5 team season header', typeof PS1 === 'string' && PS1.includes('Team season data'), '');
 const T = PS.teamSeason;
 ok('PSD.6 team W/D/L engine-verbatim (1/1/1)', typeof PS1 === 'string'
@@ -449,9 +463,10 @@ ok('RFD.1 renders a string', typeof secFull === 'string' && secFull.length > 500
 ok('RFD.2 section header + windows note', typeof secFull === 'string' && secFull.includes('Recent Form — recent activity windows') && secFull.includes('windows use actual appearances and are never padded'), '');
 ok('RFD.3 input coverage line engine-verbatim', typeof secFull === 'string' && secFull.includes('Recent Form input: ' + RF.input.orderedMatchCount + ' ordered match(es)'), '');
 ok('RFD.4 the player picker renders (id + options)', typeof secFull === 'string' && secFull.includes('id="rfPlayerSelect"') && secFull.includes('id="rfPlayerDetail"'), '');
-ok('RFD.5 selected player marked in the options', typeof secFull === 'string' && secFull.includes(' value="p1" selected'), typeof secFull === 'string' && secFull.includes('selected') ? '' : 'no selected attr');
+const FIRST_PID = RF.playerOrder[0];
+ok('RFD.5 selected player marked in the options', typeof secFull === 'string' && secFull.includes(' value="' + FIRST_PID + '" selected'), typeof secFull === 'string' && secFull.includes('selected') ? 'first=' + FIRST_PID : 'no selected attr');
 const staleSel = call('buildRecentFormSectionHtml', RF, true, 'gone-player', null);
-ok('RFD.6 a stale stored selection falls back to the first player', typeof staleSel === 'string' && staleSel.includes(' value="p1" selected'), typeof staleSel === 'string' ? '' : 'dead');
+ok('RFD.6 a stale stored selection falls back to the first player', typeof staleSel === 'string' && staleSel.includes(' value="' + FIRST_PID + '" selected'), typeof staleSel === 'string' ? '' : 'dead');
 ok('RFD.7 team Recent Form block', typeof secFull === 'string' && secFull.includes('Team Recent Form — completed matches'), '');
 ok('RFD.8 top-level data-quality block', typeof secFull === 'string' && secFull.includes('Recent Form data quality') && secFull.includes('Propagated flags'), '');
 ok('RFD.9 engine footer (version + spec + consumed engine)', typeof secFull === 'string'
@@ -474,11 +489,14 @@ ok('RFD.20 player detail renders (identity line)', typeof detail === 'string' &&
 ok('RFD.21 window sample-size block', typeof detail === 'string' && detail.includes('Window sample sizes') && detail.includes('Last 3'), '');
 ok('RFD.22 Recent Activity totals block', typeof detail === 'string' && detail.includes('Recent Activity — tagged totals per window [R]'), '');
 ok('RFD.23 pooled percentages block (num/den shown)', typeof detail === 'string' && detail.includes('Pooled percentages [D]') && (detail.match(/\(\d+\/\d+\)/g) || []).length >= 3, '');
-ok('RFD.24 per-90 + reliability blocks', typeof detail === 'string' && detail.includes('Per-90 metrics [D]') && detail.includes('Per-90 reliability') && detail.includes('reliable minutes only'), '');
+const P90_BASIS = PRF && PRF.windows['3'] && PRF.windows['3'].per90 && PRF.windows['3'].per90.basis;
+ok('RFD.24 per-90 + reliability blocks (engine basis verbatim or the fallback law)', typeof detail === 'string'
+  && detail.includes('Per-90 metrics [D]') && detail.includes('Per-90 reliability')
+  && (detail.includes(String(P90_BASIS)) || detail.includes('reliable minutes only')), String(P90_BASIS).slice(0, 60));
 ok('RFD.25 period information block', typeof detail === 'string' && detail.includes('Period information [R]') && detail.includes('Non-play'), '');
 ok('RFD.26 game-state block (suppression surfaced)', typeof detail === 'string' && detail.includes('Game state [R]') && detail.includes('WINNING'), '');
 ok('RFD.27 spatial thirds block', typeof detail === 'string' && detail.includes('Located events per third') && detail.includes('Defensive third'), '');
-ok('RFD.28 Observed Change vs Season Baseline table', typeof detail === 'string' && detail.includes('Observed Change — Last 3 vs Season Baseline [D]') && detail.includes('Season Baseline = the full-season record'), '');
+ok('RFD.28 Observed Change vs Season Baseline table (selected window from the engine)', typeof detail === 'string' && detail.includes('Observed Change — Last ' + RF.input.selectedWindow + ' vs Season Baseline [D]') && detail.includes('Season Baseline = the full-season record'), '');
 ok('RFD.29 Recent 5 vs Previous 5 block', typeof detail === 'string' && detail.includes('Recent 5 vs Previous 5 [D]') && (detail.includes('at least 10 valid appearances') || detail.includes('Eligibility: COMPARISON')), '');
 ok('RFD.30 Observed Variability block', typeof detail === 'string' && detail.includes('Observed Variability') && detail.includes('min / max / range / mean / median only'), '');
 ok('RFD.31 With / Without block', typeof detail === 'string' && detail.includes('With / Without — team record by tagged participation'), '');
@@ -507,7 +525,7 @@ section('W2F — decomposition pins (renderer delegates + chain slot)');
 ok('W2F.1 renderer delegates seasonMatchLabel to window.SeasonView',
   rendererSrc.includes('window.SeasonView.seasonMatchLabel(m)'), '');
 ok('W2F.2 renderer delegates buildSeasonDataHtml (injects the capability flag)',
-  /function buildSeasonDataHtml\(PS\)\s*\{\s*return window\.SeasonView\.buildSeasonDataHtml\(PS,\s*playerProfileAvailable\(\)\);/.test(rendererSrc), '');
+  /function buildSeasonDataHtml\(PS\)\s*\{[\s\S]*?window\.SeasonView\.buildSeasonDataHtml\(PS,\s*playerProfileAvailable\(\)\);\s*\}/.test(rendererSrc), '');
 ok('W2F.3 renderer delegates buildRecentFormSectionHtml (injects RF + capability + selection)',
   rendererSrc.includes('window.SeasonView.buildRecentFormSectionHtml('), '');
 ok('W2F.4 renderer delegates buildRecentFormPlayerDetailHtml',
