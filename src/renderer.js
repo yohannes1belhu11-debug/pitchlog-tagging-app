@@ -6161,6 +6161,11 @@
     });
   }
 
+  // The profile the open modal is SHOWING — retained for the open's lifetime
+  // and discarded on close (the §14.8 retention precedent). The export button
+  // (PP-R) exports exactly this object: never recomputed, never stale.
+  let playerProfileCurrent = null;
+
   function openPlayerProfile(playerId) {
     const body = document.getElementById('playerProfileBody');
     const modal = document.getElementById('playerProfileModal');
@@ -6168,9 +6173,11 @@
     if (!playerProfileAvailable()) return; // the K1 law — never a dead click
     const PS = seasonPSCacheGet();
     if (!PS) {
+      playerProfileCurrent = null;
       body.innerHTML = '<div class="event-empty">Season engine not loaded — no player records to show.</div>';
     } else {
       const profile = window.PlayerProfileEngine.computePlayerProfile(seasonMatches, PS, playerId);
+      playerProfileCurrent = profile;
       body.innerHTML = window.PlayerProfileEngine.renderPlayerProfileHtml(profile);
     }
     modal.style.display = 'flex';
@@ -6179,6 +6186,7 @@
   function closePlayerProfileModal() {
     const modal = document.getElementById('playerProfileModal');
     if (modal) modal.style.display = 'none';
+    playerProfileCurrent = null; // retention law: discarded on close
   }
 
   const btnClosePlayerProfile = document.getElementById('btnClosePlayerProfile');
@@ -6187,6 +6195,51 @@
   if (playerProfileOverlay) {
     playerProfileOverlay.addEventListener('click', (e) => {
       if (e.target === playerProfileOverlay) closePlayerProfileModal();
+    });
+  }
+
+  // ---------- Player profile export (register PP-R) --------------------------
+  // The SAME card the modal is showing, rendered as a self-contained
+  // print-ready document through the coach-report export pipeline
+  // (exportReportHtml save-and-open — main owns the dialog). The team label
+  // comes from the SAME input the coach and match-day reports read (one label
+  // for all report surfaces). Canceled save stays silent; failures toast with
+  // the original message (the coach-report conventions).
+  const btnExportPlayerProfile = document.getElementById('btnExportPlayerProfile');
+  if (btnExportPlayerProfile) {
+    btnExportPlayerProfile.addEventListener('click', async () => {
+      if (!playerProfileAvailable()) return; // the K1 law — never a dead click
+      if (typeof window.PlayerProfileEngine.renderPlayerProfileReport !== 'function') {
+        return; // version-skew K1: an older module build — the card still shows
+      }
+      const profile = playerProfileCurrent;
+      if (!profile || profile.found !== true) {
+        showAutosaveToast('Player profile: no player record to export.');
+        return;
+      }
+      let html;
+      try {
+        const teamLabel = (seasonReportTeamNameInput && seasonReportTeamNameInput.value)
+          ? seasonReportTeamNameInput.value.trim() : '';
+        html = window.PlayerProfileEngine.renderPlayerProfileReport(profile, { team: teamLabel || null });
+      } catch (err) {
+        console.error('Player profile export: report engine error', err);
+        showAutosaveToast('Player profile failed: ' + (err && err.message ? err.message : 'report engine error') + '.');
+        return;
+      }
+      let result = null;
+      try {
+        result = await window.matchtag.exportReportHtml(html, 'player-profile.html');
+      } catch (err) {
+        showAutosaveToast('Player profile failed: ' + (err && err.message ? err.message : String(err)) + '.');
+        return;
+      }
+      if (!result || result.canceled) {
+        if (result && result.error) showAutosaveToast('Player profile failed: ' + result.error + '.');
+        return; // user canceled the save dialog — no feedback, no file
+      }
+      const savedName = result.filePath ? String(result.filePath).split(/[\\/]/).pop() : 'report';
+      showAutosaveToast('Player profile saved: ' + savedName + ' — opened in your browser. Print to PDF from there (A4).');
     });
   }
 
