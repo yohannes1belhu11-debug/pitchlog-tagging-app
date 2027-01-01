@@ -54,6 +54,39 @@ var SIZE_GROUP_W2A = { name: 'Size', options: ['Big', 'Regular'] };
 var OG_GROUP_W2C = { name: 'Own goal', options: ['Yes'] };
 var CTX_GROUP_W2B = { name: 'Context', options: ['Set press', 'Counter-press', 'Rest-defence'] };
 
+// P6 (2027-01-01, owner live-QA report — "just a dot"): Stage 8 authorized
+// BOTH sides of end-point tagging: the event `endLocation` field (wired in
+// the v4→v5 step below) AND the tag-library capability flag (`endPoint:
+// true` on Pass / Key Pass / Cross, PitchLog-PASS-ENDLOCATION-SPEC-v1.0
+// §5) — but only the EVENT side was ever wired into the migration. Every
+// tag library saved before Stage 8 therefore loads with flagless
+// Pass/Key Pass/Cross tags: the Start/End chips never appear on any
+// surface and every located event is "just a dot". This step restores the
+// DEFAULT CAPABILITY FLAG exactly the way the v6/v7/v8 steps restore
+// default qualifier groups: additive-only, label-scoped, idempotent.
+//   - ABSENCE gains the flag (the pre-Stage-8 shape — the library predates
+//     the key and could never have carried it);
+//   - an explicit `endPoint: false` SURVIVES (a deliberate hand opt-out is
+//     never overridden — the strongest distinction the stored shape allows,
+//     since the editor's uncheck path deletes the key);
+//   - any other label is untouched (Shot/Goal stay origin-only BY DESIGN —
+//     the outcome subtype is a shot's end, never a pitch end point).
+// Pure: returns a new array; never mutates the input; non-object entries
+// pass through untouched (the caller's filter/normalizer owns sanitation).
+var END_POINT_LABELS_V5 = ['Pass', 'Key Pass', 'Cross'];
+
+function upgradeTagsV5(tags) {
+  if (!Array.isArray(tags)) return tags;
+  return tags.map((t) => {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return t;
+    if (END_POINT_LABELS_V5.indexOf(t.label) === -1) return t;
+    if ('endPoint' in t) return t; // explicit true stays; explicit false is a deliberate opt-out
+    const clone = Object.assign({}, t);
+    clone.endPoint = true;
+    return clone;
+  });
+}
+
 // W2-a v6 taxonomy step (spec §4): append the Size qualifier group to
 // every Chance-labelled tag that lacks one. Thin wrapper over applyGroup —
 // observable behavior byte-identical to the original inline rule (the W2A
@@ -349,6 +382,11 @@ function migrateSessionData(data) {
       v5.endLocation = valid ? { x: end.x, y: end.y } : null;
       return v5;
     });
+    // P6: the TAG side of the same Stage 8 authorization — restores the
+    // `endPoint` capability flag pre-v5 embedded libraries never carried
+    // (see upgradeTagsV5 above for the full law). Additive, idempotent;
+    // events untouched by this line (the map above owns them).
+    migrated.tags = upgradeTagsV5(migrated.tags);
     migrated.__schemaVersion = 5;
   }
 
@@ -425,6 +463,7 @@ function migrateSessionData(data) {
     SPEC: SPEC,
     SESSION_SCHEMA_VERSION: SESSION_SCHEMA_VERSION,
     migrateSessionData: migrateSessionData,
+    upgradeTagsV5: upgradeTagsV5,
     upgradeTagsV6: upgradeTagsV6,
     upgradeTagsV7: upgradeTagsV7,
     upgradeTagsV8: upgradeTagsV8

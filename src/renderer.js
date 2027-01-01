@@ -2216,8 +2216,15 @@
       // and get the groups through the migration ladder instead — no second
       // upgrade path here by design. Module missing → bridge-grade
       // degradation, never a crash.
+      // P6 (2027-01-01): the chain gains the v5 endPoint-capability step
+      // INNERMOST (version order) — a pre-Stage-8 persistent library's
+      // Pass / Key Pass / Cross regain `endPoint: true` on load (the
+      // spec §5 default the file never carried; an explicit false
+      // survives as a deliberate opt-out). Absent module or step ->
+      // exactly today's load (the K1 law).
       tags = (window.SessionSchema && typeof window.SessionSchema.upgradeTagsV6 === 'function')
-        ? window.SessionSchema.upgradeTagsV8(window.SessionSchema.upgradeTagsV7(window.SessionSchema.upgradeTagsV6(sanitized)))
+        ? window.SessionSchema.upgradeTagsV8(window.SessionSchema.upgradeTagsV7(window.SessionSchema.upgradeTagsV6(
+            typeof window.SessionSchema.upgradeTagsV5 === 'function' ? window.SessionSchema.upgradeTagsV5(sanitized) : sanitized)))
         : sanitized;
     }
     // Materialize the library shadow either way — it is the mirror target
@@ -7105,6 +7112,15 @@
     tags = Array.isArray(data.tags) && data.tags.length
       ? data.tags.map(normalizeTagFields) // R2-E Phase 1: sanitize optional customization fields
       : tags;
+    // P6 (2027-01-01): restore the Stage 8 `endPoint` capability flag an
+    // embedded pre-Stage-8 library never carried (the v6/v7/v8 subsumption
+    // law — additive, idempotent; an explicit false survives). The
+    // migration early-returns on current-version files (the MG7 law), so
+    // THIS site owns the restore for v5+ files whose library was carried
+    // from an old working set. Absent module -> exactly today's load.
+    if (window.SessionSchema && typeof window.SessionSchema.upgradeTagsV5 === 'function') {
+      tags = window.SessionSchema.upgradeTagsV5(tags);
+    }
     // R2-E Phase 3: the loaded session's embedded tag definitions are
     // AUTHORITATIVE for this session's historical data — the working set
     // is now session-scoped. The GLOBAL library (tags.json) is NOT
@@ -7959,7 +7975,13 @@
     if (Array.isArray(autosave.tags) && autosave.tags.length) {
       // R2-E Phase 1: sanitize the optional customization fields
       // (mods/color/size/active) of every restored tag.
-      tags = autosave.tags.map(normalizeTagFields);
+      // P6 (2027-01-01): restore the Stage 8 `endPoint` capability flag a
+      // pre-Stage-8 crashed session's tags never carried (idempotent; an
+      // explicit false survives; absent module -> exactly today's load).
+      const restoredTags = autosave.tags.map(normalizeTagFields);
+      tags = (window.SessionSchema && typeof window.SessionSchema.upgradeTagsV5 === 'function')
+        ? window.SessionSchema.upgradeTagsV5(restoredTags)
+        : restoredTags;
     }
     // R2-E Phase 3: recovery restores the crashed session's own tags
     // (session scope) — the GLOBAL library is never overwritten by
