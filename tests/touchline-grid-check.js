@@ -178,20 +178,23 @@ const QUICK_TAGS_ORACLE = ['Possession', 'Shot', 'Chance', 'Cross', 'Key Pass', 
   {
     const modPath = path.join(srcDir, 'touchline-grid.js');
     const src = fs.existsSync(modPath) ? fs.readFileSync(modPath, 'utf-8') : '';
+    // Comments are stripped before the purity scan: the header DOCUMENTS the
+    // forbidden APIs by name (the law statement); only code can violate it.
+    const codeOnly = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     ok('G5-1 the module source exists', src.length > 0);
     // G5-2..G5-7 are gated on module presence — the SA/DQ vacuous-pass law
     // (an empty file trivially contains no Date.now; the RED run must not
     // count that as a pass). G2-1/G2-3 are the standing-law class (the
     // renderer's QUICK_TAGS literal exists on unhooked main by design).
-    ok('G5-2 no Date.now (no clock)', src.length > 0 && !/Date\.now/.test(src));
-    ok('G5-3 no Math.random (no randomness)', src.length > 0 && !/Math\.random/.test(src));
-    ok('G5-4 no localStorage (no I/O)', src.length > 0 && !/localStorage/.test(src));
-    ok('G5-5 no document access (no DOM)', src.length > 0 && !/document\b/.test(src));
-    ok('G5-6 no fetch/XHR (no network)', src.length > 0 && !/fetch|XMLHttpRequest/.test(src));
+    ok('G5-2 no Date.now (no clock)', codeOnly.length > 0 && !/Date\.now/.test(codeOnly));
+    ok('G5-3 no Math.random (no randomness)', codeOnly.length > 0 && !/Math\.random/.test(codeOnly));
+    ok('G5-4 no localStorage (no I/O)', codeOnly.length > 0 && !/localStorage/.test(codeOnly));
+    ok('G5-5 no document access (no DOM)', codeOnly.length > 0 && !/document\b/.test(codeOnly));
+    ok('G5-6 no fetch/XHR (no network)', codeOnly.length > 0 && !/fetch|XMLHttpRequest/.test(codeOnly));
     ok('G5-7 no require() inside the module (the UMD factory is self-contained)',
-      src.length > 0 && !/require\(/.test(src));
-    ok('G5-8 UMD shape: module.exports in Node', src.length > 0 && /module\.exports = factory\(\)/.test(src));
-    ok('G5-9 UMD shape: root.TouchlineGrid in the browser', src.length > 0 && /root\.TouchlineGrid = factory\(\)/.test(src));
+      codeOnly.length > 0 && !/require\(/.test(codeOnly));
+    ok('G5-8 UMD shape: module.exports in Node', codeOnly.length > 0 && /module\.exports = factory\(\)/.test(codeOnly));
+    ok('G5-9 UMD shape: root.TouchlineGrid in the browser', codeOnly.length > 0 && /root\.TouchlineGrid = factory\(\)/.test(codeOnly));
     ok('G5-10 the module never mutates its inputs (parse takes an immutable string; DEFAULT_GRID is frozen)',
       !!TG && Object.isFrozen(TG.DEFAULT_GRID));
   }
@@ -203,7 +206,8 @@ const QUICK_TAGS_ORACLE = ['Possession', 'Shot', 'Chance', 'Cross', 'Key Pass', 
     if (JSDOM) {
       const modPath = path.join(srcDir, 'touchline-grid.js');
       const modSrc = fs.existsSync(modPath) ? fs.readFileSync(modPath, 'utf-8') : '';
-      const dom = new JSDOM('<!doctype html><html><body></body></html>');
+      const dom = new JSDOM('<!doctype html><html><body></body></html>',
+        { runScripts: 'dangerously', url: 'https://pitchlog.test/' });
       const win = dom.window;
       win.eval(modSrc);
       const w = win.TouchlineGrid;
