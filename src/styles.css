@@ -2775,6 +2775,14 @@ body.pitch-dock-dragging {
 .touchline-pitch-svg { max-width: 100%; max-height: calc(100% - 40px); cursor: pointer; touch-action: manipulation; }
 .touchline-pitch-readout { font-size: 11px; color: var(--text-dim); margin-top: 4px; text-align: center; }
 .touchline-tags-section { flex: 1 1 45%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; min-width: 0; }
+/* TG (register TG — the configurable quick-tag grid): the header row holds
+   the section label + the Customize button (hidden from the markup, K1). */
+.touchline-tags-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.touchline-tags-head .touchline-tags-label { margin-bottom: 0; }
+.tl-customize-btn { min-height: 26px; padding: 3px 8px; font-size: 11px; flex: 0 0 auto; }
+/* TG: the customize-mode action cells (Add / Done / Reset) — the accent-soft
+   tint + dashed border distinguishes editor affordances from tag buttons. */
+.tl-grid-action { background: var(--accent-soft); border: 1px dashed var(--accent); font-weight: 600; }
 .touchline-tags-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; }
 .touchline-quick-tags { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 6px; overflow-y: auto; }
 .touchline-tag-btn { min-height: 48px; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; background: var(--panel-alt); border: 2px solid var(--border); border-radius: var(--radius); cursor: pointer; touch-action: manipulation; padding: 8px 4px; text-align: center; }

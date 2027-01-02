@@ -399,7 +399,17 @@ SESSION_OPP_EVENT_REF.events = [
     // consume window.SeasonView; the same slot law as analytics-view.js,
     // the increment-1 presentation module). Pure UMD, no DOM/I/O;
     // behavior of this check otherwise unchanged.
-    ok('MS-W1: script chain unchanged (integrity → roster → tag-core → session-schema → analytics → advantage-engine (W2-e) → analytics-view → player-season → recent-form → season-view (W2-f.3) → pass-endlocation → line-break (DM-2a) → touchline-endlocation → duel-metrics → season-csv → season-report (P3-4d) → match-day-report (MD) → event-link (DM-1a) → shot-map (P3) → opponent-scout (P3) → player-profile (PP) → data-quality (DQ) → session-archive (SA) → match-analysis → browser-shim → renderer)',
+    // TG hooks delta (2027-01-02, register TG — the configurable touchline
+    // grid, PitchLog-TOUCHLINE-GRID-v1.0, dated in-suite per the house law):
+    // 'touchline-grid.js' joins the chain in the standard slot — AFTER
+    // touchline-endlocation.js (the sibling touchline module; the grid law
+    // is a touchline-surface concern, so the two live adjacent) and BEFORE
+    // duel-metrics.js. Pure UMD, no dependencies; renderer's touchline grid
+    // consumes window.TouchlineGrid (the K1 self-disable law: absent module
+    // -> the renderer's QUICK_TAGS fallback, byte-pinned equal to the
+    // module's DEFAULT_GRID). NAMED and dated here; behavior of this
+    // check otherwise unchanged.
+    ok('MS-W1: script chain unchanged (integrity → roster → tag-core → session-schema → analytics → advantage-engine (W2-e) → analytics-view → player-season → recent-form → season-view (W2-f.3) → pass-endlocation → line-break (DM-2a) → touchline-endlocation → touchline-grid (TG) → duel-metrics → season-csv → season-report (P3-4d) → match-day-report (MD) → event-link (DM-1a) → shot-map (P3) → opponent-scout (P3) → player-profile (PP) → data-quality (DQ) → session-archive (SA) → match-analysis → browser-shim → renderer)',
       // K1 delta (2026-12-25, register K1): hotkey-engine.js joins the chain in the
 // standard slot — AFTER the engine family (match-analysis.js) and BEFORE
 // browser-shim.js/renderer.js (same slot law as the other host-API deps).
@@ -407,7 +417,7 @@ SESSION_OPP_EVENT_REF.events = [
 // standard slot — AFTER season-csv.js (it consumes window.SeasonCsvEngine's COLUMNS
 // contract) and BEFORE match-analysis.js/renderer.js (same slot law as the other
 // engine modules; scripts/season-report.js is the CLI shim over the SAME module).
-      JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'season-view.js', 'pass-endlocation.js', 'line-break.js', 'touchline-endlocation.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
+      JSON.stringify(['integrity.js', 'roster.js', 'tag-core.js', 'session-schema.js', 'analytics.js', 'advantage-engine.js', 'analytics-view.js', 'player-season.js', 'recent-form.js', 'season-view.js', 'pass-endlocation.js', 'line-break.js', 'touchline-endlocation.js', 'touchline-grid.js', 'duel-metrics.js', // P3 delta (2026-12-27, register P3 / PR #30): shot-map.js joins the chain in the
 // standard slot — AFTER season-report.js and BEFORE match-analysis.js/renderer.js
 // (same slot law as the other engine modules).
       'season-csv.js', 'season-report.js',

@@ -8341,6 +8341,7 @@
   let touchlineMode = false;
   const touchlineOverlay = document.getElementById('touchlineOverlay');
   const btnTouchlineToggle = document.getElementById('btnTouchlineToggle');
+  const tlBtnCustomizeGrid = document.getElementById('tlBtnCustomizeGrid');
   const btnExitTouchline = document.getElementById('btnExitTouchline');
   // F1.4: 'Possession' leads the touchline quick tags. It is the most
   // frequent courtside action and — as the only interval tag in the default
@@ -8356,7 +8357,7 @@
   // D2 (touchline-endlocation spec §5): entering Touchline Mode resets the
   // shared pitch-point mode to 'start' — the panel-open law, now on the
   // third surface (the panel, the dock, and the touchline pitch).
-  function enterTouchlineMode() { touchlineMode = true; if (touchlineOverlay) touchlineOverlay.style.display = 'flex'; if (btnTouchlineToggle) btnTouchlineToggle.textContent = 'Desktop Mode'; pitchPointMode = 'start'; renderTouchlineQuickTags(); renderTouchlineAll(); }
+  function enterTouchlineMode() { touchlineMode = true; if (touchlineOverlay) touchlineOverlay.style.display = 'flex'; if (btnTouchlineToggle) btnTouchlineToggle.textContent = 'Desktop Mode'; pitchPointMode = 'start'; renderTouchlineQuickTags(); renderTouchlineAll(); updateTouchlineCustomizeButton(); }
   // F1.1: exiting Touchline Mode restores the detail panel's normal desktop
   // layering — the .touchline-detail class is touchline-only and is removed
   // here even if the panel is still open (it stays open, exactly as before,
@@ -8364,8 +8365,31 @@
   // F2.2: exiting also closes any open inline player-picker session (the
   // picker lives inside the overlay; the session id would otherwise freeze
   // the recent feed on the next touchline entry).
-  function exitTouchlineMode() { touchlineMode = false; if (touchlineOverlay) touchlineOverlay.style.display = 'none'; if (btnTouchlineToggle) btnTouchlineToggle.textContent = 'Touchline Mode'; if (detailPanel) detailPanel.classList.remove('touchline-detail'); closeTouchlinePlayerPicker(); }
+  function exitTouchlineMode() { touchlineMode = false; if (touchlineOverlay) touchlineOverlay.style.display = 'none'; if (btnTouchlineToggle) btnTouchlineToggle.textContent = 'Touchline Mode'; if (detailPanel) detailPanel.classList.remove('touchline-detail'); touchlineGridEditing = false; closeTouchlineGridPicker(); updateTouchlineCustomizeButton(); closeTouchlinePlayerPicker(); }
   function toggleTouchlineMode() { if (touchlineMode) exitTouchlineMode(); else enterTouchlineMode(); }
+
+  // ---------- TG (register TG — PitchLog-TOUCHLINE-GRID-v1.0): the
+  // configurable quick-tag grid ----------
+  // The QUICK_TAGS literal above stays VERBATIM as the K1 fallback — the
+  // grid when window.TouchlineGrid is absent (byte-pinned equal to the
+  // module's DEFAULT_GRID by the suite, the D2 byte-equivalence precedent).
+  // With the module present, the grid comes from the app-level stored
+  // preference (localStorage, the K1-map precedent): absent/invalid/empty-
+  // after-normalization -> the default 16 (the module's law), never an
+  // empty grid. Read ONCE at renderer eval; every customize mutation
+  // persists immediately. The preference is app-level, not per-session:
+  // the stored labels are matched against each session's working set by
+  // label (a label whose tag is missing from the working set renders no
+  // button — never fabricated, the F1.4 corruption-class law). The
+  // declarations sit AFTER the enter/exit/toggle one-liners so no source
+  // pin that slices this section (TS-S13's painter window, TD-S10's
+  // enter-line) sees the grid vocabulary.
+  let touchlineQuickTagsList = QUICK_TAGS;
+  try {
+    const tgStored = window.TouchlineGrid ? window.TouchlineGrid.parseStoredGrid(localStorage.getItem(window.TouchlineGrid.STORAGE_KEY)) : null;
+    if (tgStored) touchlineQuickTagsList = tgStored;
+  } catch (e) { /* storage unavailable — the default grid stands */ }
+  let touchlineGridEditing = false; // the customize session flag (never persisted)
 
   // F2.3 — cancel (abort) an active interval directly from Touchline Mode.
   // An analyst who accidentally starts a possession interval needs an
@@ -8388,7 +8412,12 @@
 
   function renderTouchlineQuickTags() {
     const c = document.getElementById('touchlineQuickTags'); if (!c) return; c.innerHTML = '';
-    QUICK_TAGS.forEach((label) => {
+    // TG (touchline-grid spec §7): customize mode renders the EDITOR
+    // instead of the action grid — its cells are inert (no tag ever fires
+    // from edit mode); every configured entry carries a ✕ remove, and the
+    // ＋ Add / ✓ Done / ↺ Reset actions close the section out.
+    if (touchlineGridEditing) { buildTouchlineGridEditor(c); return; }
+    touchlineQuickTagsList.forEach((label) => {
       // R2-E Phase 1: a quick tag whose definition was DELETED (inactive)
       // renders no button — and (see the click guard below) can never be
       // auto-created back. Without this guard the F1.4 auto-create path
@@ -8405,6 +8434,12 @@
       // started on the desktop button is reflected here too (e.g. after
       // exiting and re-entering Touchline Mode mid-recording).
       const tagDef = tags.find((t) => t.label === label && isActiveTag(t));
+      // TG (§6, the render-side half): a CONFIGURED label that is not one
+      // of the default 16 and has no active definition in this session's
+      // working set renders NO button — a flat auto-create would fabricate
+      // a definition and degrade a custom interval tag to an instant
+      // event (the F1.4 corruption class).
+      if (!tagDef && window.TouchlineGrid && !window.TouchlineGrid.isDefaultQuickTag(label)) return;
       const recording = !!(tagDef && tagDef.interval && isRecordingInterval(tagDef));
       const btn = document.createElement('button');
       btn.className = 'touchline-tag-btn' + (label === 'Goal' ? ' goal-tag' : '') + (recording ? ' recording' : '');
@@ -8415,6 +8450,10 @@
           // R2-E Phase 1: an inactive definition for this label means the
           // tag was deleted — never resurrect it via auto-create.
           if (tags.some((t) => t.label === label)) return;
+          // TG (§6, the click-side half — defense in depth behind the
+          // render skip): auto-create is the DEFAULT 16's privilege only;
+          // the default-library recovery path (the F1.4 law) is unchanged.
+          if (window.TouchlineGrid && !window.TouchlineGrid.isDefaultQuickTag(label)) return;
           tag = { label: label, key: '' };
           // F1.4: a Possession quick tag that is auto-created because a
           // loaded session's tag array lacks the default definition must
@@ -8462,6 +8501,151 @@
         c.appendChild(btn);
       }
     });
+  }
+
+  // ---------- TG (PitchLog-TOUCHLINE-GRID-v1.0): the customize surface ----------
+  // The editor grid (customize mode). Cells are INERT label buttons — edit
+  // mode never fires a tag — each wrapped with a ✕ remove (the F2.3
+  // tl-tag-cell/tl-tag-cancel classes, reused); ＋ Add opens the library
+  // picker, ✓ Done returns the action grid, ↺ Reset restores the default 16.
+  // The editor shows the CONFIGURATION (every configured label, renderable
+  // or not — a label whose tag is missing from the working set still shows
+  // so the owner can remove it; it renders no action button until its
+  // definition exists).
+  function buildTouchlineGridEditor(c) {
+    touchlineQuickTagsList.forEach((label) => {
+      const cell = document.createElement('div');
+      cell.className = 'tl-tag-cell';
+      const btn = document.createElement('button');
+      btn.className = 'touchline-tag-btn' + (label === 'Goal' ? ' goal-tag' : '');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.title = 'In the grid — remove with ✕';
+      btn.addEventListener('click', () => { /* inert by law: edit mode never fires tags */ });
+      const rm = document.createElement('button');
+      rm.className = 'tl-tag-cancel';
+      rm.type = 'button';
+      rm.textContent = '✕';
+      rm.title = 'Remove ' + label + ' from the touchline grid';
+      rm.setAttribute('aria-label', 'Remove ' + label + ' from the touchline grid');
+      rm.addEventListener('click', (e) => { e.stopPropagation(); removeTouchlineGridTag(label); });
+      cell.appendChild(btn);
+      cell.appendChild(rm);
+      c.appendChild(cell);
+    });
+    const addBtn = document.createElement('button');
+    addBtn.className = 'touchline-tag-btn tl-grid-action';
+    addBtn.type = 'button';
+    addBtn.textContent = '＋ Add tag';
+    addBtn.title = 'Add a tag from the library to this grid';
+    addBtn.addEventListener('click', openTouchlineGridPicker);
+    c.appendChild(addBtn);
+    const doneBtn = document.createElement('button');
+    doneBtn.className = 'touchline-tag-btn tl-grid-action';
+    doneBtn.type = 'button';
+    doneBtn.textContent = '✓ Done';
+    doneBtn.title = 'Finish customizing the quick-tag grid';
+    doneBtn.addEventListener('click', () => { touchlineGridEditing = false; closeTouchlineGridPicker(); renderTouchlineQuickTags(); });
+    c.appendChild(doneBtn);
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'touchline-tag-btn tl-grid-action';
+    resetBtn.type = 'button';
+    resetBtn.textContent = '↺ Reset';
+    resetBtn.title = 'Restore the default 16 quick tags';
+    resetBtn.addEventListener('click', resetTouchlineGrid);
+    c.appendChild(resetBtn);
+  }
+
+  // TG: the customize session toggle — the K1 entry guard first (without the
+  // module the editor is unreachable: the button stays hidden AND this is a
+  // no-op, so a stray call can never strand the grid in edit mode).
+  function toggleTouchlineGridEditing() { if (!window.TouchlineGrid) return; touchlineGridEditing = !touchlineGridEditing; closeTouchlineGridPicker(); renderTouchlineQuickTags(); }
+
+  // TG: the Customize button reveals itself only when the module is present
+  // (called from enter/exit Touchline Mode — the Archive-button precedent).
+  function updateTouchlineCustomizeButton() {
+    const b = document.getElementById('tlBtnCustomizeGrid');
+    if (b) b.style.display = window.TouchlineGrid ? '' : 'none';
+  }
+
+  // TG: persistence — every mutation writes through the module's key; an
+  // unavailable storage degrades to a session-local choice (the K1-map law).
+  function persistTouchlineGridList() {
+    if (!window.TouchlineGrid) return;
+    const key = window.TouchlineGrid.STORAGE_KEY;
+    try { localStorage.setItem(key, JSON.stringify(touchlineQuickTagsList)); } catch (e) { /* storage unavailable — the choice stays session-local */ }
+  }
+  function removeTouchlineGridTag(label) {
+    touchlineQuickTagsList = touchlineQuickTagsList.filter((l) => l !== label);
+    persistTouchlineGridList();
+    renderTouchlineQuickTags();
+  }
+  function addTouchlineGridTag(label) {
+    if (touchlineQuickTagsList.indexOf(label) === -1) {
+      touchlineQuickTagsList = touchlineQuickTagsList.concat([label]);
+      persistTouchlineGridList();
+      renderTouchlineQuickTags();
+    }
+  }
+  function resetTouchlineGrid() {
+    if (!window.TouchlineGrid) return;
+    touchlineQuickTagsList = window.TouchlineGrid.DEFAULT_GRID.slice();
+    persistTouchlineGridList();
+    renderTouchlineQuickTags();
+  }
+
+  // TG: the library picker (the F2.2 player-picker precedent — a popover
+  // appended to the touchline overlay, built through the DOM API so a
+  // hostile tag label can never inject markup). Lists the session's ACTIVE
+  // tags in library order; labels already in the grid are flagged
+  // 'selected' and tapping them REMOVES them (every library tag is one tap
+  // from being in or out of the grid); a fresh label appends. Every action
+  // re-renders the picker so the flags never go stale.
+  function openTouchlineGridPicker() {
+    closeTouchlineGridPicker();
+    const overlay = document.getElementById('touchlineOverlay');
+    if (!overlay) return;
+    const picker = document.createElement('div');
+    picker.id = 'touchlineGridPicker';
+    picker.className = 'tl-player-picker';
+    const head = document.createElement('div');
+    head.className = 'tl-player-picker-head';
+    const headLabel = document.createElement('span');
+    headLabel.textContent = 'Add tag — tap to add or remove (✓ = in the grid)';
+    head.appendChild(headLabel);
+    const doneBtn = document.createElement('button');
+    doneBtn.className = 'btn btn-ghost tl-player-picker-done';
+    doneBtn.type = 'button';
+    doneBtn.textContent = 'Done';
+    doneBtn.addEventListener('click', () => { closeTouchlineGridPicker(); renderTouchlineQuickTags(); });
+    head.appendChild(doneBtn);
+    picker.appendChild(head);
+    const grid = document.createElement('div');
+    grid.className = 'tl-player-picker-grid';
+    const activeTags = tags.filter(isActiveTag);
+    if (!activeTags.length) {
+      const note = document.createElement('div');
+      note.className = 'detail-empty-note';
+      note.textContent = 'No tags in the working set — add tags from the top bar first.';
+      grid.appendChild(note);
+    } else {
+      activeTags.forEach((t) => {
+        const inGrid = touchlineQuickTagsList.indexOf(t.label) !== -1;
+        const b = document.createElement('button');
+        b.className = 'touchline-tag-btn' + (inGrid ? ' selected' : '');
+        b.type = 'button';
+        b.textContent = t.label;
+        b.title = inGrid ? 'Remove ' + t.label + ' from the grid' : 'Add ' + t.label + ' to the grid';
+        b.addEventListener('click', () => { if (inGrid) removeTouchlineGridTag(t.label); else addTouchlineGridTag(t.label); openTouchlineGridPicker(); });
+        grid.appendChild(b);
+      });
+    }
+    picker.appendChild(grid);
+    overlay.appendChild(picker);
+  }
+  function closeTouchlineGridPicker() {
+    const el = document.getElementById('touchlineGridPicker');
+    if (el) el.remove();
   }
 
   // ---------- F2.2: inline event correction from the Recent Events feed ----------
@@ -8698,6 +8882,9 @@
   }
 
   if (btnTouchlineToggle) btnTouchlineToggle.addEventListener('click', toggleTouchlineMode);
+  // TG: the Customize button (hidden from the markup — the K1 law; revealed
+  // by updateTouchlineCustomizeButton when the module is present).
+  if (tlBtnCustomizeGrid) tlBtnCustomizeGrid.addEventListener('click', toggleTouchlineGridEditing);
 
   // (5) P2 polish round: theme toggle — sunlight (white & red) default,
   // legacy dark palette opt-in. The head inline script applies the persisted

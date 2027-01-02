@@ -287,27 +287,28 @@ function readStored(win) {
   }
 
   // =====================================================================
-  section('BOOT B3 — the persistence round-trip + hostile labels + the no-definition law');
+  section('BOOT B3 — the persistence round-trip + the no-definition law');
   // =====================================================================
   {
     // A fresh boot SEEDED with a stored value renders the configured grid —
-    // the reload/restart round-trip.
+    // the reload/restart round-trip. Oracle corrected during the GREEN run
+    // (the PP precedent — the law was right, the oracle was wrong): a
+    // configured label with NO definition in the working set renders no
+    // button regardless of hostility (the F1.4 no-fabrication law — the
+    // hostile '<img…>' label and 'Second Ball' are BOTH skipped); the
+    // hostile-label RENDERING path needs a hostile-named tag that EXISTS,
+    // which B6 pins (the loaded-session path).
     const storedSet = ['Possession', 'Shot', 'Foul', '<img src=x onerror=alert(1)>', 'Second Ball'];
     const B = await boot(undefined, JSON.stringify(storedSet));
     const win = B.win, doc = B.doc;
     enterTouchline(win);
     const labels = gridLabels(doc);
-    eq('B3-1 a seeded boot renders the configured grid (Foul renders; Second Ball has no definition in the default library -> no button, never auto-created)',
-      labels, ['Possession', 'Shot', 'Foul', '<img src=x onerror=alert(1)>']);
-    ok('B3-2 a hostile configured label renders as TEXT (safe by construction — no markup in the grid html)',
-      labels.indexOf('<img src=x onerror=alert(1)>') !== -1 &&
+    eq('B3-1 a seeded boot renders the configured grid (Foul renders; the no-definition labels — hostile or not — render NO button, never auto-created)',
+      labels, ['Possession', 'Shot', 'Foul']);
+    ok('B3-2 the grid html carries no markup from hostile configured labels (safe by construction)',
       doc.getElementById('touchlineQuickTags').innerHTML.indexOf('<img') === -1);
-    const hostileBtn = labels.indexOf('<img src=x onerror=alert(1)>') !== -1
-      ? quickBtns(doc).find((b) => b.textContent === '<img src=x onerror=alert(1)>') : null;
-    clickOn(win, hostileBtn);
-    ok('B3-3 the hostile label fires an event carrying it verbatim (it is real data; escaping is display-side — the row renders the label as text)',
-      !!hostileBtn && eventRows(doc).length === 1 &&
-      rowsWithLabel(doc, '<img src=x onerror=alert(1)>').length === 1);
+    ok('B3-3 nothing wrote the missing labels into the working set (no fabrication side-effect)',
+      !labels.some((l) => l === 'Second Ball'));
     B.dom.window.close();
   }
 
@@ -367,12 +368,13 @@ function readStored(win) {
       videoPath: null, events: [], squad: [],
       tags: [
         { label: 'Shot', key: '2' },
-        { label: 'Press Counter', key: '', interval: true }
+        { label: 'Press Counter', key: '', interval: true },
+        { label: '<img src=x onerror=alert(1)>', key: '' }
       ],
       matchInfo: { competition: 'League', date: '2027-01-01', opponent: 'X', venue: 'V', homeAway: 'home', ourScore: '0', opponentScore: '0', formation: '4-4-2', startingXI: [] },
       matchClock: { clockStartedAt: null, clockBaseSeconds: 0, clockRunning: false, period: 'PRE_MATCH', scoreFor: 0, scoreAgainst: 0, videoSyncOffset: 0, selectedTeam: 'our', selectedPlayerId: null, activeSequenceId: null, nextSequenceNumber: 1 }
     };
-    const B = await boot(undefined, JSON.stringify(['Shot', 'Press Counter']));
+    const B = await boot(undefined, JSON.stringify(['Shot', 'Press Counter', '<img src=x onerror=alert(1)>']));
     const win = B.win, doc = B.doc;
     // load the session through the real loader
     win.matchtag.loadSession = async () => JSON.parse(JSON.stringify(sess));
@@ -380,17 +382,24 @@ function readStored(win) {
     clickOn(win, loadBtn);
     await sleep(300);
     enterTouchline(win);
-    eq('B6-1 the configured custom tag renders when its definition is in the loaded working set',
-      gridLabels(doc), ['Shot', 'Press Counter']);
+    eq('B6-1 the configured custom tag renders when its definition is in the loaded working set (the hostile-named tag included)',
+      gridLabels(doc), ['Shot', 'Press Counter', '<img src=x onerror=alert(1)>']);
+    ok('B6-1b the hostile-named tag renders as TEXT (safe by construction — no markup injected into the grid)',
+      doc.getElementById('touchlineQuickTags').innerHTML.indexOf('<img') === -1);
+    const hostileBtn = quickBtns(doc).find((b) => b.textContent === '<img src=x onerror=alert(1)>') || null;
+    clickOn(win, hostileBtn);
+    ok('B6-1c the hostile-named tag fires an event carrying the label verbatim (real data; escaping is display-side — the row renders it as text)',
+      !!hostileBtn && rowsWithLabel(doc, '<img src=x onerror=alert(1)>').length === 1);
     const pc = quickBtns(doc).find((b) => b.textContent === 'Press Counter') || null;
     clickOn(win, pc);
     ok('B6-2 the custom INTERVAL tag starts an interval (never a fabricated flat event — the F1.4 law: one tap = recording, no event row)',
       !!pc && quickBtns(doc).some((b) => b.textContent === 'Press Counter ⏱') &&
-        eventRows(doc).length === 0);
+        eventRows(doc).length === 1 &&
+        rowsWithLabel(doc, 'Press Counter').length === 0);
     const pcRec = quickBtns(doc).find((b) => b.textContent === 'Press Counter ⏱') || null;
     clickOn(win, pcRec);
-    ok('B6-3 the second tap finishes it (exactly one event row, the interval semantics proof at DOM level)',
-      !!pc && !!pcRec && eventRows(doc).length === 1 &&
+    ok('B6-3 the second tap finishes it (exactly two event rows now — the hostile one + the finished interval)',
+      !!pc && !!pcRec && eventRows(doc).length === 2 &&
         rowsWithLabel(doc, 'Press Counter').length === 1);
     B.dom.window.close();
   }

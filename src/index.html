@@ -192,7 +192,16 @@
         <div id="touchlinePitchReadout" class="touchline-pitch-readout">No location set</div>
       </div>
       <div class="touchline-tags-section">
-        <div class="touchline-tags-label">Quick Tags</div>
+        <div class="touchline-tags-head">
+          <div class="touchline-tags-label">Quick Tags</div>
+          <!-- TG (register TG, PitchLog-TOUCHLINE-GRID-v1.0): the Customize
+               button ships HIDDEN from the markup — the plain-web K1 law
+               (the Archive-button precedent): the renderer reveals it only
+               when window.TouchlineGrid is present; without the module the
+               grid is the default 16 and the surface is byte-identical to
+               today. -->
+          <button id="tlBtnCustomizeGrid" class="btn btn-ghost tl-customize-btn" style="display:none" title="Choose which tags appear in this grid">⚙ Customize</button>
+        </div>
         <div id="touchlineQuickTags" class="touchline-quick-tags"></div>
         <button id="tlBtnUndo" class="btn btn-ghost touchline-undo" disabled>↶ Undo last</button>
       </div>
@@ -942,6 +951,18 @@
        pass-endlocation.js (the engine family) and BEFORE renderer.js (whose
        touchline hooks consume window.TouchlineEndLocation). -->
   <script src="touchline-endlocation.js"></script>
+  <!-- Touchline Grid V1 (src/touchline-grid.js, register TG — the
+       configurable quick-tag grid): the pure law for the configurable
+       touchline grid — DEFAULT_GRID (the shipped 16, byte-pinned equal to
+       the renderer's QUICK_TAGS K1 fallback), the STORAGE_KEY, the
+       auto-create privilege law (only the default 16 may be flat-
+       auto-created on a touchline tap — a configured custom label never
+       fabricates a definition), and parseStoredGrid (the stored-preference
+       law: absent/invalid/empty -> the default grid stands). Loaded AFTER
+       touchline-endlocation.js (the sibling touchline module) and BEFORE
+       duel-metrics.js (renderer.js consumes window.TouchlineGrid; the
+       module has no dependencies). -->
+  <script src="touchline-grid.js"></script>
   <!-- D3 Duel Outcome Metrics (docs/duel-metrics-specification.md,
        PitchLog-DUEL-METRICS-SPEC-v1.0): pure UMD engine computing won/lost/
        success% over the tagged duel universe (exact-string outcome equality,
