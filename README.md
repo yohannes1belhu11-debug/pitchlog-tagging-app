@@ -24,7 +24,9 @@ tag set, so it always matches what you are tagging with.
   Pass Outcome/Pressure, Press Context…), plus your own custom tag
   buttons
 - Three capture surfaces: the desktop tag palette, **Touchline Mode**
-  (big quick tags + floating pitch, end-location chips), and **K1
+  (big quick tags + floating pitch, end-location chips, and a
+  **configurable quick-tag grid** — ⚙ Customize in Touchline Mode picks
+  any tag from the library; the choice persists per machine), and **K1
   hotkey tagging** (digits → action → attributes → commit, roster-linked
   by shirt number; OFF by default, F9 toggles)
 - An in-app **Help** reference (topbar button): the tag catalog (with keys,
@@ -75,7 +77,7 @@ tag set, so it always matches what you are tagging with.
   PDF)
 - A real Windows **installer** built by CI on every release (unsigned:
   SmartScreen → More info → Run anyway), plus a portable zip option
-- An automated **regression battery** — 78 suites, every suite green
+- An automated **regression battery** — 80 suites, every suite green
   before anything merges
 
 ## Requirements

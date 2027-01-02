@@ -126,6 +126,17 @@ Press Win, Turnover, Recovery, Interception, Duel, Positive Transition,
 Negative Transition, Goal, Card, Sub), a floating pitch for locations,
 and the same end-location chips. Exiting restores the desktop layout.
 
+**The grid is yours:** tap **⚙ Customize** (top of the quick-tags
+section) and the grid becomes an editor — remove any tag with its **✕**,
+tap **＋ Add tag** to pick any tag from your library (custom tags
+included — they keep their qualifier groups, and custom interval tags
+run as intervals), **↺ Reset** restores the shipped sixteen, **✓ Done**
+returns to tagging. The choice is remembered on this machine: leave and
+re-enter, restart the app — your grid is still there. A tag you remove
+from the library just disappears from the grid until it exists again;
+nothing is ever fabricated. (If the Customize button is missing, the
+grid module did not load — the default sixteen stand.)
+
 ### The in-app Help button
 
 The topbar **Help** button opens the app's own reference: the full tag

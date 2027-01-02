@@ -11,7 +11,7 @@ Single-user **desktop Electron application** (Electron 31, vanilla JavaScript, n
 | Process | Entry | Role | Security |
 |---|---|---|---|
 | Main | `src/main.js` (1,395 L) | window lifecycle, native dialogs, all file I/O (atomic writes + `.bak` backups), schema migrations, power-monitor + close interception, detached-video window management | default hardened |
-| Renderer | `src/index.html` + `src/renderer.js` (8,817 L) | entire UI + tagging state machine + analytics-module orchestration + CSV rendering | `contextIsolation: true`, `nodeIntegration: false`; sole bridge = `window.matchtag` (`src/preload.js`) |
+| Renderer | `src/index.html` + `src/renderer.js` (9,004 L) | entire UI + tagging state machine + analytics-module orchestration + CSV rendering | `contextIsolation: true`, `nodeIntegration: false`; sole bridge = `window.matchtag` (`src/preload.js`) |
 | Detached video | `src/detached-video.html/.js` + `detached-preload.js` | pop-out video playback, command/state sync with main | same hardened flags |
 
 Law: the renderer never touches the filesystem directly; every write goes through one of the 16 `ipcMain.handle` endpoints (see API_CONTRACTS.md). This boundary is not to be widened without an owner-approved spec.
@@ -54,6 +54,6 @@ event array → analytics/player-season/recent-form/pass-endlocation (read-only,
 
 ## 6. Known architectural debt
 
-- `renderer.js` monolith (8,817 L) — decomposition is the dedicated quiet stage, W2-f (register): increment 1 `analytics-view.js`, increment 2 `tag-core.js`, increment 3 `season-view.js` extracted verbatim with thin same-name delegates (9,570 L at 0.5.0 -> 8,817 L); the remaining mass stays a future-increment option; meanwhile the architect-applies-hooks law (DEVELOPMENT_RULES.md §4) keeps parallel work conflict-free.
+- `renderer.js` monolith (9,004 L) — decomposition is the dedicated quiet stage, W2-f (register): increment 1 `analytics-view.js`, increment 2 `tag-core.js`, increment 3 `season-view.js` extracted verbatim with thin same-name delegates (9,570 L at 0.5.0 -> 8,817 L); the remaining mass stays a future-increment option; meanwhile the architect-applies-hooks law (DEVELOPMENT_RULES.md §4) keeps parallel work conflict-free. The TG round (register TG, 2027-01-02 — the configurable touchline grid) ADDED ~187 lines to the renderer (the grid editor + picker hooks; the pure law lives in `src/touchline-grid.js`), 8,817 -> 9,004 L.
 - Local-only gating (PUSH-GATE is a clone-time hook) — closed by CI task D1.
 - Mixed-vintage README header ("v1 skeleton" over v0.2.0 content) — cosmetic; fold into the next docs commit.
